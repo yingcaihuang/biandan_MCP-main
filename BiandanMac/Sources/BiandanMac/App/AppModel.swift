@@ -676,6 +676,33 @@ final class AppModel {
         }
     }
 
+    #if !os(macOS)
+    /// iOS：生成授权页地址并进入「登录中」。授权由 ASWebAuthenticationSession 或粘贴回调链接完成。
+    func beginSignIn() -> URL {
+        let flow = OAuthFlow()
+        signInFlow = flow
+        pendingAuthorizationURL = flow.authorizationURL
+        lastError = nil
+        authState = .signingIn
+        return flow.authorizationURL
+    }
+    /// iOS：用回调链接（或授权码）换令牌并完成登录。
+    func completeSignIn(callback: String) async {
+        guard let flow = signInFlow else { return }
+        do {
+            let code = try flow.code(fromCallback: callback)
+            let reply = try await flow.exchange(code: code)
+            profile = try await tokens.completeSignIn(with: reply)
+            finishSignInAttempt()
+            authState = .signedIn
+            startAutoSync()
+            Task { await self.refreshProfileIfNeeded() }
+            _ = await syncNow()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+    #endif
     private var syncFailureText: String {
         if case .failed(let message) = syncStatus { return message }
         return lastError ?? "同步没有完成，请在 App 里重试。"

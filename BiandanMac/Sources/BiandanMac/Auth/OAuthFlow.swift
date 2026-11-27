@@ -428,6 +428,11 @@ final class OAuthFlow: @unchecked Sendable {
         let code: String
         throw AuthError.reauthorizationRequired
         #endif
+        return try await exchange(code: code)
+    }
+
+    /// 用授权码换令牌（macOS 回环接收和 iOS 粘贴回调链接共用）。
+    func exchange(code: String) async throws -> JSONObject {
         progress.update(.exchanging, detail: "正在用授权码换取华为令牌…")
         let form = HTTPTransport.formEncode([
             ("grant_type", "authorization_code"),
@@ -441,6 +446,27 @@ final class OAuthFlow: @unchecked Sendable {
             headers: ["Content-Type": "application/x-www-form-urlencoded"],
             body: Data(form.utf8)
         )
+    }
+
+    /// 从回调链接（或直接粘贴的授权码）里取出 code；链接带 state 时必须与本次一致。
+    func code(fromCallback text: String) throws -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw AuthError.invalidResponse("没有粘贴内容。") }
+        guard let comps = URLComponents(string: trimmed), comps.scheme != nil else { return trimmed }
+        var items = comps.queryItems ?? []
+        // 回调地址可能把参数放在 # 之后（网页路由）。
+        if let fragment = comps.fragment, let q = fragment.firstIndex(of: "?"),
+           let inner = URLComponents(string: "x://x" + fragment[q...]) {
+            items += inner.queryItems ?? []
+        }
+        if items.contains(where: { $0.name == "error" }) { throw AuthError.denied }
+        if let returned = items.first(where: { $0.name == "state" })?.value, returned != state {
+            throw AuthError.invalidResponse("回调链接与本次登录不匹配，请重新登录。")
+        }
+        guard let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty else {
+            throw AuthError.invalidResponse("链接里没有找到授权码 code。")
+        }
+        return code
     }
 
     func cancel() {
