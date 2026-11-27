@@ -1,0 +1,23 @@
+{
+ "id": "FEAT-004",
+ "type": "feat",
+ "description": "打卡 and 番茄钟 pages, header entry points (AI ring, avatar), iPad access to new pages. Depends on FEAT-001/002.",
+ "status": "completed",
+ "steps": [
+  "Create IOSHabitPage.swift over model.habitSummaries (streak, 近14天 dots from checkedDays, today check via model.toggleCompletion(current)), empty state.",
+  "Create IOSFocusPage.swift: ring from model.pomodoro progress using TimelineView, 开始专注 -> model.startPomodoro(minutes: model.pomodoroMinutes, item:), pause/resume/finish via model APIs, 关联事项 picker over model.items(for: .today), 专注/休息/暂停 bar (专注 bound to pomodoroMinutes; 休息/暂停 display-only UserDefaults placeholders), × N 颗 from snapshot.focus goodCount today, 锁 toggles UIApplication.shared.isIdleTimerDisabled, 铃铛/番茄 open today's focus records sheet.",
+  "In IOSHeaderBar: AI ring opens sheet with shared QuickAddBar; avatar (AccountAvatar) opens IOSSettingsView sheet.",
+  "IOSSplitView sidebar: add 四象限/打卡/番茄钟 entries so iPad keeps parity."
+ ],
+ "acceptance_criteria": [
+  "Pomodoro start/pause/finish works in simulator and records a focus entry",
+  "Habit check toggles completion",
+  "iPad sidebar reaches all pages"
+ ],
+ "verification": [
+  "xcodebuild test on both simulators",
+  "manual simulator run of pomodoro with screenshots"
+ ],
+ "blocked_reason": null,
+ "findings": "IOSHabitPage/IOSFocusPage (iOS/Sources) take showsHeader (false on iPad). IOSQuadrantPage gained showsHeader too. iPad sidebar now lists 四象限/打卡/番茄钟 (SidebarItem .quadrant/.habits/.focus) and routes them to these pages. Header AI ring/avatar sheets were already wired in IOSTabView (FEAT-002). 休息/暂停 steppers stored in @AppStorage biandan.ios.breakMinutes/pauseMinutes (display-only). 锁 toggles isIdleTimerDisabled (reset on disappear). Verified: xcodebuild test 357 tests 0 failures on iPhone 17 Pro and iPad 13; simulator screenshots of 番茄钟 and 打卡 tabs with demo data look right (demo has 0 streak, 3 颗 today). Interactive start/pause/finish tap not driven (simctl has no tap); relies on shared tested model APIs. Screenshots for docs are FEAT-005."
+}

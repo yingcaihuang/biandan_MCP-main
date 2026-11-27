@@ -5,13 +5,14 @@ struct IOSQuadrantPage: View {
     var onMenu: () -> Void = {}
     var onAI: () -> Void = {}
     var onAvatar: () -> Void = {}
+    var showsHeader = true
     var body: some View {
         @Bindable var model = model
         let groups = model.quadrantItems()
         let today = model.today
         NavigationStack {
             VStack(spacing: 10) {
-                IOSHeaderBar(title: "四象限", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar)
+                if showsHeader { IOSHeaderBar(title: "四象限", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar) }
                 HStack {
                     let lunar = LunarCalendar.headerText(for: today)
                     Text(String(format: "%d/%02d/%02d", today.year, today.month, today.day) + (lunar.isEmpty ? "" : " \(lunar)"))

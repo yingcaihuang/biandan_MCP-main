@@ -47,6 +47,9 @@ struct IOSSplitView: View {
     @State private var showSettings = false
 
     private static let pages: [SidebarItem] = SidebarItem.views.filter { $0 != .quadrant && $0 != .calendar && $0 != .conflicts }
+    private static let extraPages: [(item: SidebarItem, title: String, icon: String)] = [
+        (.quadrant, "四象限", "square.grid.2x2"), (.habits, "打卡", "checkmark.seal"), (.focus, "番茄钟", "timer"),
+    ]
 
     var body: some View {
         @Bindable var model = model
@@ -57,6 +60,9 @@ struct IOSSplitView: View {
                         Label(item.title, systemImage: item.systemImage)
                             .badge(IOSBadge.count(model, item))
                             .tag(item)
+                    }
+                    ForEach(Self.extraPages, id: \.item) { page in
+                        Label(page.title, systemImage: page.icon).tag(page.item)
                     }
                 }
                 Section("分类") {
@@ -76,6 +82,12 @@ struct IOSSplitView: View {
             Group {
                 if model.sidebarSelection == .calendar {
                     IOSCalendarView()
+                } else if model.sidebarSelection == .quadrant {
+                    IOSQuadrantPage(showsHeader: false)
+                } else if model.sidebarSelection == .habits {
+                    IOSHabitPage(showsHeader: false)
+                } else if model.sidebarSelection == .focus {
+                    IOSFocusPage(showsHeader: false)
                 } else {
                     IOSOccurrenceList(item: model.sidebarSelection ?? .today, selection: $model.selectedOccurrenceID)
                 }
@@ -92,7 +104,7 @@ struct IOSSplitView: View {
         .sheet(isPresented: $showSettings) {
             NavigationStack { IOSSettingsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showSettings = false } } } }
         }
-        .onAppear { if model.sidebarSelection == .quadrant || model.sidebarSelection == nil { model.sidebarSelection = .today } }
+        .onAppear { if model.sidebarSelection == nil { model.sidebarSelection = .today } }
     }
 }
 
@@ -121,9 +133,10 @@ struct IOSTabView: View {
                         IOSCalendarPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
                     case 2:
                         IOSQuadrantPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
+                    case 3:
+                        IOSHabitPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
                     default:
-                        VStack { Spacer(); Text(Self.tabs[tab].0).font(.title2.bold()); Text("即将推出").foregroundStyle(Theme.subtext); Spacer() }
-                            .frame(maxWidth: .infinity)
+                        IOSFocusPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
