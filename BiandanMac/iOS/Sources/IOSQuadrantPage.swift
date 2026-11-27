@@ -1,0 +1,118 @@
+import SwiftUI
+/// iPhone「四象限」页：2×2 彩色面板，范围菜单（近1天/近3天/近7天/全部）。
+struct IOSQuadrantPage: View {
+    @Environment(AppModel.self) private var model
+    var onMenu: () -> Void = {}
+    var onAI: () -> Void = {}
+    var onAvatar: () -> Void = {}
+    var body: some View {
+        @Bindable var model = model
+        let groups = model.quadrantItems()
+        let today = model.today
+        NavigationStack {
+            VStack(spacing: 10) {
+                IOSHeaderBar(title: "四象限", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar)
+                HStack {
+                    let lunar = LunarCalendar.headerText(for: today)
+                    Text(String(format: "%d/%02d/%02d", today.year, today.month, today.day) + (lunar.isEmpty ? "" : " \(lunar)"))
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
+                    Spacer()
+                    Menu {
+                        Picker("范围", selection: $model.quadrantRange) {
+                            ForEach(QuadrantRange.allCases) { Text($0.title).tag($0) }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(model.quadrantRange.title)
+                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                        }
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 12).frame(height: 34)
+                        .iosGlassCapsule()
+                    }
+                    .accessibilityLabel("时间范围")
+                }
+                .padding(.horizontal, 20)
+                VStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        panel(.importantUrgent, groups)
+                        panel(.importantNotUrgent, groups)
+                    }
+                    HStack(spacing: 10) {
+                        panel(.notImportantUrgent, groups)
+                        panel(.neither, groups)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 92)
+            }
+            .iosBackground()
+            .overlay(alignment: .bottomTrailing) {
+                IOSFab { model.newTaskPreset = NewTaskPreset(important: false, urgent: false, date: today) }
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 96)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+    private func panel(_ quadrant: Quadrant, _ groups: [Quadrant: [OccurrenceItem]]) -> some View {
+        let items = groups[quadrant] ?? []
+        return VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Text(quadrant.title).font(.system(size: 14, weight: .heavy)).foregroundStyle(quadrant.titleColor)
+                if !items.isEmpty {
+                    Text("\(items.count)").font(.system(size: 11, weight: .semibold)).foregroundStyle(quadrant.titleColor.opacity(0.8))
+                }
+                Spacer(minLength: 0)
+                Button {
+                    model.newTaskPreset = NewTaskPreset(important: quadrant.isImportant, urgent: quadrant.isUrgent, date: model.today)
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(quadrant.tint)
+                        .frame(width: 24, height: 24)
+                }
+                .accessibilityLabel("在「\(quadrant.title)」新建")
+            }
+            .padding(.top, 8).padding(.horizontal, 10)
+            if items.isEmpty {
+                Spacer()
+                Text("暂无待办").font(.system(size: 12)).foregroundStyle(quadrant.titleColor.opacity(0.45))
+                Spacer()
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(items) { item in
+                            NavigationLink { IOSOccurrenceDetail(item: item) } label: { row(item, quadrant) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 8).padding(.bottom, 8)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(quadrant.fill))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(quadrant.tint, lineWidth: 1.5))
+    }
+    private func row(_ item: OccurrenceItem, _ quadrant: Quadrant) -> some View {
+        let done = item.status != .pending
+        return HStack(spacing: 6) {
+            Button { Task { await model.toggleCompletion(item) } } label: {
+                ZStack {
+                    Circle().strokeBorder(quadrant.tint, lineWidth: 1.5)
+                    if done { Circle().fill(quadrant.tint).padding(3) }
+                }
+                .frame(width: 18, height: 18)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(done ? "恢复为待办" : "标记完成")
+            Text(item.task.taskTitle).font(.system(size: 13)).strikethrough(done)
+                .foregroundStyle(done ? Theme.subtext : Theme.text).lineLimit(2)
+            Spacer(minLength: 0)
+            if item.task.collected { Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(IOSColors.selectedOrange) }
+            if item.task.hasTimeReminder { Image(systemName: "bell.fill").font(.system(size: 10)).foregroundStyle(Theme.subtext) }
+        }
+        .padding(8)
+        .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}

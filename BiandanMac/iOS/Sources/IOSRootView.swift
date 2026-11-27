@@ -117,6 +117,10 @@ struct IOSTabView: View {
                     case 0:
                         IOSListPage(onMenu: { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = true } },
                                     onCalendar: { tab = 1 }, onAI: { showAI = true }, onAvatar: { showSettings = true })
+                    case 1:
+                        IOSCalendarPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
+                    case 2:
+                        IOSQuadrantPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
                     default:
                         VStack { Spacer(); Text(Self.tabs[tab].0).font(.title2.bold()); Text("即将推出").foregroundStyle(Theme.subtext); Spacer() }
                             .frame(maxWidth: .infinity)
@@ -157,6 +161,7 @@ struct IOSTabView: View {
         }
     }
 
+    private func openDrawer() { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = true } }
     private var tabBar: some View {
         HStack(spacing: 0) {
             ForEach(Self.tabs.indices, id: \.self) { i in

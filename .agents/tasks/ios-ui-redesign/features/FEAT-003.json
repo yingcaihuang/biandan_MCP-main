@@ -1,0 +1,21 @@
+{
+ "id": "FEAT-003",
+ "type": "feat",
+ "description": "日历 and 四象限 pages. Depends on FEAT-001/002; independent of FEAT-004.",
+ "status": "completed",
+ "steps": [
+  "Create iOS/Sources/IOSCalendarPage.swift: 年/月/周 segment (week and month real, year = month list), header yyyy/MM + LunarCalendar.ganzhi/monthName, week strip with weekday, day number, lunar day or SolarTerm, count capsule done/total, selected orange circle, day heading with LunarCalendar.headerText, day's cards (reuse overlap filter from IOSCalendarView.dayItems logic), filter Menu (all/pending/done, important only), FAB. Outside LunarCalendar coverage show no lunar text.",
+  "Create IOSQuadrantPage.swift: header, date heading, Menu over QuadrantRange.allCases bound to model.quadrantRange, 2x2 panels using Quadrant.tint/titleColor, rows from model.quadrantItems(), scrollable, tap -> detail, FAB with NewTaskPreset(important:urgent:) as in Views/QuadrantView.swift ~line 151.",
+  "Wire both into IOSTabView; keep old IOSCalendarView for iPad."
+ ],
+ "acceptance_criteria": [
+  "Week strip and quadrants render with demo data",
+  "近3天 menu changes visible items"
+ ],
+ "verification": [
+  "xcodebuild test on iPhone 17 Pro",
+  "screenshots of 日历 and 四象限 on both simulators"
+ ],
+ "blocked_reason": null,
+ "findings": "IOSCalendarPage/IOSQuadrantPage added in iOS/Sources and wired as tabs 1 and 2 in IOSTabView (iPhone only; each takes onMenu/onAI/onAvatar closures, same as IOSListPage). Week starts Monday. Calendar FAB uses NewTaskPreset(date: selected). Quadrant FAB/panel '+' use NewTaskPreset(important:urgent:date:). iPad (regular size class) still uses IOSSplitView with old IOSCalendarView, so iPad screenshots of the new pages are not possible until FEAT-004 adds them to the split view; I did not commit ipad-calendar/quadrant PNGs. iPhone screenshots: BiandanMac/docs/ios/screenshots/iphone-{calendar,quadrant}.png. Built app is Biandan.app (bundle ai.racore.Biandan.ios) in DerivedData Debug-iphonesimulator. iPad 13 build succeeds. Not exercised by UI automation: the 近3天 menu (bound to model.quadrantRange, which drives quadrantItems), year/month modes, filter menu."
+}
