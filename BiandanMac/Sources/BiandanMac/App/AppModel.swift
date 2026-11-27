@@ -179,6 +179,10 @@ final class AppModel {
     }
     var profile: AccountProfile = .placeholder
     var pendingAuthorizationURL: URL?
+    /// 打开授权页的方式。nil 时交给系统默认浏览器；iOS 设为应用内的 ASWebAuthenticationSession。
+    @ObservationIgnored var authorizationOpener: (@Sendable (URL) -> Void)?
+    /// 登录结束后关闭应用内授权页（iOS）。
+    @ObservationIgnored var authorizationDismisser: (@MainActor () -> Void)?
     var syncStatus: SyncStatus = .idle
     var lastSyncedAt: Date?
     var lastError: String?
@@ -640,7 +644,10 @@ final class AppModel {
         authState = .signingIn
         Task {
             do {
-                let reply = try await flow.run()
+                let opener = authorizationOpener
+                let reply = try await flow.run { url in
+                    if let opener { opener(url) } else { DispatchQueue.main.async { PlatformActions.open(url) } }
+                }
                 flow.progress.update(.exchanging, detail: "正在保存到钥匙串…")
                 profile = try await tokens.completeSignIn(with: reply)
                 finishSignInAttempt()
@@ -663,8 +670,10 @@ final class AppModel {
                 // 先让回调页显示完成状态，再切回 App。
                 try? await Task.sleep(for: .seconds(1.5))
                 PlatformActions.activateApp()
+                authorizationDismisser?()
             } catch {
                 finishSignInAttempt()
+                authorizationDismisser?()
                 authState = .signedOut
                 let cancelled = (error as? AuthError) == .cancelled
                 flow.progress.update(.failed, detail: "登录没有完成", error: error.localizedDescription)

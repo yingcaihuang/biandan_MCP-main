@@ -59,20 +59,28 @@ struct IOSLoginView: View {
 
     private func start() {
         session?.cancel()
-        let url = model.authState == .signingIn ? (model.pendingAuthorizationURL ?? model.beginSignIn()) : model.beginSignIn()
-        let s = ASWebAuthenticationSession(url: url, callbackURLScheme: "biandan") { callback, _ in
-            // 授权页若能回跳 biandan://，直接完成；否则用户走粘贴。
-            if let callback {
-                Task { @MainActor in await model.completeSignIn(callback: callback.absoluteString) }
+        if model.authState == .signingIn { model.cancelSignIn() }
+        // 授权页必须在应用内打开：官网会把授权码中转到 127.0.0.1:42681，由本应用监听接收。
+        // 切到外部 Safari 会让应用进入后台、监听被挂起，页面就会显示「无法连接服务器」。
+        let presenter = presenter
+        model.authorizationOpener = { url in
+            DispatchQueue.main.async {
+                let s = ASWebAuthenticationSession(url: url, callbackURLScheme: "biandan") { callback, _ in
+                    // 正常情况由本机监听收到授权码；若授权页直接回跳 biandan://，也能完成。
+                    if let callback {
+                        Task { @MainActor in await model.completeSignIn(callback: callback.absoluteString) }
+                    }
+                }
+                s.presentationContextProvider = presenter
+                s.prefersEphemeralWebBrowserSession = false
+                self.session = s
+                s.start()
             }
         }
-        s.presentationContextProvider = presenter
-        s.prefersEphemeralWebBrowserSession = false
-        session = s
-        s.start()
+        model.authorizationDismisser = { session?.cancel(); session = nil }
+        model.signIn()
     }
 }
-
 final class IOSPresentationContext: NSObject, ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor()
