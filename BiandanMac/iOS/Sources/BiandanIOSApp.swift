@@ -31,7 +31,11 @@ struct BiandanIOSApp: App {
                 }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.appBecameActive() }
+            guard phase == .active else { return }
+            #if DEBUG
+            if IOSDemo.isEnabled { return } // 示例数据不联网同步，否则会因无凭据被登出
+            #endif
+            model.appBecameActive()
         }
     }
 }

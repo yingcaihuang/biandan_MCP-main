@@ -80,6 +80,7 @@ struct IOSSplitView: View {
                     IOSOccurrenceList(item: model.sidebarSelection ?? .today, selection: $model.selectedOccurrenceID)
                 }
             }
+            .iosBackground()
             .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
         } detail: {
             if let item = model.selectedItem {
@@ -95,25 +96,87 @@ struct IOSSplitView: View {
     }
 }
 
-/// iPhone：今天 / 日历 / 分类 / 设置 四个标签。
+/// iPhone：自绘悬浮胶囊 5 标签 + 左侧抽屉。
 struct IOSTabView: View {
     @Environment(AppModel.self) private var model
+    @State private var tab = 0
+    @State private var drawerOpen = false
+    @State private var showSettings = false
+    @State private var showAI = false
+
+    private static let tabs: [(String, String)] = [
+        ("清单", "checklist"), ("日历", "calendar"), ("四象限", "square.grid.2x2"), ("打卡", "checkmark.seal"), ("番茄钟", "timer"),
+    ]
 
     var body: some View {
-        TabView {
-            NavigationStack { IOSOccurrenceList(item: .today, selection: nil, pushDetail: true) }
-                .tabItem { Label("今天", systemImage: "sun.max") }
-            NavigationStack { IOSCalendarView() }
-                .tabItem { Label("日历", systemImage: "calendar") }
-            NavigationStack { IOSListsView() }
-                .tabItem { Label("分类", systemImage: "list.bullet") }
-            NavigationStack { IOSSettingsView() }
-                .tabItem { Label("设置", systemImage: "gearshape") }
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                IOSBackground()
+                Group {
+                    switch tab {
+                    case 0:
+                        IOSListPage(onMenu: { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = true } },
+                                    onCalendar: { tab = 1 }, onAI: { showAI = true }, onAvatar: { showSettings = true })
+                    default:
+                        VStack { Spacer(); Text(Self.tabs[tab].0).font(.title2.bold()); Text("即将推出").foregroundStyle(Theme.subtext); Spacer() }
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                tabBar.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 8)
+                if drawerOpen {
+                    Color.black.opacity(0.3).ignoresSafeArea()
+                        .onTapGesture { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = false } }
+                        .transition(.opacity)
+                    IOSDrawer { item in
+                        model.sidebarSelection = item
+                        tab = 0
+                        withAnimation(.easeOut(duration: 0.25)) { drawerOpen = false }
+                    }
+                    .frame(width: geo.size.width * 0.8)
+                    .frame(maxHeight: .infinity)
+                    .background(.ultraThinMaterial)
+                    .transition(.move(edge: .leading))
+                }
+            }
         }
-        .tint(Theme.huawei)
+        .sheet(isPresented: $showSettings) {
+            NavigationStack { IOSSettingsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showSettings = false } } } }
+        }
+        .sheet(isPresented: $showAI) {
+            NavigationStack { QuickAddBar().padding().navigationTitle("智能添加").navigationBarTitleDisplayMode(.inline) }
+                .environment(model)
+                .presentationDetents([.medium])
+        }
+        .onAppear {
+            if model.sidebarSelection == nil || model.sidebarSelection == .quadrant { model.sidebarSelection = .all }
+            #if DEBUG
+            if let t = IOSDemo.initialTab { tab = t }
+            if IOSDemo.drawerOpen { drawerOpen = true }
+            #endif
+        }
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(Self.tabs.indices, id: \.self) { i in
+                Button { tab = i } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: Self.tabs[i].1).font(.system(size: 20))
+                        Text(Self.tabs[i].0).font(.system(size: 11))
+                    }
+                    .foregroundStyle(tab == i ? IOSColors.selectedOrange : Theme.subtext)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                }
+                .accessibilityLabel(Self.tabs[i].0)
+            }
+        }
+        .padding(.horizontal, 8)
+        .iosGlassCapsule()
+        .padding(.horizontal, 20)
     }
 }
-
 @MainActor enum IOSBadge {
     static func count(_ model: AppModel, _ item: SidebarItem) -> Int {
         let c = model.counts
@@ -127,34 +190,5 @@ struct IOSTabView: View {
         case .undated: return c.undated
         default: return 0
         }
-    }
-}
-
-/// 分类列表（iPhone）：进入后显示该分类的待办。
-struct IOSListsView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        List {
-            Section("视图") {
-                ForEach(SidebarItem.views.filter { $0 != .quadrant && $0 != .calendar && $0 != .conflicts }, id: \.self) { item in
-                    NavigationLink {
-                        IOSOccurrenceList(item: item, selection: nil, pushDetail: true)
-                    } label: {
-                        Label(item.title, systemImage: item.systemImage).badge(IOSBadge.count(model, item))
-                    }
-                }
-            }
-            Section("分类") {
-                ForEach(model.snapshot.lists) { list in
-                    NavigationLink {
-                        IOSOccurrenceList(item: .list(list.id), selection: nil, pushDetail: true)
-                    } label: {
-                        Label(list.displayName, systemImage: "list.bullet")
-                    }
-                }
-            }
-        }
-        .navigationTitle("分类")
     }
 }

@@ -30,6 +30,9 @@ struct IOSOccurrenceList: View {
                 }
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .iosBackground()
         .refreshable { _ = await model.syncNow() }
         .navigationTitle(model.title(for: item))
         .searchable(text: $model.searchText, prompt: "搜索标题、备注")
@@ -46,31 +49,14 @@ struct IOSOccurrenceRow: View {
     let item: OccurrenceItem
 
     var body: some View {
-        HStack(spacing: 12) {
-            Button {
-                Task { await model.toggleCompletion(item) }
-            } label: {
-                Image(systemName: item.status == .completed ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(item.status == .completed ? Theme.accent : Theme.subtext)
-            }
-            .buttonStyle(.plain)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.task.taskTitle)
-                    .strikethrough(item.status != .pending)
-                    .foregroundStyle(item.isOverdue(today: model.today) ? Theme.overdue : Theme.text)
-                if let date = IOSFormat.dateText(item) {
-                    Text(date).font(.caption).foregroundStyle(Theme.subtext)
-                }
-            }
-            Spacer(minLength: 0)
-            if item.task.isImportant == 1 {
-                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Theme.huawei)
-            }
+        IOSTodoCard(item: item, today: model.today,
+                    color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange) {
+            Task { await model.toggleCompletion(item) }
         }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }
-
 enum IOSFormat {
     static func dateText(_ item: OccurrenceItem) -> String? {
         guard !item.task.undated, let start = item.occurrence.startDate else { return nil }
