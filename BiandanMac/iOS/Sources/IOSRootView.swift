@@ -104,7 +104,14 @@ struct IOSSplitView: View {
         .sheet(isPresented: $showSettings) {
             NavigationStack { IOSSettingsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showSettings = false } } } }
         }
-        .onAppear { if model.sidebarSelection == nil { model.sidebarSelection = .today } }
+        .onAppear {
+            if model.sidebarSelection == nil { model.sidebarSelection = .today }
+            #if DEBUG
+            if let t = IOSDemo.initialTab {
+                model.sidebarSelection = [SidebarItem.all, .calendar, .quadrant, .habits, .focus][t]
+            }
+            #endif
+        }
     }
 }
 
