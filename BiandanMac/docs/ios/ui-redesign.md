@@ -31,3 +31,14 @@
 
 ## macOS
 未改动 macOS 界面行为与 BiandanAPI。仅新增一处 `#if DEBUG` 的 iPad 演示预选（`BIANDAN_IOS_TAB` 映射侧栏），位于 iOS 目录。
+
+## 最终验证（截图对照）
+截图目录：`docs/screenshots/ios-redesign/`（iPhone 17 Pro 与 iPad 13，`BIANDAN_IOS_DEMO=1` + `BIANDAN_IOS_TAB=0–4` / `BIANDAN_IOS_DRAWER=1`，`xcrun simctl io screenshot`）。包含 list / calendar / quadrant / habit / focus / drawer。
+验证：iOS `xcodebuild test`（iPhone 17 Pro 与 iPad 13）357 个测试，1 跳过，0 失败；macOS `swift build` 通过，`swift test` 424 个测试，1 跳过，0 失败。
+### 对照后记录的差异
+- 打卡页示例数据没有历史记录，连续天数为 0、近 14 天圆点全空，参考图有已打卡的填充圆点。
+- 清单页滚动内容会从悬浮底栏下方透出（玻璃效果下可见），参考图底栏下方有纯色遮罩。
+- 彩色圆环为本地绘制的静态渐变环，不是参考图的动态 AI 图标。
+- 日历「今」按钮显示单字，年视图为月份列表而非年历网格。
+- iPad 在 BIANDAN_IOS_TAB 预选时侧栏列为单栏，右侧详情栏空白时为白底，不带暖色渐变；iPad 没有抽屉，`ipad-drawer.png` 为侧栏默认状态。
+- 其余已知差异见上文「与参考图的差异」。
