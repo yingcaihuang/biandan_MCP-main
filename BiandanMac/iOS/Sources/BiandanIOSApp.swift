@@ -15,7 +15,12 @@ struct BiandanIOSApp: App {
             IOSRootView()
                 .environment(model)
                 .preferredColorScheme(.light)
-                .task { await model.bootstrap() }
+                .task {
+                    #if DEBUG
+                    if IOSDemo.isEnabled { model.installDemoData(); return }
+                    #endif
+                    await model.bootstrap()
+                }
                 .onOpenURL { url in
                     guard let link = WidgetShared.parse(url) else { return }
                     if case .occurrence(let id) = link { ReminderInbox.reveal(.occurrence(id)) }

@@ -1,0 +1,116 @@
+#if DEBUG
+import Foundation
+
+/// 仅 Debug：内存中的示例数据，用于截图和版式检查，不读钥匙串、不联网、不写本地库。
+/// 环境变量：BIANDAN_IOS_DEMO=1 启用；BIANDAN_IOS_TAB=0–4 预选标签；BIANDAN_IOS_DRAWER=1 预先打开抽屉。
+/// RawRecord 的整数字段是 Int64。
+func jint(_ value: Int) -> JSONValue { .int(Int64(value)) }
+
+enum IOSDemo {
+    private static var env: [String: String] { ProcessInfo.processInfo.environment }
+
+    static var isEnabled: Bool { env["BIANDAN_IOS_DEMO"] == "1" }
+    static var initialTab: Int? { env["BIANDAN_IOS_TAB"].flatMap(Int.init).flatMap { (0...4).contains($0) ? $0 : nil } }
+    static var drawerOpen: Bool { env["BIANDAN_IOS_DRAWER"] == "1" }
+
+    private static func record(_ kind: RecordKind, _ id: String, _ attributes: JSONObject) -> RawRecord {
+        RawRecord(kind: kind, cloudID: id, version: 1, createdTime: nil, editedTime: nil, attributes: attributes)
+    }
+
+    private static func list(_ id: Int, _ name: String, colorIndex: Int) -> RawRecord {
+        record(.favorites, "l\(id)", [
+            "id3": .string("\(id)"), "favoritesName": .string(name), "favoritesColor": jint(id * 100 + colorIndex),
+        ])
+    }
+
+    private struct TaskSpec {
+        var id: String
+        var title: String
+        var list: Int
+        var start: LocalDate
+        var end: LocalDate
+        var from = "00:00:00"
+        var to = "23:59:00"
+        var remark = ""
+        var important = false
+        var urgent = false
+        var collected = false
+        var remind = false
+        var loop = 0
+        var loopSet = 0
+        var goal = 1
+        var done = false
+        var progress = 0
+        var undated = false
+    }
+
+    private static func records(_ spec: TaskSpec) -> (task: RawRecord, occurrence: RawRecord) {
+        let content = TaskContent(remark: spec.remark).encoded()
+        let task = record(.task, "t\(spec.id)", [
+            "id1": .string(spec.id), "taskTitle": .string(spec.title), "taskContent": .string(spec.remark.isEmpty ? "" : content),
+            "id3": .string("\(spec.list)"), "isImportant": jint(spec.important ? 1 : 0), "isUrgency": jint(spec.urgent ? 1 : 0),
+            "isCollectible": jint(spec.collected ? 1 : 0), "startTime": .string(spec.start.iso), "endTime": .string(spec.end.iso),
+            "isLoop": jint(spec.loop), "loopSet": jint(spec.loopSet), "loopBaseNumber": jint(1), "loopUnit": jint(0),
+            "haveNoTime": jint(spec.undated ? 1 : 0), "unitTimeNumber": jint(spec.goal),
+            "validStartTime": .string(spec.from), "validEndTime": .string(spec.to),
+            "isRemind": jint(spec.remind ? 1 : 0), "isFinish": jint(0),
+        ])
+        let occurrence = record(.showTask, "o\(spec.id)", [
+            "id1": .string(spec.id), "id2": .string("o" + spec.id),
+            "startTime": .string(spec.start.iso), "endTime": .string(spec.end.iso),
+            "validStartTime": .string(spec.from), "validEndTime": .string(spec.to),
+            "completedCount": jint(spec.done ? max(spec.goal, 1) : spec.progress), "isFinish": jint(spec.done ? 1 : 0),
+            "recentFinishedTime": .string(spec.done ? spec.start.iso + " 08:00:00" : ""),
+        ])
+        return (task, occurrence)
+    }
+
+    private static func focus(_ day: LocalDate, hour: Int, good: Int, bad: Int = 0, minutes: Double) -> RawRecord {
+        let stamp = Int(day.date().timeIntervalSince1970) + hour * 3600
+        return record(.tomato, "f\(stamp)", [
+            "time": .string("\(stamp * 1000)"), "date": .string(day.iso), "goodCount": jint(good),
+            "badCount": jint(bad), "minutes": .double(minutes), "log": .string(""),
+        ])
+    }
+
+    /// 以 today 为基准生成：6 个待办单、13 个待办（含重复、重要、已完成、打卡、多次目标）和专注记录。
+    static func snapshot(today: LocalDate) -> DataSnapshot {
+        func d(_ offset: Int) -> LocalDate { today.adding(days: offset) }
+        let lists = [
+            list(1, "未分类", colorIndex: 0), list(2, "工作", colorIndex: 1), list(3, "生活", colorIndex: 2),
+            list(4, "娱乐", colorIndex: 3), list(5, "运动", colorIndex: 4), list(6, "财务", colorIndex: 5),
+        ]
+        let specs: [TaskSpec] = [
+            TaskSpec(id: "d1", title: "整理季度汇报", list: 2, start: d(0), end: d(3), remark: "把数据补齐，周五前发出", important: true, urgent: true, remind: true),
+            TaskSpec(id: "d2", title: "预约牙医", list: 3, start: d(2), end: d(2), from: "15:00:00", to: "15:30:00", important: true, collected: true, remind: true),
+            TaskSpec(id: "d3", title: "每日英语打卡", list: 3, start: d(0), end: d(0), loop: 2, loopSet: 1),
+            TaskSpec(id: "d4", title: "跑步 5 公里", list: 5, start: d(0), end: d(0), loop: 2, loopSet: 1, goal: 5, progress: 2),
+            TaskSpec(id: "d5", title: "看新上映的电影", list: 4, start: d(5), end: d(5), from: "19:30:00", to: "22:00:00"),
+            TaskSpec(id: "d6", title: "缴纳房租", list: 6, start: d(4), end: d(4), important: true, urgent: true, remind: true),
+            TaskSpec(id: "d7", title: "周会准备", list: 2, start: d(1), end: d(1), urgent: true, loop: 1, loopSet: 1),
+            TaskSpec(id: "d8", title: "读完《人月神话》", list: 3, start: d(-2), end: d(6), remark: "每天三十页", important: true),
+            TaskSpec(id: "d9", title: "整理照片", list: 4, start: d(0), end: d(0), undated: true),
+            TaskSpec(id: "d10", title: "回复客户邮件", list: 2, start: d(-1), end: d(-1), urgent: true),
+            TaskSpec(id: "d11", title: "买咖啡豆", list: 3, start: d(-1), end: d(-1), done: true),
+            TaskSpec(id: "d12", title: "游泳", list: 5, start: d(3), end: d(3), from: "07:00:00", to: "08:00:00", collected: true),
+            TaskSpec(id: "d13", title: "季度报税", list: 6, start: d(9), end: d(9), important: true),
+        ]
+        let pairs = specs.map(records)
+        let focusRecords = [
+            focus(today, hour: 9, good: 2, minutes: 50), focus(today, hour: 14, good: 1, bad: 1, minutes: 25),
+            focus(d(-1), hour: 10, good: 3, minutes: 75),
+        ]
+        return DataSnapshot(lists: lists, tasks: pairs.map(\.task), occurrences: pairs.map(\.occurrence),
+                            focus: focusRecords, lastPulledAt: Date())
+    }
+}
+
+extension AppModel {
+    /// 把示例数据装进模型并置为已登录，不碰任何真实账号。
+    func installDemoData() {
+        snapshot = IOSDemo.snapshot(today: today)
+        profile = .placeholder
+        authState = .signedIn
+    }
+}
+#endif

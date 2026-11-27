@@ -86,6 +86,7 @@ targets:
           - TextRecognizerStripTests.swift
       - path: ../Tests/BiandanMacTests/Fixtures
         type: folder
+      - path: Tests
     dependencies:
       - target: BiandanIOS
     settings:

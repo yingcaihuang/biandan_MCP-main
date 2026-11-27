@@ -1,0 +1,147 @@
+import SwiftUI
+
+/// 页面顶部：菜单圆钮、大标题、AI 彩环、头像。
+struct IOSHeaderBar: View {
+    @Environment(AppModel.self) private var model
+    let title: String
+    var onMenu: () -> Void = {}
+    var onAI: () -> Void = {}
+    var onAvatar: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onMenu) {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 40, height: 40)
+                    .iosGlassCapsule()
+            }
+            .accessibilityLabel("菜单")
+            Text(title)
+                .font(.system(size: 28, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button(action: onAI) {
+                Circle()
+                    .strokeBorder(AngularGradient(colors: IOSColors.ring, center: .center), lineWidth: 5)
+                    .frame(width: 30, height: 30)
+                    .frame(width: 40, height: 40)
+            }
+            .accessibilityLabel("智能添加")
+            Button(action: onAvatar) {
+                AccountAvatar(profile: model.profile, size: 36)
+            }
+            .accessibilityLabel("设置")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+    }
+}
+
+/// 圆角玻璃搜索框。
+struct IOSSearchField: View {
+    @Binding var text: String
+    var placeholder = "搜索待办"
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.subtext)
+            TextField(placeholder, text: $text)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.subtext) }
+                    .accessibilityLabel("清除")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 44)
+        .iosGlassCapsule()
+        .padding(.horizontal, 16)
+    }
+}
+
+/// 右下角悬浮的圆形主按钮。
+struct IOSFab: View {
+    var systemImage = "plus"
+    var size: CGFloat = 56
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: size * 0.4, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .background(IOSColors.selectedOrange, in: Circle())
+                .shadow(color: IOSColors.selectedOrange.opacity(0.4), radius: 8, y: 3)
+        }
+        .accessibilityLabel(systemImage == "plus" ? "新建待办" : "操作")
+    }
+}
+
+/// 清单里的待办卡片。
+struct IOSTodoCard: View {
+    let item: OccurrenceItem
+    let today: LocalDate
+    let color: Color
+    var onToggle: () -> Void = {}
+
+    private var done: Bool { item.status != .pending }
+    private var remark: String { item.task.content.remark }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                Button(action: onToggle) {
+                    ZStack {
+                        Circle().strokeBorder(color, lineWidth: 2)
+                        if done { Circle().fill(color).padding(4) }
+                    }
+                    .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(done ? "恢复为待办" : "标记完成")
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(item.task.taskTitle)
+                            .font(.system(size: 17, weight: .semibold))
+                            .strikethrough(done)
+                            .foregroundStyle(done ? Theme.subtext : Theme.text)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                        if let remaining = IOSDateText.remaining(item, today: today) {
+                            Text(remaining)
+                                .font(.system(size: 12))
+                                .foregroundStyle(remaining.hasPrefix("已逾期") ? Theme.overdue : Theme.subtext)
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        if item.task.important { icon("exclamationmark.circle.fill", Theme.overdue) }
+                        if item.task.collected { icon("pin.fill", IOSColors.selectedOrange) }
+                        if item.task.hasTimeReminder { icon("bell.fill", Theme.subtext) }
+                        Text(IOSDateText.dateLine(item, today: today))
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.subtext)
+                    }
+                    if !remark.isEmpty {
+                        Text(remark).font(.system(size: 13)).foregroundStyle(Theme.subtext).lineLimit(2)
+                    }
+                }
+            }
+            if item.progress.targetCount > 1 {
+                ProgressView(value: item.progress.fraction).tint(color)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .iosGlassCard()
+        .accessibilityElement(children: .contain)
+    }
+
+    private func icon(_ name: String, _ tint: Color) -> some View {
+        Image(systemName: name).font(.system(size: 12)).foregroundStyle(tint)
+    }
+}
