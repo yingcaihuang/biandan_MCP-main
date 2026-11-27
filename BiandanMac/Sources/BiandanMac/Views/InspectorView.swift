@@ -441,7 +441,7 @@ struct FocusInspector: View {
                             Label("查看关联任务：\(linked.task.taskTitle)", systemImage: "arrow.up.right")
                                 .font(.system(size: 12))
                         }
-                        .buttonStyle(.link)
+                        .linkButtonStyle()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
                     } else if log.eventID != nil {

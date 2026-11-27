@@ -114,9 +114,11 @@ private struct FocusDetailTable: View {
             guard let id = ids.first, let record = records.first(where: { $0.time == id }) else { return }
             model.focusEditor = FocusEditorRequest(record: record)
         })
+        #if os(macOS)
         .onDeleteCommand {
             if let record = model.selectedFocus { model.focusDeleteRequest = record }
         }
+        #endif
         .help("双击编辑，按 Delete 删除")
         .onChange(of: model.selectedFocusID) { _, newValue in
             if newValue != nil { model.selectedOccurrenceID = nil }

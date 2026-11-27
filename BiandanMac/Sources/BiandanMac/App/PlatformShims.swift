@@ -68,3 +68,46 @@ extension Image {
         #endif
     }
 }
+
+#if !os(macOS)
+import SwiftUI
+
+/// iOS 没有独立的设置窗口：与 macOS 的 `\.openSettings` 同名同用法，默认什么也不做，由 iOS 界面按需注入切到设置页的动作。
+struct OpenSettingsAction {
+    var handler: @MainActor () -> Void = {}
+    @MainActor func callAsFunction() { handler() }
+}
+
+private struct OpenSettingsKey: EnvironmentKey {
+    static let defaultValue = OpenSettingsAction()
+}
+
+extension EnvironmentValues {
+    var openSettings: OpenSettingsAction {
+        get { self[OpenSettingsKey.self] }
+        set { self[OpenSettingsKey.self] = newValue }
+    }
+}
+#endif
+
+import SwiftUI
+
+extension View {
+    /// macOS 用复选框样式，iOS 没有复选框样式，退回开关。
+    func checkboxToggleStyle() -> some View {
+        #if os(macOS)
+        toggleStyle(.checkbox)
+        #else
+        toggleStyle(.switch)
+        #endif
+    }
+
+    /// macOS 的链接按钮样式；iOS 用无边框按钮。
+    func linkButtonStyle() -> some View {
+        #if os(macOS)
+        buttonStyle(.link)
+        #else
+        buttonStyle(.borderless)
+        #endif
+    }
+}

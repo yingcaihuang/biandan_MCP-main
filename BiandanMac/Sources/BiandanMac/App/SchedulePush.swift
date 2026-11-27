@@ -151,7 +151,12 @@ enum SchedulePushKeyStore {
     private static let account = "schedule-push-key"
 
     static var fileURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
+        #if os(macOS)
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        #else
+        let home = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #endif
+        return home
             .appendingPathComponent(".biandan-api", isDirectory: true)
             .appendingPathComponent("push-mac.key")
     }

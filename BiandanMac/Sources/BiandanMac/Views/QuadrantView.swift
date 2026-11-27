@@ -35,7 +35,7 @@ struct QuadrantView: View {
                     Image(systemName: "line.3.horizontal.decrease.circle")
                     Text(verbatim: "\(model.quadrantRange.title)范围外还有 \(hidden) 条待办")
                     Button("显示全部") { model.quadrantRange = .all }
-                        .buttonStyle(.link)
+                        .linkButtonStyle()
                     Spacer()
                 }
                 .font(.system(size: 12))

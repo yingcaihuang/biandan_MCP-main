@@ -425,6 +425,7 @@ final class OAuthFlow: @unchecked Sendable {
         #else
         // iOS 没有本机回环接收：授权由 ASWebAuthenticationSession 或粘贴回调链接完成，不走这里。
         _ = url
+        let code: String
         throw AuthError.reauthorizationRequired
         #endif
         progress.update(.exchanging, detail: "正在用授权码换取华为令牌…")

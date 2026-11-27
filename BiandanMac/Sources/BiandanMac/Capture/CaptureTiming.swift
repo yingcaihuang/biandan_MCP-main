@@ -148,7 +148,7 @@ final class ModelWarmup: @unchecked Sendable {
     /// 有可用的端侧模型时，建好对话并预热；throttle 秒内不重复，已有预热好的对话时不再建。
     func prewarm(throttle: TimeInterval = 60) {
         #if canImport(FoundationModels)
-        guard #available(macOS 26, *) else { return }
+        guard #available(macOS 26, iOS 26, *) else { return }
         guard case .available = SystemLanguageModel.default.availability else { return }
         guard shouldAttempt(throttle) else { return }
         let fresh = LanguageModelSession(instructions: ModelScheduleExtractor.instructions)
@@ -177,7 +177,9 @@ final class ModelWarmup: @unchecked Sendable {
     /// 每次启动只做一次。
     func warmOCROnce() {
         guard markOCR() else { return }
+        #if os(macOS)
         TextRecognizer.prewarm()
+        #endif
     }
 
     private func shouldAttempt(_ throttle: TimeInterval) -> Bool {

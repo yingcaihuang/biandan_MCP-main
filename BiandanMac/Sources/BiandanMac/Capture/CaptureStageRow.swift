@@ -1,5 +1,5 @@
-#if os(macOS)
 import SwiftUI
+#if os(macOS)
 
 // MARK: - 确认卡片里「正在识别」那一行：当前阶段、已用时间；端侧模型或 AI 太慢时可改用规则识别
 
@@ -47,6 +47,7 @@ struct CaptureStageRow: View {
     }
 }
 
+#endif
 // MARK: - 换行排列：放不下就换到下一行，同一行里上下居中
 
 struct CaptureFlowLayout: Layout {
@@ -98,6 +99,7 @@ struct CaptureFlowLayout: Layout {
     }
 }
 
+#if os(macOS)
 // MARK: - 识别过程：每一步一个彩色小胶囊，按先后排；跳过的一步用灰色虚线框，鼠标移上去看原因
 
 extension CaptureStage {

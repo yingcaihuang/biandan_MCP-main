@@ -714,6 +714,18 @@ private struct TourPromptRow: View {
     }
 }
 
+#else
+// iOS 不做功能导览：锚点修饰器与控制器为空操作。
+extension View {
+    func tourAnchor(_ target: TourTarget?) -> some View { self }
+}
+@MainActor
+final class TourController {
+    static let shared = TourController()
+    func start(model: AppModel) {}
+    func stop() {}
+}
+#endif
 struct TourProgressDots: View {
     let index: Int
     let count: Int
@@ -738,15 +750,3 @@ private struct TourDot: View {
         Capsule().fill(color).frame(width: width, height: 6)
     }
 }
-#else
-// iOS 不做功能导览：锚点修饰器与控制器为空操作。
-extension View {
-    func tourAnchor(_ target: TourTarget?) -> some View { self }
-}
-@MainActor
-final class TourController {
-    static let shared = TourController()
-    func start(model: AppModel) {}
-    func stop() {}
-}
-#endif

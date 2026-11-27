@@ -74,7 +74,7 @@ struct ImportLogSheet: View {
             .labelsHidden()
             .frame(width: 220)
             Toggle("只看失败", isOn: $onlyFailures)
-                .toggleStyle(.checkbox)
+                .checkboxToggleStyle()
             Spacer(minLength: 0)
             Text(verbatim: "\(shown.count) 条")
                 .font(.system(size: 11)).foregroundStyle(Theme.subtext)

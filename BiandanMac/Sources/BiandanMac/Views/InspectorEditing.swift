@@ -214,7 +214,7 @@ struct OccurrenceActionsPanel: View {
                         }) {
                             Text(title)
                         }
-                        .toggleStyle(.checkbox)
+                        .checkboxToggleStyle()
                         .disabled(!item.task.goal.includes(subtask: index) || item.status == .abandoned)
                     }
                 } else if progress.targetCount > 1 && item.status != .abandoned {

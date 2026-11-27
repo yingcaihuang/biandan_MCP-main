@@ -26,7 +26,7 @@ extension View {
                                    glassTint: Color? = nil, glassBorder: Bool = false,
                                    glass: Bool = true) -> some View {
         #if compiler(>=6.2)
-        if glass, #available(macOS 26, *) {
+        if glass, #available(macOS 26, iOS 26, *) {
             self.glassEffect(.clear.tint(glassTint ?? GlassTuning.defaultTint), in: shape)
                 .overlay {
                     if glassBorder {
@@ -55,7 +55,7 @@ extension View {
     @ViewBuilder
     func popoverBackground(_ color: Color) -> some View {
         #if compiler(>=6.2)
-        if #available(macOS 26, *) {
+        if #available(macOS 26, iOS 26, *) {
             self
         } else {
             self.background(color)
@@ -69,7 +69,7 @@ extension View {
     @ViewBuilder
     func themedPresentationBackground(_ color: Color) -> some View {
         #if compiler(>=6.2)
-        if #available(macOS 26, *) {
+        if #available(macOS 26, iOS 26, *) {
             self
         } else {
             self.presentationBackground(color)

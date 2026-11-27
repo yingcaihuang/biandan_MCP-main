@@ -114,7 +114,7 @@ enum ScheduleExtractor {
             }
         }
         #if canImport(FoundationModels)
-        if #available(macOS 26, *) {
+        if #available(macOS 26, iOS 26, *) {
             if let reason = ModelScheduleExtractor.unavailableReason() {
                 // 用不了就不进这个阶段，免得耗时里出现一段 0 毫秒。
                 await onSkip?(.model, reason)
@@ -175,14 +175,14 @@ enum ScheduleExtractor {
 
 #if canImport(FoundationModels)
 
-@available(macOS 26, *)
+@available(macOS 26, iOS 26, *)
 @Generable
 struct GeneratedSchedules {
     @Guide(description: "文字里提到的全部日程安排；没有日程时为空数组")
     var events: [GeneratedEvent]
 }
 
-@available(macOS 26, *)
+@available(macOS 26, iOS 26, *)
 @Generable
 struct GeneratedEvent {
     @Guide(description: "简短的事项标题，例如「和腾讯开会」「项目评审」，不要包含日期和时间")
@@ -201,7 +201,7 @@ struct GeneratedEvent {
     var source: String
 }
 
-@available(macOS 26, *)
+@available(macOS 26, iOS 26, *)
 enum ModelScheduleExtractor {
     /// 端侧模型上下文较短，文字太长时只取最后一部分（聊天记录最新的消息在最下面）。
     static let maxCharacters = 2400

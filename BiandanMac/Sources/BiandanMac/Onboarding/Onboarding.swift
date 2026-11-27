@@ -277,7 +277,12 @@ final class Onboarding {
         case .mode(let mode): return model.effectiveMode == mode
         case .selectionMode: return model.selectionMode
         case .addTask: return model.snapshot.tasks.count > baseline
-        case .capture: return RegionSelector.shared.isActive || SchedulePreviewController.shared.state.loading
+        case .capture:
+            #if os(macOS)
+            return RegionSelector.shared.isActive || SchedulePreviewController.shared.state.loading
+            #else
+            return false
+            #endif
         }
     }
 

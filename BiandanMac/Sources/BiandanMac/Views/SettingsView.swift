@@ -1411,7 +1411,11 @@ private struct PathRow: View {
 
     private var display: String {
         guard let path = url?.path else { return "—" }
+        #if os(macOS)
         let home = FileManager.default.homeDirectoryForCurrentUser.path
+        #else
+        let home = NSHomeDirectory()
+        #endif
         return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
     }
 

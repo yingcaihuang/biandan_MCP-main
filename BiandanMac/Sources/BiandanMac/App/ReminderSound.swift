@@ -207,7 +207,11 @@ enum ReminderSoundSynth {
     }()
 
     static var directory: URL {
+        #if os(macOS)
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Sounds", isDirectory: true)
+        #else
+        FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Sounds", isDirectory: true)
+        #endif
     }
 
     /// /System/Library/Sounds 里的系统音效名（不带扩展名）。
