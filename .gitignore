@@ -27,3 +27,6 @@ BiandanMac/dist/
 *.mobileprovision
 .env
 .env.*
+# 便单 iOS / iPadOS 工程（xcodegen 生成，不提交）
+BiandanMac/iOS/*.xcodeproj
+BiandanMac/iOS/.generated/

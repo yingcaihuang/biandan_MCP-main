@@ -53,3 +53,12 @@
 1. `App/PlatformShims.swift` 提供跨平台辅助：`PlatformActions.open / copyToPasteboard / playBeep / activateApp / revealInFinder`。
 2. 仅 macOS 的文件整体包在 `#if os(macOS)` 内；共享文件中的 macOS 片段用 `#if os(macOS)` 就地隔离。
 3. macOS 行为不变，`swift build` 与 `swift test` 必须保持通过。
+## iOS 工程与测试（FEAT-002）
+- 工程由 XcodeGen 生成：`cd BiandanMac/iOS && xcodegen generate`，产物 `Biandan.xcodeproj` 不提交。
+- 构建：`xcodebuild -project Biandan.xcodeproj -scheme BiandanIOS -destination 'platform=iOS Simulator,name=iPhone 17 Pro' CODE_SIGNING_ALLOWED=NO build`；测试把 `build` 换成 `test`。
+- iOS 工程直接编译 `Sources/BiandanMac`，只依赖 GRDB；`MCP/**` 与 `App/AppModel+MCP.swift` 在 `iOS/project.yml` 中排除，其余 macOS 专属代码用 `#if os(macOS)` 隔离。
+- iOS 测试 353 个（1 个跳过），macOS 测试 424 个。以下测试文件只在 macOS 运行，已在 `iOS/project.yml` 排除：
+  - 依赖 AppKit / Carbon：BrandIconTests、ContextMenuRouterTests、GlobalHotKeyTests、HelperViewHitTestTests、MenuRenderTests、PickerRenderTests、ProgressPaletteTests、TimelineConflictTests、TimelineLayoutTests
+  - 依赖 MCP 服务：MCPBatchDeleteTests、MCPHTTPServerTests、MCPTests
+  - 被测类型在 macOS 专属文件里：AppUpdateStatusTests、CaptureTimingTests、OnboardingTests、PreviewPlacementTests、TextRecognizerStripTests
+- GoldenTests 在 SwiftPM 下用 `Bundle.module`，在 Xcode 下用 `Bundle(for:)`，Fixtures 作为文件夹资源打进测试包。

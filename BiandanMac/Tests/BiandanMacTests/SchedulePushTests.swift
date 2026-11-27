@@ -135,6 +135,9 @@ final class SchedulePushTests: XCTestCase {
     func testLivePush() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["BIANDAN_LIVE_PUSH"] == "1", "设置 BIANDAN_LIVE_PUSH=1 才实际推送")
         let endpoint = ProcessInfo.processInfo.environment["BIANDAN_API_ENDPOINT"] ?? SchedulePusher.defaultEndpoint
+        #if !os(macOS)
+        throw XCTSkip("实推只在 macOS 本机验证")
+        #else
         let home = FileManager.default.homeDirectoryForCurrentUser
         func key(_ name: String) throws -> String {
             let text = try String(contentsOf: home.appendingPathComponent(".biandan-api/\(name).key"), encoding: .ascii)
@@ -185,5 +188,6 @@ final class SchedulePushTests: XCTestCase {
         let groups = (all["groups"] as? [[String: Any]] ?? []).map { "\($0["id"] ?? "")=\($0["total"] ?? 0)" }
         print("实推：\(payload.lists.count) 个分类，\(payload.items.count) 条日程，来源 \(byKind.sorted { $0.key < $1.key })，"
               + "changed=\(pushed["changed"] ?? "")，版本 \(pushed["version"] ?? "")，分组 \(groups.joined(separator: " "))")
+        #endif
     }
 }

@@ -4,7 +4,12 @@ import XCTest
 /// 用 Tools/gen_golden.py 从 Python 参考实现生成的黄金用例，逐项核对 Swift 移植。
 final class GoldenTests: XCTestCase {
     private static let golden: [String: Any] = {
-        guard let url = Bundle.module.url(forResource: "golden", withExtension: "json", subdirectory: "Fixtures"),
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle(for: GoldenTests.self)
+        #endif
+        guard let url = bundle.url(forResource: "golden", withExtension: "json", subdirectory: "Fixtures"),
               let data = try? Data(contentsOf: url),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return [:]
