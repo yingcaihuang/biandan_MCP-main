@@ -62,3 +62,18 @@
   - 依赖 MCP 服务：MCPBatchDeleteTests、MCPHTTPServerTests、MCPTests
   - 被测类型在 macOS 专属文件里：AppUpdateStatusTests、CaptureTimingTests、OnboardingTests、PreviewPlacementTests、TextRecognizerStripTests
 - GoldenTests 在 SwiftPM 下用 `Bundle.module`，在 Xcode 下用 `Bundle(for:)`，Fixtures 作为文件夹资源打进测试包。
+## iOS / iPadOS 界面（FEAT-003）
+- 入口 `iOS/Sources/BiandanIOSApp.swift`：`UIApplicationDelegateAdaptor` 处理通知（点击、完成、放弃、稍后提醒，与 macOS 的 AppDelegate 一致）；`onOpenURL` 经 `WidgetShared.parse` 打开 `biandan://`；`scenePhase` 变为 active 时刷新并按需同步。
+- `IOSRootView`：regular 宽度（iPad）用三栏 `NavigationSplitView`（视图与分类 / 待办列表 / 详情）；compact（iPhone）用 `TabView`（今天、日历、分类、设置）。新建任务为 `IOSNewTaskForm` 表单。
+- `IOSLoginView`：`ASWebAuthenticationSession` 打开华为授权页，并提供「粘贴回调链接或授权码」兜底（`AppModel.beginSignIn` / `completeSignIn(callback:)`，`OAuthFlow.exchange(code:)` 与 `code(fromCallback:)`，校验 state）。
+- `IOSSettingsView`：账号、同步、到点通知、显示、关于；没有更新、菜单栏、全局快捷键、MCP 等项。
+- 视图为新写的 List 版，没有复用 macOS 的 `OccurrenceListView`、`CalendarView`、`InspectorView`（依赖悬停、拖放、右键菜单等 macOS 交互）。
+- Debug 构建下设置环境变量 `BIANDAN_IOS_PREVIEW=1`（`SIMCTL_CHILD_BIANDAN_IOS_PREVIEW=1 xcrun simctl launch …`）可不登录直接显示主界面（空数据）。
+- 截图：`docs/ios/screenshots/`。`iphone-login.png`、`ipad-login.png` 为未登录状态；`iphone-main.png`（标签页）、`ipad-main.png`（三栏，竖屏时侧栏收起）为预览模式下的主界面，没有真实账号数据。
+## 未解决 / 已知限制
+- OAuth 回跳：已登记的回调是官网地址 `https://www.biandangroup.com/#/biandan_online`。官网中转页能否跳转到 `biandan://` 不在本仓库内（BiandanAPI 不可修改），目前以粘贴回调链接作为可用路径，未用真实华为账号验证。
+- 没有 iOS 小组件；iOS 版未配置签名与 App Group（模拟器用 `CODE_SIGNING_ALLOWED=NO`），真机需自行配置。
+- 没有截屏 / OCR 识别日程、悬浮球、全局快速添加、菜单栏。
+- 日历、详情为简化版；四象限、专注、习惯、统计、导入、冲突等页面尚未做 iOS 版。
+- `FoundationModels` 相关代码在 `#if canImport(FoundationModels)` 内，iOS 17–25 上不可用。
+- 模拟器名称可能显示为 `iPhone 17 Pro (26)`，此时 `-destination` 请用 `id=<UDID>`。

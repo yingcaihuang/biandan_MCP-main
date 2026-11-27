@@ -271,3 +271,8 @@ docs/screenshots/             README 截图
 | 本地自动备份 | `~/Library/Application Support/BiandanMac/Backups/biandan-backup-<日期>.json`，保留最近 7 份 |
 
 退出登录会删除钥匙串里的凭据，可以选择保留或清除本地缓存。
+
+
+## iOS / iPadOS（实验）
+
+分支 `feature/ios-ipados` 提供 iPhone / iPad 版：`cd iOS && xcodegen generate`，再用 xcodebuild 构建（命令、移除的 macOS 专属功能与已知限制见 [docs/ios/macos-only-features.md](docs/ios/macos-only-features.md)）。
