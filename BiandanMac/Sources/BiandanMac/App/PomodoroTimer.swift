@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
 import UserNotifications
 
@@ -76,7 +78,11 @@ struct PomodoroSession: Equatable, Sendable {
 enum PomodoroNotifier {
     @MainActor
     static func notify(title: String, body: String) {
+        #if os(macOS)
         NSSound(named: NSSound.Name("Glass"))?.play()
+        #else
+        PlatformActions.playBeep()
+        #endif
         // SwiftPM 直接运行时没有 Bundle，不能调用通知中心。
         guard ReminderScheduler.isAvailable else { return }
         let content = UNMutableNotificationContent()

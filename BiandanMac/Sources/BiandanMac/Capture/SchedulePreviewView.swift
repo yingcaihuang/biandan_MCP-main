@@ -1,9 +1,12 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 // MARK: - 确认卡片界面（与「新建任务」同一套主题）：每条可改标题、日期、时刻、四象限，可取消勾选，
 // 显示时间冲突；点「添加选中」才写入。
 
+#if os(macOS)
 private struct PreviewSizeKey: PreferenceKey {
     static let defaultValue: CGSize = .zero
     static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
@@ -990,6 +993,7 @@ private struct PlaceFoundRow: View {
     }
 }
 
+#endif
 // MARK: - AI 用量
 
 /// 这次 AI 识别的用量：用时、Token、费用、模型各一张不同颜色的小卡片，单独一行显示。
@@ -1309,6 +1313,7 @@ struct DecisionCard: View {
     }
 }
 
+#if os(macOS)
 // MARK: - 候选：拖到日历、存疑汇总
 
 extension ScheduleCandidateRow {
@@ -1328,3 +1333,4 @@ extension ScheduleCandidateRow {
         return count > 0 ? "黄色标出的 \(count) 项不太确定，添加前请核对" : nil
     }
 }
+#endif

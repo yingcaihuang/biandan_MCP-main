@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Combine
 import Foundation
@@ -563,3 +564,4 @@ final class AppUpdaterDelegate: NSObject, SPUUpdaterDelegate {
         MainActor.assumeIsolated { owner?.cycleFinished() }
     }
 }
+#endif

@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 // MARK: - 上手清单：「今天」页顶部的卡片，做完自动打勾；设置里的「新手指引」分区
@@ -99,11 +101,13 @@ struct OnboardingChecklistCard: View {
             onboarding.mark(.quadrant)
             model.setMode(.quadrant)
         case .capture:
+            #if os(macOS)
             ScheduleCaptureFlow.startRegion(model: model, anchor: FloatingBallController.shared.frame)
+            #endif
         case .notifications:
             if model.reminderStatus == .denied,
                let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
-                NSWorkspace.shared.open(url)
+                PlatformActions.open(url)
             } else {
                 Task { await model.requestReminderAuthorization() }
             }

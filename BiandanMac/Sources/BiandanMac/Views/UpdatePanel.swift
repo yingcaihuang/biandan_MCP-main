@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
 
@@ -394,3 +395,4 @@ struct UpdatePanel: View {
         return done + " / " + ByteCountFormatter.string(fromByteCount: Int64(expected), countStyle: .file)
     }
 }
+#endif

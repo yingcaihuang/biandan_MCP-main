@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 // MARK: - 确认卡片里「正在识别」那一行：当前阶段、已用时间；端侧模型或 AI 太慢时可改用规则识别
@@ -190,3 +191,4 @@ private struct CaptureStageChip: View {
         return timing.stage.title + " 用时 " + CaptureTimingLog.duration(timing.ms)
     }
 }
+#endif

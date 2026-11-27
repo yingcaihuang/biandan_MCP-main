@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 struct MCPAccessKeyError: Error, LocalizedError, Sendable {
@@ -89,3 +90,4 @@ enum MCPAccessKey {
         return JSONValue.object(["mcpServers": .object(["biandan": .object(server)])]).serializedString(pretty: true)
     }
 }
+#endif

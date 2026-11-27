@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 // MARK: - 功能导览：独立的透明窗口盖住整个主窗口（含标题栏），按屏幕坐标挖洞高亮控件
@@ -30,6 +32,7 @@ enum TourAction: Equatable {
     case capture
 }
 
+#if os(macOS)
 @MainActor
 final class TourGeometry {
     static let shared = TourGeometry()
@@ -735,3 +738,15 @@ private struct TourDot: View {
         Capsule().fill(color).frame(width: width, height: 6)
     }
 }
+#else
+// iOS 不做功能导览：锚点修饰器与控制器为空操作。
+extension View {
+    func tourAnchor(_ target: TourTarget?) -> some View { self }
+}
+@MainActor
+final class TourController {
+    static let shared = TourController()
+    func start(model: AppModel) {}
+    func stop() {}
+}
+#endif

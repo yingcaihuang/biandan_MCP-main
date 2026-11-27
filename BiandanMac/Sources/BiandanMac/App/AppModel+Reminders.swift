@@ -1,5 +1,10 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 extension Notification.Name {
     /// 点击时间提醒通知：userInfo["occurrenceID"] 为要选中的执行实例。
@@ -77,8 +82,13 @@ extension AppModel {
     }
 
     func openNotificationSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
-            NSWorkspace.shared.open(url)
+        #if os(macOS)
+        let address = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+        #else
+        let address = UIApplication.openSettingsURLString
+        #endif
+        if let url = URL(string: address) {
+            PlatformActions.open(url)
         }
     }
 
@@ -122,6 +132,7 @@ extension AppModel {
 
     /// 电脑睡眠 / 醒来、正式版启动 / 退出时重新处理提醒。
     private func installWorkspaceObservers() {
+        #if os(macOS)
         guard workspaceObservers.isEmpty, ReminderScheduler.isAvailable else { return }
         let center = NSWorkspace.shared.notificationCenter
         workspaceObservers.append(center.addObserver(
@@ -143,6 +154,7 @@ extension AppModel {
                 })
             }
         }
+        #endif
     }
 
     /// 醒来后先等几秒，让系统自己补发的先发出来，再补发还缺的，然后重新排定。
@@ -184,11 +196,12 @@ extension AppModel {
     /// 打开（或切到）主窗口并激活应用。
     func showMainWindow() {
         openMainWindow?()
-        NSApp.activate(ignoringOtherApps: true)
+        PlatformActions.activateApp()
     }
 
     // revealOccurrence 见 NotificationReveal.swift。
 
+    #if os(macOS)
     // MARK: 菜单栏
 
     /// 菜单栏图标旁的数字：今天的待办数（逾期的单独在主窗口「逾期」里）。
@@ -202,4 +215,5 @@ extension AppModel {
         let current = pending.filter { $0.occurrence.overlaps(today, today) && !$0.isOverdue(today: today) }
         return (Array(current.prefix(limit)), current.count)
     }
+    #endif
 }

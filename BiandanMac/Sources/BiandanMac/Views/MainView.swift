@@ -25,13 +25,17 @@ struct MainView: View {
                 .environment(model)
                 .frame(width: 880, height: 600)
         }
+        #if os(macOS)
         .background(WindowLevelSetter(floating: model.pinMainWindow))
         .background(MainKeyMonitor(model: model))
+        #endif
         .searchable(text: $model.searchText, placement: .toolbar, prompt: "搜索标题、备注、子任务")
         .toolbar {
+            #if os(macOS)
             ToolbarItem(placement: .primaryAction) {
                 UpdateToolbarButton()
             }
+            #endif
             ToolbarItem(placement: .primaryAction) {
                 PomodoroToolbarButton()
             }

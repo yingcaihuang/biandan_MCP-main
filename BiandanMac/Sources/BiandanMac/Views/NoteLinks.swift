@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 // MARK: - 备注里的网址和邮箱：识别、变成可点的链接；备注编辑框按内容变高

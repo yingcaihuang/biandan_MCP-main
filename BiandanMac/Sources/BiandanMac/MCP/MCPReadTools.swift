@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 /// MCP 业务工具失败：保留原始错误（含附加字段），并带回已经发生的变化，便于 App 更新本地缓存。
@@ -371,3 +372,4 @@ extension BiandanService {
         return page
     }
 }
+#endif

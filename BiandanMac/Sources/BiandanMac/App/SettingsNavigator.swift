@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 /// 设置页里可以直接跳到的位置。
@@ -13,21 +15,27 @@ enum SettingsNavigator {
     static func prepare(model: AppModel, pane: SettingsPane = .advanced, anchor: SettingsAnchor?) {
         UserDefaults.standard.set(pane.rawValue, forKey: "biandan.settingsPane")
         model.settingsAnchor = anchor
+        #if os(macOS)
         NSApp.activate()
+        #endif
     }
 
     /// 在主窗口之外的浮动面板里调用 openSettings() 可能不生效：稍等片刻，设置窗口还没出来就改用菜单命令打开。
     static func ensureOpened() {
+        #if os(macOS)
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
             guard !settingsWindowVisible else { return }
             NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
         }
+        #endif
     }
+    #if os(macOS)
 
     private static var settingsWindowVisible: Bool {
         NSApp.windows.contains { window in
             window.isVisible && (window.identifier?.rawValue.contains("Settings") ?? false)
         }
     }
+    #endif
 }

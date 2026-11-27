@@ -225,7 +225,9 @@ struct CaptureClipboardIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let model = try await IntentSupport.model()
+        #if os(macOS)
         ScheduleCaptureFlow.fromClipboard(model: model, anchor: FloatingBallController.shared.frame)
+        #endif
         return .result()
     }
 }

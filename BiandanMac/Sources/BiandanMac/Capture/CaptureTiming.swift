@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
 import os
 #if canImport(FoundationModels)
@@ -202,6 +204,7 @@ final class ModelWarmup: @unchecked Sendable {
     }
 }
 
+#if os(macOS)
 extension TextRecognizer {
     /// 用一张写着中文的小图跑一次识别，让系统先加载中文识别模型。
     static func prewarm() {
@@ -274,3 +277,4 @@ extension SchedulePreviewState {
         stage = nil
     }
 }
+#endif

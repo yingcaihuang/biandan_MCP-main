@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
 
 // MARK: - 菜单栏：现在该做什么、还剩多久。只看今天的定时日程（全天、无日期的不算）。

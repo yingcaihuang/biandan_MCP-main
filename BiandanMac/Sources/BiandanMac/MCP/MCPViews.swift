@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 // MARK: - 参数读取
@@ -291,3 +292,4 @@ enum MCPView {
         text.folding(options: [.caseInsensitive, .widthInsensitive], locale: nil)
     }
 }
+#endif

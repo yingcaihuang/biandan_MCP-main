@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
 
 /// 键盘导航用的纯计算：按显示顺序移动、连选范围。

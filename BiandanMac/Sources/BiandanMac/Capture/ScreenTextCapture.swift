@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import OSLog
 import ScreenCaptureKit
@@ -292,3 +293,4 @@ enum CaptureDebug {
         return Double(total) / Double(side * side * 3 * 255)
     }
 }
+#endif

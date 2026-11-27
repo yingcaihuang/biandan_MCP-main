@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 // MARK: - 主题右键菜单（替代系统 .contextMenu）
@@ -9,6 +11,7 @@ import SwiftUI
 /// 右键区域登记：每个 `.themedContextMenu` 在背景放一个不接收任何事件的 CatcherView，只用来登记位置。
 /// 窗口层的本地事件监听收到右键 / Control+左键后，找出鼠标所在、可见、面积最小的区域交给它处理，
 /// 所以卡片优先于所在的象限；没有登记的地方（如输入框）仍走系统默认行为。
+#if os(macOS)
 final class CatcherView: NSView {
     var onRightClick: ((CGPoint, CGSize) -> Void)?
 
@@ -101,6 +104,24 @@ private struct ThemedContextMenuModifier<MenuContent: View>: ViewModifier {
     }
 }
 
+#else
+/// iOS：长按弹出主题面板（没有右键）。
+private struct ThemedContextMenuModifier<MenuContent: View>: ViewModifier {
+    let onOpen: (() -> Void)?
+    let menu: (@escaping () -> Void) -> MenuContent
+    @State private var open = false
+    func body(content: Content) -> some View {
+        content
+            .onLongPressGesture {
+                onOpen?()
+                open = true
+            }
+            .popover(isPresented: $open) {
+                menu { open = false }
+            }
+    }
+}
+#endif
 extension View {
     /// 主题右键菜单。`menu` 收到一个 close 回调，执行操作前先调用它收起面板。
     func themedContextMenu<MenuContent: View>(onOpen: (() -> Void)? = nil,
@@ -514,8 +535,7 @@ struct OccurrenceContextMenu: View {
             }
             ThemedMenuIconButton(icon: "doc.on.doc", title: "复制标题", tint: Theme.subtext) {
                 close()
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(task.taskTitle, forType: .string)
+                PlatformActions.copyToPasteboard(task.taskTitle)
             }
             ThemedMenuIconButton(icon: "trash", title: "删除", tint: Theme.overdue, destructive: true) {
                 close()

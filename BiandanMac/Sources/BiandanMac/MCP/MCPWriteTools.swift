@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 // MARK: - 变更记录
@@ -366,3 +367,4 @@ extension BiandanService {
         return result
     }
 }
+#endif

@@ -151,7 +151,9 @@ struct CalendarDropModifier: ViewModifier {
             for identifier in identifiers {
                 // 确认卡片里拖来的候选日程：只改候选的日期，还没写进便单。
                 if let candidate = ScheduleCandidate.candidateID(fromDrag: identifier) {
+                    #if os(macOS)
                     ScheduleCaptureFlow.moveCandidate(candidate, to: day)
+                    #endif
                     continue
                 }
                 Task { await model.dropOnDay(identifier, day: day) }

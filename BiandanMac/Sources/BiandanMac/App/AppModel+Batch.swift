@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
 import UserNotifications
 
@@ -12,8 +14,15 @@ extension AppModel {
     /// 卡片点击：⇧ 连选，⌘ 加入 / 移出多选，否则恢复单选。
     /// 点击后让窗口接管键盘焦点（离开搜索框、侧栏），方向键、空格才会作用到任务上。
     func tapSelect(_ item: OccurrenceItem) {
+        #if os(macOS)
         let flags = NSEvent.modifierFlags
-        if selectionMode && !flags.contains(.shift) {
+        let shift = flags.contains(.shift)
+        let command = flags.contains(.command)
+        #else
+        let shift = false
+        let command = false
+        #endif
+        if selectionMode && !shift {
             // 选择模式：点一下勾选 / 取消，不带入原来的单选。
             if multiSelection.contains(item.id) {
                 multiSelection.remove(item.id)
@@ -23,9 +32,9 @@ extension AppModel {
             selectionAnchor = item.id
             selectedOccurrenceID = item.id
             selectedFocusID = nil
-        } else if flags.contains(.shift) {
+        } else if shift {
             rangeSelect(to: item)
-        } else if flags.contains(.command) {
+        } else if command {
             toggleMultiSelect(item)
             selectionAnchor = item.id
         } else {
@@ -34,9 +43,11 @@ extension AppModel {
             selectedOccurrenceID = item.id
             selectedFocusID = nil
         }
+        #if os(macOS)
         if let window = NSApp.keyWindow, !(window.firstResponder is NSWindow) {
             window.makeFirstResponder(nil)
         }
+        #endif
     }
 
     func toggleMultiSelect(_ item: OccurrenceItem) {

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Combine
 import CoreSpotlight
@@ -252,3 +253,4 @@ struct RootView: View {
         }
     }
 }
+#endif

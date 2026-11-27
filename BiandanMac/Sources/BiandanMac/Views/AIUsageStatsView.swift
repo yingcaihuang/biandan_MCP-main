@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Charts
 import SwiftUI
 import UniformTypeIdentifiers
@@ -79,6 +81,7 @@ struct AIUsageStatsView: View {
     }
 
     private func export() {
+        #if os(macOS)
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.commaSeparatedText]
         panel.nameFieldStringValue = "便单 AI 识别记录.csv"
@@ -86,15 +89,18 @@ struct AIUsageStatsView: View {
         // 带 BOM，Excel 打开中文不乱码。
         let text = "\u{FEFF}" + AIUsageLog.shared.csv()
         try? text.write(to: url, atomically: true, encoding: .utf8)
+        #endif
     }
 
     private func exportDecision() {
+        #if os(macOS)
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.commaSeparatedText]
         panel.nameFieldStringValue = "便单 AI 决策记录.csv"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let text = "\u{FEFF}" + DecisionLog.shared.csv()
         try? text.write(to: url, atomically: true, encoding: .utf8)
+        #endif
     }
 }
 

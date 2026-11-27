@@ -6,7 +6,7 @@ struct BrandLogo: View {
 
     var body: some View {
         if let icon = BrandIcon.image {
-            Image(nsImage: icon)
+            Image(platformImage: icon)
                 .resizable()
                 .interpolation(.high)
                 .aspectRatio(contentMode: .fit)

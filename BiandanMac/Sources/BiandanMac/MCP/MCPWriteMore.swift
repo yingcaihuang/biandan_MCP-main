@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 /// 写入类 MCP 工具（第二部分）：进度、待办单、专注记录、批量操作，以及工具路由。
@@ -408,3 +409,4 @@ extension BiandanService {
         return try await mcpTaskRead(taskID, log)
     }
 }
+#endif

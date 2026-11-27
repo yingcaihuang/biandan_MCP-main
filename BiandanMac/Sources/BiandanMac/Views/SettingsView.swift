@@ -1,5 +1,7 @@
 import Combine
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 // MARK: - 设置窗口（⌘,）：左侧主题侧栏 + 右侧内容，替代系统 TabView。遵循 DESIGN.md。
@@ -85,7 +87,12 @@ struct SettingsView: View {
                         case .sync: SyncPane()
                         case .calendar: CalendarPane()
                         case .advanced: AdvancedPane()
-                        case .about: AboutPane()
+                        case .about:
+                            #if os(macOS)
+                            AboutPane()
+                            #else
+                            EmptyView()
+                            #endif
                         }
                     }
                     .padding(.horizontal, 28)
@@ -823,12 +830,16 @@ private struct AdvancedPane: View {
 
             ReminderSettingsSection()
             ReminderSoundSettingsSection()
+            #if os(macOS)
             CaptureSettingsSection()
+            #endif
             AISettingsSection()
                 .id(SettingsAnchor.ai.rawValue)
             DecisionSettingsSection()
 
+            #if os(macOS)
             MCPSettingsSection()
+            #endif
         }
     }
 }
@@ -886,6 +897,7 @@ private struct ExportSettingsSection: View {
 
 // MARK: - 桌面浮窗球与识别日程
 
+#if os(macOS)
 private struct CaptureSettingsSection: View {
     @Environment(AppModel.self) private var model
     @State private var screenGranted = CGPreflightScreenCaptureAccess()
@@ -924,6 +936,7 @@ private struct CaptureSettingsSection: View {
     }
 }
 
+#endif
 // MARK: - AI 识别日程
 
 private struct AISettingsSection: View {
@@ -1103,6 +1116,7 @@ private struct ReminderSettingsSection: View {
                         .foregroundStyle(Theme.subtext)
                 }
             }
+            #if os(macOS)
             SettingRow("在菜单栏显示便单", caption: "显示时关闭主窗口不会退出应用") {
                 ThemedSwitch(isOn: $model.showMenuBarExtra)
             }
@@ -1114,9 +1128,11 @@ private struct ReminderSettingsSection: View {
                 ThemedSwitch(isOn: $model.hideDockIcon)
             }
             .disabled(!model.showMenuBarExtra)
+            #endif
             SettingRow("在 Spotlight 里搜索日程", caption: "⌘空格搜标题或分类，点结果打开便单定位；只写本机索引，退出登录时清空") {
                 ThemedSwitch(isOn: $model.spotlightEnabled)
             }
+            #if os(macOS)
             SettingRow("全局快速添加", caption: "在任何 App 里按快捷键弹出输入框记任务") {
                 ThemedSegmented(selection: $model.quickAddHotKey,
                                 options: QuickAddHotKey.allCases.map { ThemeOption(value: $0, title: $0.title) })
@@ -1124,6 +1140,7 @@ private struct ReminderSettingsSection: View {
             if let status = model.quickAddHotKeyStatus {
                 NoteRow(icon: "exclamationmark.triangle", text: status)
             }
+            #endif
             SettingFootnotes(items: [
                 SettingFootnote(icon: "bell",
                                 text: "一次性任务按提醒日期和时刻通知；重复任务排定近 14 天、最多 60 条。通知上可以直接点「完成」「放弃本次」或稍后提醒。地点提醒仍由手机处理。"),
@@ -1135,7 +1152,7 @@ private struct ReminderSettingsSection: View {
         }
         .task { await model.refreshReminderStatus() }
         // 从系统设置切回来时自动重新检查。
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: PlatformActions.didBecomeActive)) { _ in
             Task { await model.refreshReminderStatus() }
         }
     }
@@ -1256,6 +1273,7 @@ private struct GuideSteps: View {
 
 // MARK: - 本机 MCP 服务
 
+#if os(macOS)
 private struct MCPSettingsSection: View {
     @Environment(AppModel.self) private var model
     @State private var revealKey = false
@@ -1339,6 +1357,7 @@ private struct MCPSettingsSection: View {
 }
 
 /// 点击后变成「✓ 已拷贝」，2 秒后恢复。action 返回 false 时不显示。
+#endif
 private struct CopyButton: View {
     let title: String
     let action: () -> Bool
@@ -1416,9 +1435,9 @@ private struct PathRow: View {
     private func reveal() {
         guard let url else { return }
         if FileManager.default.fileExists(atPath: url.path) {
-            NSWorkspace.shared.activateFileViewerSelecting([url])
+            PlatformActions.revealInFinder([url])
         } else {
-            NSWorkspace.shared.open(url.deletingLastPathComponent())
+            PlatformActions.open(url.deletingLastPathComponent())
         }
     }
 }
@@ -1591,6 +1610,7 @@ private struct DecisionSettingsSection: View {
 
 // MARK: - 关于与更新：当前版本、检查更新、自动检查 / 自动安装 / 测试版开关、更新地址
 
+#if os(macOS)
 private struct AboutPane: View {
     private let updater = AppUpdater.shared
     private static let changelogURL = URL(string: "https://github.com/yingcaihuang/biandan_MCP-main/blob/main/BiandanMac/CHANGELOG.md")!
@@ -1695,3 +1715,4 @@ private struct AboutPane: View {
         }
     }
 }
+#endif

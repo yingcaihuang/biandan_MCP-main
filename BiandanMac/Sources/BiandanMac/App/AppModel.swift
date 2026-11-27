@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
 import Observation
 
@@ -318,6 +320,7 @@ final class AppModel {
         didSet { UserDefaults.standard.set(showSummaryTimeline, forKey: DefaultsKey.showSummaryTimeline) }
     }
 
+    #if os(macOS)
     // 本机 MCP 服务（默认关闭）
     var mcpEnabled: Bool = UserDefaults.standard.bool(forKey: DefaultsKey.mcpEnabled) {
         didSet {
@@ -334,6 +337,7 @@ final class AppModel {
     var mcpAccessKey: String?
     @ObservationIgnored var mcpServer: MCPHTTPServer?
     @ObservationIgnored var mcpGeneration: UUID?
+    #endif
 
     // 时间提醒通知（默认关闭）与菜单栏组件（默认显示）
     /// 提醒声音（来源、语音、文案、四象限）。改了就重新排提醒。
@@ -352,6 +356,7 @@ final class AppModel {
             remindersToggled()
         }
     }
+    #if os(macOS)
     var showMenuBarExtra: Bool = MenuBarDefaults.isShown {
         didSet {
             UserDefaults.standard.set(showMenuBarExtra, forKey: MenuBarDefaults.showKey)
@@ -369,6 +374,7 @@ final class AppModel {
             MenuBarDefaults.applyDockPolicy()
         }
     }
+    #endif
     /// 桌面浮窗球（默认显示）：单击框选识别日程，右键更多。
     /// 识别日程时，情景对应的分类不存在就建议新建（关掉后只在已有分类里选）。
     var autoCreateCaptureCategory: Bool =
@@ -480,12 +486,14 @@ final class AppModel {
         didSet { UserDefaults.standard.set(autoLocateCapturePlace, forKey: "biandan.capture.autoLocate") }
     }
 
+    #if os(macOS)
     var showFloatingBall: Bool = UserDefaults.standard.object(forKey: "biandan.showFloatingBall") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(showFloatingBall, forKey: "biandan.showFloatingBall")
             FloatingBallController.shared.apply(model: self)
         }
     }
+    #endif
     /// 在 Spotlight 里搜索日程（只写本机索引）。
     var spotlightEnabled: Bool = UserDefaults.standard.object(forKey: "biandan.spotlight.enabled") as? Bool ?? true {
         didSet {
@@ -493,6 +501,7 @@ final class AppModel {
             spotlightIndexer.noteChange()
         }
     }
+    #if os(macOS)
     /// 全局快速添加的快捷键（默认 ⌃⌥N）。
     var quickAddHotKey: QuickAddHotKey = QuickAddHotKey(
         rawValue: UserDefaults.standard.string(forKey: DefaultsKey.quickAddHotKey) ?? ""
@@ -504,6 +513,7 @@ final class AppModel {
     }
     /// 快捷键注册失败（被占用等）时的提示。
     var quickAddHotKeyStatus: String?
+    #endif
     /// 每次弹出全局快速添加时递增，输入框据此清空并聚焦。
     var globalQuickAddSession = 0
     var reminderStatus: ReminderStatus = .notDetermined
@@ -556,11 +566,13 @@ final class AppModel {
     func bootstrap() async {
         guard !bootstrapped else { return }
         bootstrapped = true
+        #if os(macOS)
         FloatingBallController.shared.apply(model: self)
         // 自动更新：按计划检查（开发版、没配置更新地址的包不启用）。
         AppUpdater.shared.start()
         // 自动安装的倒计时到点时，番茄钟还在计时就先不重启，等它结束再倒计时。
         AppUpdater.shared.installBlocker = { [weak self] in self?.pomodoro == nil ? nil : "番茄钟结束" }
+        #endif
         if DebugFlags.offline {
             // 仅 Debug 排查：不读钥匙串、不联网、不启 MCP、不排提醒，只用本地库显示主界面。
             reloadSnapshot()
@@ -568,12 +580,16 @@ final class AppModel {
             authState = .signedIn
             return
         }
+        #if os(macOS)
         if mcpEnabled { startMCP() }
+        #endif
         schedulePusher.attach(self)
         widgetPublisher.attach(self)
         spotlightIndexer.attach(self)
         installReminderObserver()
+        #if os(macOS)
         applyQuickAddHotKey()
+        #endif
         Task { await refreshReminderStatus() }
         reloadSnapshot()
         refreshOutboxCounts()
@@ -646,7 +662,7 @@ final class AppModel {
                 flow.finishServing(after: 60)
                 // 先让回调页显示完成状态，再切回 App。
                 try? await Task.sleep(for: .seconds(1.5))
-                NSApp.activate(ignoringOtherApps: true)
+                PlatformActions.activateApp()
             } catch {
                 finishSignInAttempt()
                 authState = .signedOut
@@ -685,7 +701,7 @@ final class AppModel {
     }
 
     func reopenAuthorizationPage() {
-        if let url = pendingAuthorizationURL { NSWorkspace.shared.open(url) }
+        if let url = pendingAuthorizationURL { PlatformActions.open(url) }
     }
 
     func signOut(keepCache: Bool) async {

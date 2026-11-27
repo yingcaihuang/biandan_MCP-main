@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 // MARK: - 同步日志：按来源筛选、只看失败、复制、清空
@@ -130,8 +132,7 @@ struct ImportLogSheet: View {
 
     private func copy() {
         let text = shown.reversed().map(\.copyLine).joined(separator: "\n")
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        PlatformActions.copyToPasteboard(text)
         copied = true
     }
 }

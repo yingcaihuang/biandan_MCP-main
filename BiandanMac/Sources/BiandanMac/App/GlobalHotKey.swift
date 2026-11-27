@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Carbon.HIToolbox
 import Foundation
@@ -98,3 +99,4 @@ extension AppModel {
         quickAddHotKeyStatus = QuickAddHotKey.statusText(hotKey.register(keyCode: code, modifiers: quickAddHotKey.modifiers))
     }
 }
+#endif

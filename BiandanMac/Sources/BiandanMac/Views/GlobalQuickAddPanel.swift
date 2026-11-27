@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
 
@@ -201,3 +202,4 @@ enum QuickAddPalette {
     static let alert = Color(hex: 0xFF7A6E)
     static let done = Color(hex: 0x7FD47C)
 }
+#endif

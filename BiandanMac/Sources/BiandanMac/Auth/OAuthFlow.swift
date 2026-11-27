@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import CryptoKit
 import Foundation
 import Network
@@ -136,6 +138,7 @@ enum PKCE {
     }
 }
 
+#if os(macOS)
 // MARK: - 本机回调监听
 
 /// 在 127.0.0.1:42681 等待官网中转回来的授权回调，对应 Python `receive_loopback_code`。
@@ -372,6 +375,7 @@ final class LoopbackReceiver: @unchecked Sendable {
     }
 }
 
+#endif
 // MARK: - 授权流程
 
 /// 一次完整的浏览器授权：生成 PKCE → 打开授权页 → 收回调 → 换令牌。
@@ -381,7 +385,9 @@ final class OAuthFlow: @unchecked Sendable {
     let verifier: String
     let state: String
     let progress: LoginProgress
+    #if os(macOS)
     private let receiver: LoopbackReceiver
+    #endif
 
     init() {
         let verifier = PKCE.randomToken(bytes: 48)
@@ -390,7 +396,9 @@ final class OAuthFlow: @unchecked Sendable {
         self.verifier = verifier
         self.state = state
         self.progress = progress
+        #if os(macOS)
         receiver = LoopbackReceiver(state: state, progress: progress)
+        #endif
     }
 
     var authorizationURL: URL {
@@ -410,9 +418,15 @@ final class OAuthFlow: @unchecked Sendable {
     /// 返回华为令牌响应（access_token、refresh_token、expires_in，可能含 id_token）。
     func run() async throws -> JSONObject {
         let url = authorizationURL
+        #if os(macOS)
         let code = try await receiver.waitForCode {
             DispatchQueue.main.async { NSWorkspace.shared.open(url) }
         }
+        #else
+        // iOS 没有本机回环接收：授权由 ASWebAuthenticationSession 或粘贴回调链接完成，不走这里。
+        _ = url
+        throw AuthError.reauthorizationRequired
+        #endif
         progress.update(.exchanging, detail: "正在用授权码换取华为令牌…")
         let form = HTTPTransport.formEncode([
             ("grant_type", "authorization_code"),
@@ -429,11 +443,15 @@ final class OAuthFlow: @unchecked Sendable {
     }
 
     func cancel() {
+        #if os(macOS)
         receiver.cancel()
+        #endif
     }
 
     /// 登录流程结束：`delay` 秒后关闭本机监听。
     func finishServing(after delay: TimeInterval) {
+        #if os(macOS)
         receiver.stopServing(after: delay)
+        #endif
     }
 }

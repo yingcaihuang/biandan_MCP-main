@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import CoreLocation
 import EventKit
 import Foundation
@@ -142,10 +144,19 @@ enum SystemCalendarImport {
     }
 
     private static func hex(_ color: CGColor?) -> String? {
+        #if os(macOS)
         guard let color, let rgb = NSColor(cgColor: color)?.usingColorSpace(.sRGB) else { return nil }
         let red = Int((rgb.redComponent * 255).rounded())
         let green = Int((rgb.greenComponent * 255).rounded())
         let blue = Int((rgb.blueComponent * 255).rounded())
+        #else
+        guard let color,
+              let srgb = color.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil),
+              let c = srgb.components, c.count >= 3 else { return nil }
+        let red = Int((c[0] * 255).rounded())
+        let green = Int((c[1] * 255).rounded())
+        let blue = Int((c[2] * 255).rounded())
+        #endif
         return String(format: "#%02X%02X%02X", red, green, blue)
     }
 }

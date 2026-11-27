@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
 
@@ -513,3 +514,4 @@ extension ScheduleCaptureFlow {
         state.result = ["已把「", name, "」改到 ", DateText.title(day, today: today)].joined()
     }
 }
+#endif

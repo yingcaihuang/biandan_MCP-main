@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
 import UniformTypeIdentifiers
 
@@ -117,6 +119,7 @@ extension AppModel {
     }
 
     func chooseImportFile() {
+        #if os(macOS)
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "ics"), UTType.calendarEvent].compactMap { $0 }
         panel.allowsMultipleSelection = false
@@ -124,6 +127,10 @@ extension AppModel {
         panel.message = "选择要导入的日历文件（.ics）"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         loadImportFile(url)
+        #else
+        // iOS 由导入页的 fileImporter 选文件，再调用 loadImportFile。
+        importNotice = "请在导入页选择 .ics 文件。"
+        #endif
     }
 
     /// 读文件、解析，生成预览（不写入）。

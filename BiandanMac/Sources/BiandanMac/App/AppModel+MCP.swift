@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Foundation
 
@@ -153,3 +154,4 @@ extension AppModel {
         return false
     }
 }
+#endif

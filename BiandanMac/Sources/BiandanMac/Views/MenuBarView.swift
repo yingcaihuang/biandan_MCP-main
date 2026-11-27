@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
 
@@ -435,3 +436,4 @@ private struct MenuBarRow: View {
         return parts.joined(separator: " · ")
     }
 }
+#endif

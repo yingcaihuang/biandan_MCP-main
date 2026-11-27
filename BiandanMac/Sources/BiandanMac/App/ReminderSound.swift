@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import AVFoundation
 import CryptoKit
 import Foundation
@@ -347,6 +349,7 @@ enum ReminderSoundSynth {
 
 // MARK: - 试听
 
+#if os(macOS)
 @MainActor
 enum ReminderSoundPlayer {
     private static var current: NSSound?
@@ -375,6 +378,34 @@ enum ReminderSoundPlayer {
     }
 }
 
+#else
+@MainActor
+enum ReminderSoundPlayer {
+    private static var current: AVAudioPlayer?
+    /// 合成并播放，等放完再返回；失败时返回原因。
+    static func play(_ choice: ReminderSoundChoice) async -> String? {
+        current?.stop()
+        switch choice {
+        case .systemDefault:
+            PlatformActions.playBeep()
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            return nil
+        case .rendered(let spec):
+            do {
+                let name = try await Task.detached { try await ReminderSoundSynth.render(spec) }.value
+                let url = ReminderSoundSynth.directory.appendingPathComponent(name)
+                let player = try AVAudioPlayer(contentsOf: url)
+                current = player
+                player.play()
+                try? await Task.sleep(nanoseconds: UInt64(max(player.duration, 0.3) * 1_000_000_000))
+                return nil
+            } catch {
+                return "生成声音失败：\(error.localizedDescription)"
+            }
+        }
+    }
+}
+#endif
 // MARK: - AI 写文案（DeepSeek，只生成文字，语音由 MiniMax 合成）
 
 enum ReminderCopyStyle: String, CaseIterable, Sendable {

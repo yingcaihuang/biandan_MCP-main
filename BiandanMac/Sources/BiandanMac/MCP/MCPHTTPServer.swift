@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Network
 
@@ -348,3 +349,4 @@ final class MCPHTTPServer: @unchecked Sendable {
         }
     }
 }
+#endif

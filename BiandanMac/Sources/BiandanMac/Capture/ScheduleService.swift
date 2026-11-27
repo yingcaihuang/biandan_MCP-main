@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import os
 
@@ -38,3 +39,4 @@ final class ScheduleServiceProvider: NSObject {
         }
     }
 }
+#endif

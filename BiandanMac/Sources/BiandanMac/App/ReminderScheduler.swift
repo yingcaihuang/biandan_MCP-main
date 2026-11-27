@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
 import UserNotifications
 
@@ -159,7 +161,11 @@ final class ReminderScheduler {
     /// 开发版发现正式版也在运行时不排提醒，免得同一条提醒两个版本各弹一次。
     nonisolated static var yieldsToRelease: Bool {
         guard let release = releaseBundleID else { return false }
+        #if os(macOS)
         return !NSRunningApplication.runningApplications(withBundleIdentifier: release).isEmpty
+        #else
+        return false
+        #endif
     }
 
     private var debounce: Task<Void, Never>?

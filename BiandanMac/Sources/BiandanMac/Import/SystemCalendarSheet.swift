@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 // MARK: - 添加邮箱账户：授权读取日历 → 勾选 Mac「互联网账户」里的日历 → 导入
@@ -213,8 +215,10 @@ struct SystemCalendarSheet: View {
     }
 
     private static func openSettings(_ address: String) {
-        if let url = URL(string: address), NSWorkspace.shared.open(url) { return }
-        _ = NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+        if let url = URL(string: address), PlatformActions.open(url) { return }
+        #if os(macOS)
+        _ = PlatformActions.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+        #endif
     }
 }
 

@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import SwiftUI
 
 // MARK: - 新人指引：欢迎页 → 功能导览 → 上手清单。完成状态按指引版本存在本机。
@@ -186,7 +188,12 @@ final class Onboarding {
         guard let tourIndex, Self.tourSteps.indices.contains(tourIndex) else { return nil }
         let step = Self.tourSteps[tourIndex]
         // 浮窗球隐藏着时没法点：只看说明，并告诉用户去哪里打开。
-        if step.target == .floatingBall && FloatingBallController.shared.frame == nil {
+        #if os(macOS)
+        let ballHidden = FloatingBallController.shared.frame == nil
+        #else
+        let ballHidden = true
+        #endif
+        if step.target == .floatingBall && ballHidden {
             return TourStep(step.id, target: nil, icon: step.icon, tint: step.tint, title: step.title,
                             body: step.body + "浮窗球现在是隐藏的，可以在「设置 → 高级 → 桌面浮窗球与识别日程」里打开。",
                             tip: step.tip)

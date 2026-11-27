@@ -1,4 +1,6 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
 import UniformTypeIdentifiers
 
@@ -6,17 +8,23 @@ import UniformTypeIdentifiers
 extension AppModel {
     /// 弹出保存面板导出到用户选的位置，完成后在访达里选中文件。
     func exportData(_ format: ExportFormat) {
+        #if os(macOS)
         let panel = NSSavePanel()
         panel.title = "导出" + format.title
         panel.nameFieldStringValue = format.fileName(today)
         panel.allowedContentTypes = [format.contentType]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        #else
+        // iOS 没有保存面板：写到应用文档目录（「文件」App 可见）。
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(format.fileName(today))
+        #endif
         do {
             let data = try DataExport.data(format, snapshot: snapshot, today: today)
             try data.write(to: url, options: .atomic)
             exportNotice = "已导出「\(url.lastPathComponent)」。"
-            NSWorkspace.shared.activateFileViewerSelecting([url])
+            PlatformActions.revealInFinder([url])
         } catch {
             exportNotice = "导出失败：\(error.localizedDescription)"
         }

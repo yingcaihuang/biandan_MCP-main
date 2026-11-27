@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 // MARK: - 错误
@@ -413,3 +414,4 @@ final class MCPDispatcher: Sendable {
          "error": .object(["code": .int(Int64(code)), "message": .string(message)])]
     }
 }
+#endif
