@@ -31,7 +31,7 @@ iOS 对应：页眉倒计时 chip = 工具栏按钮；关联行的 badge = `Card
 
 动态字体大于 `.xxxLarge` 时降一级。iPhone 页眉用 `onGeometryChange` 量出页眉宽度，传 `宽度 - 120` 给 chip（iPhone 17 Pro 402pt → full）。标题 `lineLimit(1)`，会先被截断（截图里「全部…」），chip 不先缩。iPad：chip 是 `primaryAction` 工具栏组的第一项，在 AI 圆环左边，始终 full。暂停时圆环变灰并显示暂停符号。没有会话时页眉与原来一致。
 
-关联行 badge：iPad 网格 / 宽卡片显示圆环 + mm:ss，iPhone 窄行与四象限紧凑行只显示圆环。点按打开同一个控制面板。
+关联行 badge：清单/日历卡片（iPhone 与 iPad）显示圆环 + mm:ss；四象限行在 iPad 显示圆环 + mm:ss，iPhone 半宽象限行只显示圆环。点按打开同一个控制面板。
 
 ## 开放问题的决定
 
@@ -71,7 +71,7 @@ Debug 构建，`BIANDAN_IOS_DEMO=1`，不使用任何真实账号：
 | 控制面板 | ![](screenshots/ios-pomodoro-global/iphone-panel.png) | ![](screenshots/ios-pomodoro-global/ipad-panel.png) |
 | 启动 toast | ![](screenshots/ios-pomodoro-global/iphone-toast.png) | ![](screenshots/ios-pomodoro-global/ipad-toast.png) |
 
-iPhone 其他 Tab（运行中）：[日历](screenshots/ios-pomodoro-global/iphone-tab1-running.png)（页眉 chip + 当日列表关联行 badge）、[四象限](screenshots/ios-pomodoro-global/iphone-tab2-running.png)、[四象限暂停](screenshots/ios-pomodoro-global/iphone-tab2-paused.png)、[打卡](screenshots/ios-pomodoro-global/iphone-tab3-running.png)、[番茄钟](screenshots/ios-pomodoro-global/iphone-tab4-running.png)。iPad 的四象限面板截图（ipad-panel）里关联行有圆环标记，其他 iPad 页面的 chip 位置相同，没有逐页截图。
+iPhone 其他 Tab（运行中）：[日历](screenshots/ios-pomodoro-global/iphone-tab1-running.png)（页眉 chip + 当日列表关联行 badge）、[四象限](screenshots/ios-pomodoro-global/iphone-tab2-running.png)、[四象限暂停](screenshots/ios-pomodoro-global/iphone-tab2-paused.png)、[打卡](screenshots/ios-pomodoro-global/iphone-tab3-running.png)、[番茄钟](screenshots/ios-pomodoro-global/iphone-tab4-running.png)。iPad 的四象限面板截图（ipad-panel）里关联行有圆环标记，其他 iPad 页面的 chip 位置相同，iPad 另有 [日历](screenshots/ios-pomodoro-global/ipad-calendar-running.png)、[四象限](screenshots/ios-pomodoro-global/ipad-quadrant-running.png)、[打卡](screenshots/ios-pomodoro-global/ipad-checkin-running.png)、[番茄钟](screenshots/ios-pomodoro-global/ipad-focus-running.png) 页的运行中截图，均可见页眉 chip，日历与四象限行可见 mm:ss 标记。
 
 ## 验证
 

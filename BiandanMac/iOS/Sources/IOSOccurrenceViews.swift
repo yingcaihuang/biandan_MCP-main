@@ -12,7 +12,7 @@ struct IOSOccurrenceRow: View {
                     category: IOSCategoryLabel.make(item, snapshot: model.snapshot, hideListID: hideListID),
                     showsActions: true,
                     focus: IOSPomodoroState(session: model.pomodoro, now: Date()).isLinked(to: item) ? model.pomodoro : nil,
-                    wideFocus: layoutMode.isPad) {
+                    wideFocus: true) {
             Task { await model.toggleCompletion(item) }
         }
         .iosQuickActions(item, mode: layoutMode.isPad ? .noSwipe : .full)

@@ -151,7 +151,7 @@ struct IOSQuadrantPage: View {
                 .foregroundStyle(done ? Theme.subtext : Theme.text).lineLimit(2)
             Spacer(minLength: 0)
             if !done, let session = model.pomodoro, IOSPomodoroState(session: session, now: Date()).isLinked(to: item) {
-                IOSPomodoroRowBadge(session: session, wide: false, size: 16 * k)
+                IOSPomodoroRowBadge(session: session, wide: layoutMode.isPad, size: 16 * k)
             }
             if item.task.collected { Image(systemName: "pin.fill").font(.system(size: 10 * k)).foregroundStyle(IOSColors.selectedOrange) }
             if item.task.hasTimeReminder { Image(systemName: "bell.fill").font(.system(size: 10 * k)).foregroundStyle(Theme.subtext) }

@@ -110,7 +110,7 @@ struct IOSSignedInRoot: View {
         let now = Date()
         let authorized = model.reminderStatus.isAuthorized
         IOSPomodoroAlertScheduler.apply(IOSPomodoroAlert.plan(session: new, now: now, authorized: authorized))
-        if let old, new == nil, !old.isPaused, old.isFinished(at: now.addingTimeInterval(1)) {
+        if let old, new == nil, !old.isPaused, old.isFinished(at: now) {
             IOSHaptics.success()
             toast.show("「\(old.title)」专注完成")
         }
