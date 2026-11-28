@@ -30,6 +30,18 @@ private struct IOSOpensDetail: ViewModifier {
     }
 }
 
+private struct IOSOpenRepeatKey: EnvironmentKey {
+    static let defaultValue: (OccurrenceItem) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    /// 打开详情并展开「时间 / 重复」区（快捷操作面板的「重复规则」使用）。
+    var iosOpenRepeat: (OccurrenceItem) -> Void {
+        get { self[IOSOpenRepeatKey.self] }
+        set { self[IOSOpenRepeatKey.self] = newValue }
+    }
+}
+
 // MARK: - 详情编辑
 
 /// 待办详情：编辑标题、清单、四象限、收藏、提醒、子任务、时间 / 重复、地点和备注，点「保存」一次写入。
@@ -51,7 +63,7 @@ struct IOSTaskDetailView: View {
     @State private var locationOpen = false
     @State private var remarkOpen = false
 
-    init(item: OccurrenceItem, inline: Bool = false) {
+    init(item: OccurrenceItem, inline: Bool = false, openTime: Bool = false) {
         self.item = item
         self.inline = inline
         let initial = IOSTaskDraft(item: item)
@@ -59,7 +71,7 @@ struct IOSTaskDetailView: View {
         _draft = State(initialValue: initial)
         let launch = IOSLaunchSheet.current
         _subtasksOpen = State(initialValue: launch == "detail" && !initial.subtasks.isEmpty)
-        _timeOpen = State(initialValue: launch == "detail")
+        _timeOpen = State(initialValue: launch == "detail" || openTime)
     }
 
     private var current: OccurrenceItem { model.snapshot.item(occurrenceID: item.id) ?? item }

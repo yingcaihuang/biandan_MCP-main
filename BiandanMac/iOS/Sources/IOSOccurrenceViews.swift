@@ -50,9 +50,11 @@ struct IOSOccurrenceRow: View {
 
     var body: some View {
         IOSTodoCard(item: item, today: model.today,
-                    color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange) {
+                    color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange,
+                    showsActions: true) {
             Task { await model.toggleCompletion(item) }
         }
+        .iosQuickActions(item)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
     }

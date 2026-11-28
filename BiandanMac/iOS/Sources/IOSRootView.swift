@@ -62,6 +62,8 @@ struct IOSRootView: View {
 struct IOSSplitView: View {
     @Environment(AppModel.self) private var model
     @State private var showSettings = false
+    @State private var repeatID: String?
+    @State private var repeatToken = 0
 
     private static let pages: [SidebarItem] = SidebarItem.views.filter { $0 != .quadrant && $0 != .calendar && $0 != .conflicts }
     private static let extraPages: [(item: SidebarItem, title: String, icon: String)] = [
@@ -113,7 +115,8 @@ struct IOSSplitView: View {
             .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
         } detail: {
             if let item = model.selectedItem {
-                IOSTaskDetailView(item: item, inline: true).id(item.id)
+                IOSTaskDetailView(item: item, inline: true, openTime: repeatToken > 0 && repeatID == item.id)
+                    .id("\(item.id)#\(repeatToken)")
             } else {
                 ContentUnavailableView("选择一条待办", systemImage: "checklist")
             }
@@ -123,6 +126,11 @@ struct IOSSplitView: View {
                 .iosFormSheetSizing()
         }
         .environment(\.iosOpenDetail) { model.selectedOccurrenceID = $0.id }
+        .environment(\.iosOpenRepeat) { item in
+            repeatID = item.id
+            repeatToken += 1
+            model.selectedOccurrenceID = item.id
+        }
         .onAppear {
             if model.sidebarSelection == nil { model.sidebarSelection = .today }
             if IOSLaunchSheet.current?.hasPrefix("settings") == true { showSettings = true }
@@ -146,6 +154,7 @@ struct IOSTabView: View {
     @State private var showSettings = false
     @State private var showAI = false
     @State private var detailItem: OccurrenceItem?
+    @State private var detailOpensRepeat = false
 
     private static let tabs: [(String, String)] = [
         ("清单", "checklist"), ("日历", "calendar"), ("四象限", "square.grid.2x2"), ("打卡", "checkmark.seal"), ("番茄钟", "timer"),
@@ -193,8 +202,12 @@ struct IOSTabView: View {
                 .iosFormSheetSizing()
         }
         .environment(\.iosOpenDetail) { detailItem = $0 }
-        .fullScreenCover(item: $detailItem) { item in
-            IOSTaskDetailView(item: item)
+        .environment(\.iosOpenRepeat) { item in
+            detailOpensRepeat = true
+            detailItem = item
+        }
+        .fullScreenCover(item: $detailItem, onDismiss: { detailOpensRepeat = false }) { item in
+            IOSTaskDetailView(item: item, openTime: detailOpensRepeat)
                 .environment(model)
         }
         .sheet(isPresented: $showAI) {

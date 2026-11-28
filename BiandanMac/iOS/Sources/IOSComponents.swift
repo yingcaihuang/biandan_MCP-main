@@ -87,6 +87,7 @@ struct IOSTodoCard: View {
     let item: OccurrenceItem
     let today: LocalDate
     let color: Color
+    var showsActions = false
     var onToggle: () -> Void = {}
 
     private var done: Bool { item.status != .pending }
@@ -133,6 +134,9 @@ struct IOSTodoCard: View {
             }
             if item.progress.targetCount > 1 {
                 ProgressView(value: item.progress.fraction).tint(color)
+            }
+            if showsActions {
+                IOSRowActionBar(item: item).padding(.top, -6).padding(.bottom, -8)
             }
         }
         .padding(14)

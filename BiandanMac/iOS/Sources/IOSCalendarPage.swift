@@ -32,22 +32,22 @@ struct IOSCalendarPage: View {
                 }
                 if scale != .year { dayHeading(count: dayItems.count) }
                 if scale != .year {
-                    ScrollView {
-                        LazyVStack(spacing: 10) {
-                            if dayItems.isEmpty {
-                                Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext).padding(.top, 30)
-                            }
-                            ForEach(dayItems) { item in
-                                IOSTodoCard(item: item, today: model.today,
-                                            color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange) {
-                                    Task { await model.toggleCompletion(item) }
-                                }
-                                .iosOpensDetail(item)
-                            }
+                    List {
+                        if dayItems.isEmpty {
+                            Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext)
+                                .frame(maxWidth: .infinity).padding(.top, 30)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 120)
+                        ForEach(dayItems) { item in
+                            IOSOccurrenceRow(item: item)
+                                .iosOpensDetail(item)
+                                .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                        }
                     }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .contentMargins(.bottom, 120, for: .scrollContent)
                 }
             }
             .iosBackground()

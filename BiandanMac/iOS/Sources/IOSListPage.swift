@@ -16,24 +16,23 @@ struct IOSListPage: View {
             VStack(spacing: 8) {
                 IOSHeaderBar(title: model.title(for: selection), onMenu: onMenu, onAI: onAI, onAvatar: onAvatar)
                 IOSSearchField(text: $model.searchText)
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        if items.isEmpty {
-                            ContentUnavailableView("没有待办", systemImage: "checkmark.circle",
-                                                   description: Text(model.syncStatus.isSyncing ? "正在同步…" : "下拉刷新，或点右下角新建。"))
-                                .padding(.top, 60)
-                        }
-                        ForEach(items) { item in
-                            IOSTodoCard(item: item, today: model.today,
-                                        color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange) {
-                                Task { await model.toggleCompletion(item) }
-                            }
-                            .iosOpensDetail(item)
-                        }
+                List {
+                    if items.isEmpty {
+                        ContentUnavailableView("没有待办", systemImage: "checkmark.circle",
+                                               description: Text(model.syncStatus.isSyncing ? "正在同步…" : "下拉刷新，或点右下角新建。"))
+                            .padding(.top, 60)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 120)
+                    ForEach(items) { item in
+                        IOSOccurrenceRow(item: item)
+                            .iosOpensDetail(item)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                    }
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .contentMargins(.bottom, 120, for: .scrollContent)
                 .refreshable {
                     #if DEBUG
                     if IOSDemo.isEnabled { return }

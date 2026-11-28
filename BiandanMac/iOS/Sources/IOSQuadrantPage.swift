@@ -83,7 +83,7 @@ struct IOSQuadrantPage: View {
                 ScrollView {
                     LazyVStack(spacing: 6) {
                         ForEach(items) { item in
-                            row(item, quadrant).iosOpensDetail(item)
+                            row(item, quadrant).iosQuickActions(item, mode: .longPressOnly).iosOpensDetail(item)
                         }
                     }
                     .padding(.horizontal, 8).padding(.bottom, 8)
