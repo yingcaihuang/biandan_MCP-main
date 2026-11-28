@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 private val TabletBreakpoint = 600.dp
 
 @Composable
-fun AppShell(st: AppState) {
+fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
     val tab = st.tab
     LaunchedEffect(st.session != null) { while (st.session != null) { kotlinx.coroutines.delay(1000); st.tick() } }
     LaunchedEffect(st.toast) { if (st.toast != null) { kotlinx.coroutines.delay(2500); st.toast = null } }
@@ -53,7 +53,7 @@ fun AppShell(st: AppState) {
                     Box(Modifier.width(300.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.35f))) {
                         DrawerContent(st) { st.select(it) }
                     }
-                    ShellContent(st, title, tab, { st.tab = it }, showMenu = false, onMenu = {}, barMaxWidth = 520.dp)
+                    ShellContent(st, session, title, tab, { st.tab = it }, showMenu = false, onMenu = {}, barMaxWidth = 520.dp)
                 }
             } else {
                 val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -69,7 +69,24 @@ fun AppShell(st: AppState) {
                         }
                     },
                 ) {
-                    ShellContent(st, title, tab, { st.tab = it }, showMenu = true, onMenu = { scope.launch { drawer.open() } }, barMaxWidth = Dp.Unspecified)
+                    ShellContent(st, session, title, tab, { st.tab = it }, showMenu = true, onMenu = { scope.launch { drawer.open() } }, barMaxWidth = Dp.Unspecified)
+                }
+            }
+            when (st.page) {
+                Page.Settings -> SettingsPage(st, session)
+                Page.Diagnostics -> DiagnosticsPage(st, session)
+                Page.None -> {}
+            }
+            val sync = session.sync
+            if (sync.running && sync.first) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                Surface(shape = RoundedCornerShape(24.dp), color = CardColor) {
+                    Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = BiandanAccent)
+                        Spacer(Modifier.height(16.dp))
+                        Text("首次同步中", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Text(sync.text, color = InkSecondary, fontSize = 14.sp)
+                    }
                 }
             }
         }
@@ -78,11 +95,11 @@ fun AppShell(st: AppState) {
 
 @Composable
 private fun ShellContent(
-    st: AppState, title: String, tab: Tab, onTab: (Tab) -> Unit,
+    st: AppState, session: ai.racore.biandan.session.Session, title: String, tab: Tab, onTab: (Tab) -> Unit,
     showMenu: Boolean, onMenu: () -> Unit, barMaxWidth: Dp,
 ) {
     Column(Modifier.fillMaxSize()) {
-        TopBar(st, title, showMenu, onMenu)
+        TopBar(st, session, title, showMenu, onMenu)
         // Content ends above the floating bar, so nothing is visible beneath it when not scrolled.
         Box(Modifier.weight(1f).fillMaxWidth()) {
             TabContent(st, tab)
@@ -95,6 +112,7 @@ private fun ShellContent(
                     .background(BiandanAccent).clickable { st.composing = NewTaskPreset(date = st.today) },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Filled.Add, "添加", tint = Color.White, modifier = Modifier.size(32.dp)) }
+            if (session.sync.running && !session.sync.first) Text("同步中…", color = InkSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 20.dp))
             st.toast?.let { msg ->
                 Surface(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), shape = RoundedCornerShape(50), color = InkColor) {
                     Text(msg, color = Color.White, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), fontSize = 14.sp)
@@ -108,7 +126,7 @@ private fun ShellContent(
 }
 
 @Composable
-private fun TopBar(st: AppState, title: String, showMenu: Boolean, onMenu: () -> Unit) {
+private fun TopBar(st: AppState, session: ai.racore.biandan.session.Session, title: String, showMenu: Boolean, onMenu: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -126,10 +144,10 @@ private fun TopBar(st: AppState, title: String, showMenu: Boolean, onMenu: () ->
         RainbowRing(Modifier.size(36.dp))
         Spacer(Modifier.width(12.dp))
         Box(
-            Modifier.size(44.dp).clip(CircleShape)
+            Modifier.size(44.dp).clip(CircleShape).clickable { st.page = Page.Settings }
                 .background(Brush.linearGradient(listOf(Color(0xFFF5B800), Color(0xFFF08A1C)))),
             contentAlignment = Alignment.Center,
-        ) { Text("华", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+        ) { Text(session.account?.take(1) ?: "华", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
     }
 }
 

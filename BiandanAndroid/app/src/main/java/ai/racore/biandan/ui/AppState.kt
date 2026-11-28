@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+enum class Page { None, Settings, Diagnostics }
 class AppState(private val source: DataSource, private val scope: CoroutineScope) {
     val today: LocalDate = LocalDate.fromEpochDays(java.time.LocalDate.now().toEpochDay().toInt())
     var snapshot by mutableStateOf(DataSnapshot())
@@ -20,6 +21,7 @@ class AppState(private val source: DataSource, private val scope: CoroutineScope
         private set
     var now by mutableLongStateOf(System.currentTimeMillis())
     var toast by mutableStateOf<String?>(null)
+    var page by mutableStateOf(Page.None)
 
     init { scope.launch { source.snapshot.collect { snapshot = it } } }
 
@@ -57,7 +59,11 @@ class AppState(private val source: DataSource, private val scope: CoroutineScope
     }
 
     // ---- mutations ----
-    private fun run(block: suspend () -> Unit) { scope.launch { block() } }
+    private fun run(block: suspend () -> Unit) {
+        scope.launch {
+            try { block() } catch (e: ai.racore.biandan.data.ReadOnlyModeException) { toast = e.message }
+        }
+    }
     fun toggleDone(i: OccurrenceItem) = run { source.setCompleted(i.id, i.status != OccurrenceStatus.COMPLETED, today) }
     fun abandon(i: OccurrenceItem) = run { source.abandon(i.id) }
     fun progress(i: OccurrenceItem) = run { source.addProgress(i.id, today) }
