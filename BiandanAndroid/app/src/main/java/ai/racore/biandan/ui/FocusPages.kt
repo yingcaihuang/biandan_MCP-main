@@ -81,33 +81,35 @@ fun PomodoroPage(st: AppState) {
 
 @Composable
 fun HabitPage(st: AppState) {
-    val habits = remember(st.snapshot) { st.snapshot.items(OccurrenceQuery(habit = true, status = QueryStatus.ALL, includeUndated = true)) }
+    // One card per habit task (Swift HabitStats.summaries), not one per daily occurrence.
+    val habits = remember(st.snapshot) {
+        HabitStats.summaries(st.snapshot.items(OccurrenceQuery(habit = true, status = QueryStatus.ALL, includeUndated = true)), st.today)
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (habits.isEmpty()) item { Text("还没有打卡事项", color = InkSecondary) }
         items(habits, key = { it.id }) { h ->
-            val doneDays = st.snapshot.occurrencesOfTask(h.task.id1).filter { it.status == OccurrenceStatus.COMPLETED }.mapNotNull { it.completedDate }.toSet()
-            var streak = 0
-            var d = st.today
-            if (d !in doneDays) d = d.plusDays(-1)
-            while (d in doneDays) { streak++; d = d.plusDays(-1) }
             val color = listColorOf(st.snapshot, h.task.id3)
             Surface(shape = RoundedCornerShape(28.dp), color = CardColor, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(h.task.taskTitle, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                        Text("连续 $streak 天", color = InkSecondary)
+                        Text("连续 ${h.streak} ${h.unit}", color = InkSecondary)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (i in 13 downTo 0) {
                             val day = st.today.plusDays(-i)
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(if (day in doneDays) color else OutlineColor))
+                            Box(Modifier.size(14.dp).clip(CircleShape).background(if (day in h.checkedDays) color else OutlineColor))
                         }
                     }
-                    val done = h.status == OccurrenceStatus.COMPLETED
-                    Button(
-                        onClick = { if (h.progress.targetCount > 1 && !done) st.progress(h) else st.toggleDone(h) },
-                        colors = ButtonDefaults.buttonColors(containerColor = if (done) color else BiandanAccent),
-                    ) { Text(if (done) "今日已打卡" else if (h.progress.targetCount > 1) "打卡 ${h.progress.completedCount}/${h.progress.targetCount}" else "今日打卡") }
+                    val cur = h.current
+                    if (cur == null) Text("今天无需打卡 · 共打卡 ${h.total} 次", color = InkSecondary)
+                    else {
+                        val done = cur.status == OccurrenceStatus.COMPLETED
+                        Button(
+                            onClick = { if (cur.progress.targetCount > 1 && !done) st.progress(cur) else st.toggleDone(cur) },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (done) color else BiandanAccent),
+                        ) { Text(if (done) "今日已打卡" else if (cur.progress.targetCount > 1) "打卡 ${cur.progress.completedCount}/${cur.progress.targetCount}" else "今日打卡", color = Color.White) }
+                    }
                 }
             }
         }

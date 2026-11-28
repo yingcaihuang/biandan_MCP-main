@@ -65,6 +65,7 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
         mode = m
         useReal.value = m == Mode.Real
         if (m == Mode.Real && account == null) account = "华为账号"
+        if (m == Mode.Demo && account == null) account = "演示账号"
         if (m != Mode.Real && m != Mode.Demo) account = null
         scope.launch { lastSyncAt = withContext(Dispatchers.IO) { db().syncMeta().get(SyncMeta.LAST_SYNC_AT)?.toLongOrNull() } }
     }

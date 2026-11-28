@@ -47,7 +47,8 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun QuadrantPage(st: AppState) {
-    val items = remember(st.snapshot) { st.snapshot.items(OccurrenceQuery(includeUndated = true)) }
+    // Same scope as Swift quadrantItems (全部待办): overdue occurrences live in 逾期, so past pending repeats do not pile up here.
+    val items = remember(st.snapshot) { OverdueFilter.apply(st.snapshot.items(OccurrenceQuery(includeUndated = true)), SidebarItem.All, st.today) }
     val bounds = remember { mutableStateMapOf<Quadrant, Rect>() }
     var pageOrigin by remember { mutableStateOf(Offset.Zero) }
     var dragItem by remember { mutableStateOf<OccurrenceItem?>(null) }
