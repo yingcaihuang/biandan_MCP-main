@@ -100,7 +100,7 @@ struct IOSSettingsView: View {
             Button("退出并清除本机数据", role: .destructive) { Task { await model.signOut(keepCache: false) } }
         }
         .onAppear {
-            if IOSLaunchSheet.current == "settings-ai" { sheet = .ai }
+            if IOSLaunchSheet.current == "settings-ai" || IOSLaunchSheet.current == "settings-ai-decision" { sheet = .ai }
         }
     }
 

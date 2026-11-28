@@ -25,11 +25,25 @@ struct IOSAISettingsSheet: View {
     @State private var testing = false
     @State private var testResult: (ok: Bool, text: String)?
 
+    @State private var decisionKeyDraft = ""
+    @State private var decisionKeyError: String?
+    @State private var decisionTesting = false
+    @State private var decisionTestResult: (ok: Bool, text: String)?
+    private var trimmedDecisionKey: String { DecisionKeyStore.normalize(decisionKeyDraft) }
     private var trimmedKey: String { keyDraft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// 仅 Debug 截图用：BIANDAN_IOS_SHEET=settings-ai-decision 把 AI 决策分区放到最前（simctl 不能滚动）。
+    private static var decisionFirst: Bool {
+        #if DEBUG
+        IOSLaunchSheet.current == "settings-ai-decision"
+        #else
+        false
+        #endif
+    }
     var body: some View {
         @Bindable var settings = model
         IOSSubSheet(title: "AI 智能识别") {
+            if Self.decisionFirst { decisionSections(settings: $settings) }
             Section {
                 Picker("使用 AI", selection: $settings.aiExtractionMode) {
                     ForEach(AIExtractionMode.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -65,8 +79,81 @@ struct IOSAISettingsSheet: View {
             } footer: {
                 Text("API Key 存在本机钥匙串，只发送识别出的文字。")
             }
+            if !Self.decisionFirst { decisionSections(settings: $settings) }
         }
-        .task { model.refreshAIKeyStatus() }
+        .task {
+            model.refreshAIKeyStatus()
+            model.refreshDecisionKeyStatus()
+        }
+    }
+    @ViewBuilder private func decisionSections(settings: Bindable<AppModel>) -> some View {
+        Section {
+            Toggle("先用决策模型判断", isOn: settings.decisionEnabled)
+                .disabled(!model.decisionKeyConfigured && !model.decisionEnabled)
+            Picker("地域", selection: settings.decisionRegion) {
+                ForEach(DecisionRegion.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            TextField("业务空间 ID（llm-…）", text: settings.decisionWorkspace)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Picker("灵敏度", selection: settings.decisionSensitivity) {
+                ForEach(DecisionSensitivity.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+        } header: { Text("AI 决策（可选）") } footer: {
+            Text("调用 AI 之前，先把文字发送到阿里云百炼（DashScope）的决策模型，判断有没有日程；判断没有时跳过 AI，省下调用。\(model.decisionSensitivity.caption)")
+        }
+        Section("DashScope API Key") {
+            LabeledContent("状态", value: model.decisionKeyConfigured ? "已保存" : "未填写")
+            SecureField(model.decisionKeyConfigured ? "输入新的可替换" : "sk-…", text: $decisionKeyDraft)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("保存") { saveDecisionKey() }.disabled(trimmedDecisionKey.isEmpty)
+            if model.decisionKeyConfigured {
+                Button("清除", role: .destructive) {
+                    DecisionKeyStore.clear()
+                    model.refreshDecisionKeyStatus()
+                    model.decisionEnabled = false
+                    decisionTestResult = nil
+                }
+            }
+            if let decisionKeyError { Text(decisionKeyError).font(.footnote).foregroundStyle(Theme.overdue) }
+        }
+        Section {
+            Button(decisionTesting ? "测试中…" : "测试决策模型") { testDecision() }
+                .disabled(!model.decisionKeyConfigured || decisionTesting
+                          || DecisionSettings.endpoint(workspace: model.decisionWorkspace, region: model.decisionRegion) == nil)
+            if let decisionTestResult {
+                Text(decisionTestResult.text).font(.footnote)
+                    .foregroundStyle(decisionTestResult.ok ? Theme.done : Theme.overdue)
+            }
+        } footer: {
+            Text("开启后，识别的文字会发送到 Alibaba DashScope（阿里云百炼），Key 存在本机钥匙串。")
+        }
+    }
+    private func saveDecisionKey() {
+        let key = trimmedDecisionKey
+        guard !key.isEmpty else { return }
+        do {
+            try DecisionKeyStore.save(key)
+            decisionKeyDraft = ""
+            decisionKeyError = nil
+            decisionTestResult = nil
+            model.refreshDecisionKeyStatus()
+        } catch {
+            decisionKeyError = error.localizedDescription
+        }
+    }
+    private func testDecision() {
+        decisionTesting = true
+        decisionTestResult = nil
+        let settings = model.decisionSettings()
+        let today = model.today
+        Task { @MainActor in
+            do {
+                decisionTestResult = (true, try await DecisionGate.test(settings: settings, today: today))
+            } catch {
+                decisionTestResult = (false, error.localizedDescription)
+            }
+            decisionTesting = false
+        }
     }
 
     private func saveKey() {
