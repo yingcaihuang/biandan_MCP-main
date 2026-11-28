@@ -1,0 +1,213 @@
+import SwiftUI
+
+/// 添加待办弹层。iPhone 半屏 / 全屏两档，iPad 为表单式居中弹层。
+/// 输入框用本地规则自动识别日期、时刻、重复、分类和重要 / 紧急；手动改过的分组不会被再次覆盖。
+struct IOSComposeView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.iosTaskWriter) private var makeWriter
+    let preset: NewTaskPreset
+    @Binding var detent: PresentationDetent
+    @State private var draft: IOSTaskDraft
+    @State private var touched: Set<IOSDraftField> = []
+    @State private var input = ""
+    @State private var sending = false
+    @State private var showList = false
+    @State private var showQuadrant = false
+    @State private var subtasksOpen = false
+    @State private var timeOpen = false
+    @State private var locationOpen = false
+    @State private var remarkOpen = false
+    @FocusState private var focused: Bool
+
+    init(preset: NewTaskPreset, detent: Binding<PresentationDetent>) {
+        self.preset = preset
+        _detent = detent
+        _draft = State(initialValue: IOSTaskDraft(preset: preset))
+    }
+
+    private var expanded: Bool { detent == .large }
+    private var canSend: Bool { !draft.trimmedTitle.isEmpty && !sending }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    inputField
+                    chipRow
+                    Divider()
+                    rows
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .padding(.top, 8)
+        .background(Theme.background.ignoresSafeArea())
+        .iosOperationAlert()
+        .onAppear { if IOSLaunchSheet.current == nil { focused = true } }
+    }
+
+    // MARK: 顶栏
+
+    private var header: some View {
+        HStack {
+            Button {
+                withAnimation(.snappy) { detent = expanded ? .medium : .large }
+            } label: {
+                Label(expanded ? "收起" : "展开",
+                      systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text("添加待办").font(.system(size: 17, weight: .semibold))
+            Spacer()
+            Button(action: send) {
+                Image(systemName: sending ? "ellipsis" : "arrow.up")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(canSend ? IOSColors.selectedOrange : Color.gray.opacity(0.4), in: Circle())
+            }
+            .disabled(!canSend)
+            .accessibilityLabel("发送")
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+    }
+
+    // MARK: 输入
+
+    private var inputField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TextField("输入时间和事项，自动识别", text: $input, axis: .vertical)
+                .font(.system(size: 18))
+                .lineLimit(1...4)
+                .focused($focused)
+                .submitLabel(.send)
+                .onSubmit { if canSend { send() } }
+                .onChange(of: input) { _, text in
+                    draft = draft.applying(parsed: model.parseQuickAdd(text), touched: touched)
+                }
+            let hint = input.trimmingCharacters(in: .whitespaces).isEmpty ? "" : model.quickAddHint(model.parseQuickAdd(input), preset: preset)
+            if !hint.isEmpty {
+                Text(hint).font(.footnote).foregroundStyle(IOSColors.selectedOrange).lineLimit(2)
+            }
+        }
+    }
+
+    private var chipRow: some View {
+        HStack(spacing: 8) {
+            Button { showList = true } label: {
+                let list = model.snapshot.list(draft.listID)
+                IOSChip(icon: "folder.fill", title: list?.displayName ?? "未分类", tint: list?.swatch ?? .secondary)
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showList) {
+                IOSListPopover(lists: model.snapshot.lists,
+                               selection: Binding(get: { draft.listID }, set: { draft.listID = $0; touched.insert(.list) })) {
+                    showList = false
+                }
+            }
+            Button { showQuadrant = true } label: {
+                IOSChip(icon: "square.grid.2x2.fill", tint: draft.quadrant.tint, active: draft.quadrant != .neither)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("四象限：\(draft.quadrant.title)")
+            .popover(isPresented: $showQuadrant) {
+                IOSQuadrantPopover(quadrant: Binding(get: { draft.quadrant }, set: { draft.quadrant = $0; touched.insert(.quadrant) }))
+            }
+            Button { draft.collected.toggle() } label: {
+                IOSChip(icon: draft.collected ? "star.fill" : "star", active: draft.collected)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(draft.collected ? "取消收藏" : "收藏")
+            Spacer(minLength: 4)
+            IOSReminderMenu(draft: $draft) { touched.insert(.reminder) }
+            IOSDateMenu(draft: $draft, today: model.today) { touched.insert(.date) }
+        }
+    }
+
+    // MARK: 展开行
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            IOSExpandRow(icon: "checklist", title: "子任务", value: draft.cleanSubtasks.isEmpty ? nil : "\(draft.cleanSubtasks.count)",
+                         expanded: $subtasksOpen) {
+                IOSSubtaskEditor(subtasks: $draft.subtasks)
+            }
+            Divider()
+            IOSExpandRow(icon: "clock", title: "时间", value: IOSScheduleEditor.summary(draft, today: model.today),
+                         expanded: $timeOpen) {
+                IOSScheduleEditor(draft: $draft, today: model.today) { touched.formUnion([.date, .time, .repeatRule]) }
+            }
+            Divider()
+            IOSExpandRow(icon: "mappin.and.ellipse", title: "地点", value: draft.hasLocation ? draft.locationName : "无地点",
+                         expanded: $locationOpen) {
+                IOSLocationRow(draft: $draft)
+            }
+            Divider()
+            IOSExpandRow(icon: "text.alignleft", title: "备注", value: draft.remark.isEmpty ? nil : draft.remark,
+                         expanded: $remarkOpen) {
+                TextField("添加备注", text: $draft.remark, axis: .vertical)
+                    .font(.system(size: 16))
+                    .lineLimit(3...10)
+            }
+        }
+    }
+
+    // MARK: 发送
+
+    private func send() {
+        guard canSend else { return }
+        sending = true
+        Task {
+            let ok = await makeWriter(model).create(draft)
+            sending = false
+            if ok { dismiss() }
+        }
+    }
+}
+
+// MARK: - 共用
+
+extension View {
+    /// 操作失败提示。弹层里的页面必须自己挂一个：根视图的提示无法盖在已显示的弹层上。
+    func iosOperationAlert() -> some View { modifier(IOSOperationAlert()) }
+
+    /// iPad 上用表单式居中弹层（iOS 18+）；iPhone 保持半屏 / 全屏。
+    @ViewBuilder func iosFormSheetSizing() -> some View {
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            self.presentationSizing(.form)
+        } else {
+            self
+        }
+    }
+}
+
+private struct IOSOperationAlert: ViewModifier {
+    @Environment(AppModel.self) private var model
+    func body(content: Content) -> some View {
+        content.alert("操作失败", isPresented: Binding(get: { model.operationError != nil },
+                                                     set: { if !$0 { model.operationError = nil } })) {
+            Button("好") { model.operationError = nil }
+        } message: {
+            Text(model.operationError ?? "")
+        }
+    }
+}
+
+/// 仅 Debug 演示模式：BIANDAN_IOS_SHEET=compose|compose-full|detail|list-popover|quadrant-popover，启动时直接打开对应界面。
+enum IOSLaunchSheet {
+    static var current: String? {
+        #if DEBUG
+        return IOSDemo.isEnabled ? IOSDemo.sheet : nil
+        #else
+        return nil
+        #endif
+    }
+}
