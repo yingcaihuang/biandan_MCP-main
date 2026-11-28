@@ -121,7 +121,7 @@ object Recurrence {
         }
         val durationDays = if (row.duration == 0) 1 else row.duration
         if (chinaMakeup && selector != DayFilter.ALL && !(ChinaMakeup.coverageStart <= start && end <= ChinaMakeup.coverageEnd)) {
-            throw RecurrenceError("内置中国调休数据只覆盖 ${ChinaMakeup.FIRST_YEAR}–${ChinaMakeup.LAST_YEAR} 年，其他日期请按普通周末计算。")
+            throw RecurrenceError("内置中国调休数据只覆盖 ${ChinaMakeup.coverageStart.year}–${ChinaMakeup.coverageEnd.year} 年，其他日期请按普通周末计算。")
         }
         if (interval < 1) throw RecurrenceError("该规则在此日期范围内不会产生任何实例。")
         val period = mode?.isPeriod ?: false

@@ -94,6 +94,43 @@ object LunarCalendar {
         return ganzhi(lunar.year) + monthName(lunar.month, lunar.isLeap) + dayName(lunar.day)
     }
 
+    /** Swift IOSCalendarPage.lunarText: term on its day, else the lunar day name (month name on the 1st). Empty outside the table. */
+    fun lunarText(date: LocalDate): String {
+        SolarTerms.name(date)?.let { return it }
+        val lunar = lunarDay(date) ?: return ""
+        return if (lunar.day == 1) monthName(lunar.month, lunar.isLeap) else dayName(lunar.day)
+    }
+
+    /** Traditional festival on [date] (lunar or fixed solar), or null. 除夕 is the last day of lunar month 12. */
+    fun festival(date: LocalDate): String? {
+        val lunar = lunarDay(date)
+        if (lunar != null && !lunar.isLeap) {
+            when (lunar.month to lunar.day) {
+                1 to 1 -> return "春节"
+                1 to 15 -> return "元宵"
+                5 to 5 -> return "端午"
+                7 to 7 -> return "七夕"
+                8 to 15 -> return "中秋"
+                9 to 9 -> return "重阳"
+                12 to 8 -> return "腊八"
+                12 to 23 -> return "小年"
+            }
+            if (lunar.month == 12) {
+                val month = months.firstOrNull { it.year == lunar.year && it.month == 12 && !it.isLeap }
+                if (month != null && lunar.day == month.days) return "除夕"
+            }
+        }
+        return when (date.month to date.day) {
+            1 to 1 -> "元旦"
+            5 to 1 -> "劳动节"
+            10 to 1 -> "国庆节"
+            else -> null
+        }
+    }
+
+    /** Calendar-cell label: festival, else 节气, else lunar day (month name on the 1st). */
+    fun cellLabel(date: LocalDate): String = festival(date) ?: lunarText(date)
+
     private val yearBits: List<Int> = listOf(
         0x04bd8, 0x04ae0, 0x0a570, 0x054d5, 0x0d260, 0x0d950, 0x16554, 0x056a0, 0x09ad0, 0x055d2,
         0x04ae0, 0x0a5b6, 0x0a4d0, 0x0d250, 0x1d255, 0x0b540, 0x0d6a0, 0x0ada2, 0x095b0, 0x14977,
@@ -116,53 +153,5 @@ object LunarCalendar {
         0x0b273, 0x06930, 0x07337, 0x06aa0, 0x0ad50, 0x14b55, 0x04b60, 0x0a570, 0x054e4, 0x0d160,
         0x0e968, 0x0d520, 0x0daa0, 0x16aa6, 0x056d0, 0x04ae0, 0x0a9d4, 0x0a2d0, 0x0d150, 0x0f252,
         0x0d520,
-    )
-}
-
-/**
- * China statutory-holiday makeup days (2024–2027, built in). A listed day flips "is rest day":
- * weekday off, or weekend workday. Swift also supports remote-supplemented years (HolidayUpdater); not ported yet.
- */
-object ChinaMakeup {
-    const val FIRST_YEAR = 2024
-    const val LAST_YEAR = 2027
-    val coverageStart: LocalDate = LocalDate.of(FIRST_YEAR, 1, 1)!!
-    val coverageEnd: LocalDate = LocalDate.of(LAST_YEAR, 12, 31)!!
-    val days: Set<LocalDate> by lazy { raw.map { (y, m, d) -> LocalDate.of(y, m, d)!! }.toSet() }
-
-    private val raw: List<Triple<Int, Int, Int>> = listOf(
-        Triple(2024, 1, 1), Triple(2024, 2, 4), Triple(2024, 2, 12),
-        Triple(2024, 2, 13), Triple(2024, 2, 14), Triple(2024, 2, 15),
-        Triple(2024, 2, 16), Triple(2024, 2, 18), Triple(2024, 4, 4),
-        Triple(2024, 4, 5), Triple(2024, 4, 7), Triple(2024, 4, 28),
-        Triple(2024, 5, 1), Triple(2024, 5, 2), Triple(2024, 5, 3),
-        Triple(2024, 5, 11), Triple(2024, 6, 10), Triple(2024, 9, 14),
-        Triple(2024, 9, 16), Triple(2024, 9, 17), Triple(2024, 9, 29),
-        Triple(2024, 10, 1), Triple(2024, 10, 2), Triple(2024, 10, 3),
-        Triple(2024, 10, 4), Triple(2024, 10, 7), Triple(2024, 10, 12),
-        Triple(2025, 1, 1), Triple(2025, 1, 26), Triple(2025, 1, 28),
-        Triple(2025, 1, 29), Triple(2025, 1, 30), Triple(2025, 1, 31),
-        Triple(2025, 2, 3), Triple(2025, 2, 4), Triple(2025, 2, 8),
-        Triple(2025, 4, 4), Triple(2025, 4, 27), Triple(2025, 5, 1),
-        Triple(2025, 5, 2), Triple(2025, 5, 5), Triple(2025, 6, 2),
-        Triple(2025, 9, 28), Triple(2025, 10, 1), Triple(2025, 10, 2),
-        Triple(2025, 10, 3), Triple(2025, 10, 6), Triple(2025, 10, 7),
-        Triple(2025, 10, 8), Triple(2025, 10, 11), Triple(2026, 1, 1),
-        Triple(2026, 1, 2), Triple(2026, 1, 4), Triple(2026, 2, 14),
-        Triple(2026, 2, 16), Triple(2026, 2, 17), Triple(2026, 2, 18),
-        Triple(2026, 2, 19), Triple(2026, 2, 20), Triple(2026, 2, 23),
-        Triple(2026, 2, 28), Triple(2026, 4, 6), Triple(2026, 5, 1),
-        Triple(2026, 5, 4), Triple(2026, 5, 5), Triple(2026, 5, 9),
-        Triple(2026, 6, 19), Triple(2026, 9, 20), Triple(2026, 9, 25),
-        Triple(2026, 10, 1), Triple(2026, 10, 2), Triple(2026, 10, 5),
-        Triple(2026, 10, 6), Triple(2026, 10, 7), Triple(2026, 10, 10),
-        Triple(2027, 1, 1), Triple(2027, 1, 31), Triple(2027, 2, 5),
-        Triple(2027, 2, 8), Triple(2027, 2, 9), Triple(2027, 2, 10),
-        Triple(2027, 2, 11), Triple(2027, 2, 12), Triple(2027, 2, 14),
-        Triple(2027, 4, 5), Triple(2027, 5, 3), Triple(2027, 5, 4),
-        Triple(2027, 5, 5), Triple(2027, 5, 8), Triple(2027, 6, 9),
-        Triple(2027, 9, 15), Triple(2027, 9, 26), Triple(2027, 10, 1),
-        Triple(2027, 10, 4), Triple(2027, 10, 5), Triple(2027, 10, 6),
-        Triple(2027, 10, 7), Triple(2027, 10, 9)
     )
 }
