@@ -16,6 +16,8 @@ enum IOSDemo {
     /// BIANDAN_IOS_CAL=month|year|week 选日历范围；BIANDAN_IOS_CAL_PANEL=1 展开日面板。
     static var calendarScale: String? { env["BIANDAN_IOS_CAL"] }
     static var calendarPanelExpanded: Bool { env["BIANDAN_IOS_CAL_PANEL"] == "1" }
+    /// BIANDAN_IOS_REMINDERS=1：到点通知置为开启且已授权（只设状态，不弹系统授权）。
+    static var remindersOn: Bool { env["BIANDAN_IOS_REMINDERS"] == "1" }
     static var drawerOpen: Bool { env["BIANDAN_IOS_DRAWER"] == "1" }
 
     private static func record(_ kind: RecordKind, _ id: String, _ attributes: JSONObject) -> RawRecord {
@@ -165,6 +167,10 @@ extension AppModel {
         snapshot = IOSDemo.snapshot(today: today)
         profile = .placeholder
         authState = .signedIn
+        if IOSDemo.remindersOn {
+            remindersEnabled = true
+            reminderStatus = .authorized
+        }
     }
 }
 #endif

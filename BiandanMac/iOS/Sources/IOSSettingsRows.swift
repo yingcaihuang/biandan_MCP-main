@@ -11,6 +11,7 @@ enum IOSSettingsCapability: String, CaseIterable {
     case chinaMakeup       // chinaMakeup
     case showCompleted     // showCompletedInList
     case reminders         // remindersEnabled / reminderNotice
+    case testNotification  // IOSTestNotification.run
     case appVersion        // Bundle 版本
     case signOut           // signOut(keepCache: true)
 }
@@ -47,6 +48,7 @@ enum IOSSettingsCatalog {
             IOSSettingsRowSpec(capability: .chinaMakeup, title: "节假日调休", icon: "flag.fill", tint: Color(hex: 0xE5484D)),
             IOSSettingsRowSpec(capability: .showCompleted, title: "列表里显示已完成", icon: "checkmark.circle.fill", tint: Color(hex: 0x4BD08B)),
             IOSSettingsRowSpec(capability: .reminders, title: "到点通知", icon: "bell.fill", tint: Color(hex: 0xFFB020)),
+            IOSSettingsRowSpec(capability: .testNotification, title: "发送测试通知", icon: "bell.badge.fill", tint: .orange),
         ]),
         IOSSettingsGroupSpec(id: "about", title: "关于", rows: [
             IOSSettingsRowSpec(capability: .appVersion, title: "版本", icon: "info.circle.fill", tint: Color(hex: 0x8E5BD6)),

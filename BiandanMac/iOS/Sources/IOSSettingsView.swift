@@ -7,6 +7,8 @@ struct IOSSettingsView: View {
     @State private var sheet: SubSheet?
     @State private var confirmClear = false
     @State private var confirmSignOut = false
+    @State private var testing = false
+    @State private var showOpenSettings = false
 
     private enum SubSheet: String, Identifiable {
         case ai, sync, backup
@@ -59,6 +61,18 @@ struct IOSSettingsView: View {
                     IOSSettingsRow(spec: spec(.showCompleted)) { Toggle("", isOn: $model.showCompletedInList).labelsHidden() }
                     IOSSettingsDivider()
                     IOSSettingsRow(spec: spec(.reminders)) { Toggle("", isOn: $model.remindersEnabled).labelsHidden() }
+                    if model.remindersEnabled {
+                        IOSSettingsDivider()
+                        IOSSettingsRow(spec: spec(.testNotification)) {
+                            testing = true
+                            Task {
+                                let result = await IOSTestNotification.run(model)
+                                if case .openSettings = result { showOpenSettings = true }
+                                testing = false
+                            }
+                        }
+                        .disabled(testing).opacity(testing ? 0.5 : 1)
+                    }
                     if let notice = model.reminderNotice {
                         Text(notice).font(.footnote).foregroundStyle(Theme.subtext)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.bottom, 10)
@@ -99,7 +113,19 @@ struct IOSSettingsView: View {
             Button("退出并保留本机缓存") { Task { await model.signOut(keepCache: true) } }
             Button("退出并清除本机数据", role: .destructive) { Task { await model.signOut(keepCache: false) } }
         }
+        .alert("通知未开启", isPresented: $showOpenSettings) {
+            Button("打开系统设置") { model.openNotificationSettings() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text(model.reminderNotice ?? "")
+        }
         .onAppear {
+            #if DEBUG
+            let keepDemoStatus = IOSDemo.remindersOn
+            #else
+            let keepDemoStatus = false
+            #endif
+            if !keepDemoStatus { Task { await model.refreshReminderStatus() } }
             if IOSLaunchSheet.current == "settings-ai" || IOSLaunchSheet.current == "settings-ai-decision" { sheet = .ai }
         }
     }
