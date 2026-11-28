@@ -176,6 +176,7 @@ private fun QuadrantRow(
         Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
         Spacer(Modifier.width(6.dp))
         Text(item.task.taskTitle, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+        if (st.session?.link?.occurrenceId == item.id) Text("专注中", color = BiandanAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 4.dp))
         if (item.task.hasTimeReminder) Icon(Icons.Filled.Notifications, null, tint = InkSecondary, modifier = Modifier.size(14.dp))
         Icon(Icons.Filled.MoreHoriz, "更多", tint = InkSecondary, modifier = Modifier.padding(start = 4.dp).size(24.dp).clip(CircleShape).clickable { st.panelId = item.id })
     }

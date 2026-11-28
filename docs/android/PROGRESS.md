@@ -85,3 +85,8 @@ See "Decisions needed from the user" in `research/login-sync.md` (login option, 
 - core: `HabitStats` 14-day dots + `streakTitle`; `ScheduleConflict` (drawer count via `ScheduleConflicts.upcoming`); `TimelineLayout`, `DayAgendaLayout`/`DayAgendaMetrics`, `CalendarAggregate`; `Holidays`/`HolidayUpdater` (parse/merge, `HolidaySource`), `SolarTerms`, lunar festival/cell labels; `RawRecord` created/edited time, `ConflictMerge.label/message`, `RenewalText`; `TaskPlanner` (new-task and repeat-rule expansion, `diffRecurrence`); `AiSchedule` + `DecisionGate` (prompt, parsing, candidates, quick-add merge, decision verdict). :network: `OkHttpHolidaySource`, `AiScheduleClient` (loopback MockWebServer tests only).
 - Corrections to earlier notes: `AttributeMatch` already followed Swift (the M4 "JSON equality" gap was stale); `RawRecord.normalize` was already ported in M5. Specs: `habit-conflict-timeline.md`, `holidays-solar-lunar.md`, `raw-record-merge-repeat.md`, `ai-schedule.md`.
 - Not ported: decision-model HTTP call and usage/savings stats, keyword scoring categorizer, rule-based sentence parser, PriorityCue.
+
+## M6 / FEAT-005 提醒通知与番茄钟服务
+- 本地提醒：core/ReminderPlanner（到点计算）+ notify/ReminderScheduler（精确 / 非精确闹钟，单槽位滚动）+ ReminderReceiver（到点、开机、更新、改时间、完成/放弃/稍后）。
+- 番茄钟：PomodoroService 前台服务（倒计时通知，暂停/继续/结束），状态存 DataStore，进程被杀后恢复；全局顶部倒计时胶囊、关联事项「专注中」标记。
+- 设置 › 通知与提醒：权限引导、测试通知、电池优化说明。截图：android-screenshots/m6-notify/、m6-pomodoro/。

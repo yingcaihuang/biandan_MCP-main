@@ -4,14 +4,24 @@ import ai.racore.biandan.core.*
 import ai.racore.biandan.data.AppSettings
 import ai.racore.biandan.data.DataSource
 import ai.racore.biandan.data.DeleteScope
+import ai.racore.biandan.data.PomodoroStateStore
 import ai.racore.biandan.data.SettingsStore
 import ai.racore.biandan.shell.Tab
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-enum class Page { None, Settings, Diagnostics }
-class AppState(private val source: DataSource, private val scope: CoroutineScope, private val settingsStore: SettingsStore? = null) {
+enum class Page { None, Settings, Diagnostics, Notifications }
+/** Platform callbacks for a running pomodoro (service, notification, vibration). Absent in unit tests. */
+interface FocusHooks {
+    fun changed(session: PomodoroSession)
+    fun ended(session: PomodoroSession, completed: Boolean)
+}
+class AppState(
+    private val source: DataSource, private val scope: CoroutineScope, private val settingsStore: SettingsStore? = null,
+    private val focusStore: PomodoroStateStore? = null, var focusHooks: FocusHooks? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
     val today: LocalDate = LocalDate.fromEpochDays(java.time.LocalDate.now().toEpochDay().toInt())
     var snapshot by mutableStateOf(DataSnapshot())
         private set
@@ -133,29 +143,61 @@ class AppState(private val source: DataSource, private val scope: CoroutineScope
     fun chinaMakeup(): Boolean = settings.chinaMakeup
 
     // ---- pomodoro ----
+    private var ticker: kotlinx.coroutines.Job? = null
+    private fun startTicker() {
+        if (ticker?.isActive == true) return
+        ticker = scope.launch { while (session != null) { kotlinx.coroutines.delay(1000); tick() } }
+    }
+    private fun persist(s: PomodoroSession?) {
+        val store = focusStore ?: return
+        scope.launch { if (s == null) store.clear() else store.save(s) }
+    }
+    /** Process-death recovery: reload the saved session; one that ran out while we were dead is recorded as completed. */
+    suspend fun restoreFocus() {
+        val saved = focusStore?.load() ?: return
+        if (session != null) return
+        session = saved
+        now = clock()
+        if (!saved.isPaused && saved.isFinished(now)) finishFocus(true) else { startTicker(); focusHooks?.changed(saved) }
+    }
+    /** Re-arms the foreground service while the app is visible (a restored session has no service yet). */
+    fun resumeFocusService() { session?.let { focusHooks?.changed(it) } }
     fun startFocus(minutes: Int, title: String, item: OccurrenceItem?) {
         val link = item?.let { FocusLink(it.id, it.task.id3.toIntOrNull() ?: 1, it.task.taskTitle) }
-        val t = System.currentTimeMillis()
+        val t = clock()
         now = t
-        session = PomodoroSession.create(t, minutes, title.ifBlank { item?.task?.taskTitle ?: "专注" }, link)
+        val s = PomodoroSession.create(t, minutes, title.ifBlank { item?.task?.taskTitle ?: "专注" }, link)
+        session = s
+        persist(s)
         toast = "已开始 $minutes 分钟专注"
+        buzz()
+        startTicker()
+        focusHooks?.changed(s)
     }
     fun pauseOrResume() {
         val s = session ?: return
-        val t = System.currentTimeMillis()
-        session = if (s.isPaused) s.resume(t) else s.pause(t)
+        val t = clock()
+        now = t
+        val n = if (s.isPaused) s.resume(t) else s.pause(t)
+        session = n
+        persist(n)
+        buzz()
+        focusHooks?.changed(n)
     }
     fun finishFocus(completed: Boolean) {
         val s = session ?: return
-        val t = System.currentTimeMillis()
+        val t = clock()
         session = null
         panelOpen = false
+        persist(null)
+        focusHooks?.ended(s, completed)
+        if (completed) { toast = "专注完成"; buzz() }
         val rec = s.record(t, completed) ?: return
         val end = "%s %s".format(today.iso, java.time.LocalTime.now().withNano(0).toString().let { if (it.length == 5) "$it:00" else it })
         run { source.addFocus(rec, today, end) }
     }
     fun tick() {
-        now = System.currentTimeMillis()
+        now = clock()
         val s = session ?: return
         if (!s.isPaused && s.isFinished(now)) finishFocus(true)
     }

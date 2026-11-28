@@ -42,7 +42,6 @@ private val TabletBreakpoint = 600.dp
 @Composable
 fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
     val tab = st.tab
-    LaunchedEffect(st.session != null) { while (st.session != null) { kotlinx.coroutines.delay(1000); st.tick() } }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(st.hapticTick) { if (st.hapticTick > 0) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm) }
     LaunchedEffect(st.toast) { if (st.toast != null) { kotlinx.coroutines.delay(2500); st.toast = null } }
@@ -77,6 +76,7 @@ fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
             when (st.page) {
                 Page.Settings -> SettingsPage(st, session)
                 Page.Diagnostics -> DiagnosticsPage(st, session)
+                Page.Notifications -> NotificationsPage(st)
                 Page.None -> {}
             }
             val sync = session.sync

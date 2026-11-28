@@ -194,6 +194,7 @@ fun PomodoroPanel(st: AppState) {
                 OutlinedButton({ confirm = true }) { Text("结束") }
                 TextButton({ st.tab = ai.racore.biandan.shell.Tab.Pomodoro; st.panelOpen = false }) { Text("打开番茄钟页") }
             }
+            s.link?.let { l -> TextButton({ st.panelOpen = false; st.detailId = l.occurrenceId }) { Text("查看关联事项") } }
         }
     }
     if (confirm) AlertDialog(

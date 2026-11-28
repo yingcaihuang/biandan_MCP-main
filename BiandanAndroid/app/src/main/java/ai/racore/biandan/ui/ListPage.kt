@@ -167,6 +167,7 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
                         textDecoration = if (done) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                         modifier = Modifier.weight(1f),
                     )
+                    if (st.session?.link?.occurrenceId == item.id) Text("专注中", color = BiandanAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 6.dp))
                     Text(dueLabel(item, st.today), color = if (overdue) DangerRed else InkSecondary, fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(4.dp))

@@ -21,5 +21,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         (application as BiandanApp).session.onResume()
+        (application as BiandanApp).state.resumeFocusService()
     }
 }
