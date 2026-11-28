@@ -80,3 +80,15 @@ macOS 版（`Sources/BiandanMac/Views`）不改；共享的 macOS 样式视图�
 5. 详情编辑 `IOSTaskDetail` + 删除弹层。
 6. 设置页 `IOSSettingsView` / `IOSSettingsRows`。
 7. 截图与差异记录。
+
+## 添加 / 详情实现与截图（FEAT-002）
+
+截图在 `docs/ios/screenshots/compose-edit-settings/`（iPhone 17 Pro、iPad 13，演示数据；DEBUG 下用 `BIANDAN_IOS_DEMO=1 BIANDAN_IOS_SHEET=compose|compose-full|detail|list-popover|quadrant-popover` 启动）。
+
+与参考图的差异：
+- 输入框只做本地规则识别（日期、时刻、重复、@分类、#重要/#紧急），占位文字不写「AI」；没有复制按钮、附件和图片胶囊。
+- 提醒是「准时 / 提前 N 分钟 / 提前 1 天」预设，换算成核心的绝对日期 + 时刻保存。
+- 四象限气泡底部的提示是「点圆点切换重要 / 紧急」，不是「拖拽到侧栏」。
+- 详情的删除确认挂在根视图；iPhone 全屏详情会先收起再弹出确认。
+- 重复待办：改日期只影响本次，改重复规则从今天起生效，不能改回「仅一次」。
+- iPad 弹层为表单式（iOS 18+），iOS 17 为普通弹层。
