@@ -1,40 +1,114 @@
 import SwiftUI
 
-/// iOS 设置：账号、同步、提醒、关于。没有更新、菜单栏、全局快捷键、MCP 等 macOS 专属项。
+/// iOS 设置：分组卡片。只列出共享核心真正支持的项；没有 VIP、头像框、小艺、语言、导入，MCP 只留一行说明。
 struct IOSSettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var sheet: SubSheet?
+    @State private var confirmClear = false
     @State private var confirmSignOut = false
+
+    private enum SubSheet: String, Identifiable {
+        case ai, sync, backup
+        var id: String { rawValue }
+    }
+
+    private func spec(_ capability: IOSSettingsCapability) -> IOSSettingsRowSpec {
+        IOSSettingsCatalog.allRows.first { $0.capability == capability }!
+    }
+
+    private var signedIn: Bool { model.authState == .signedIn }
+    private var aiDetail: String {
+        guard model.aiKeyConfigured else { return "未配置" }
+        return model.aiExtractionMode.title
+    }
 
     var body: some View {
         @Bindable var model = model
-        Form {
-            Section("账号") {
-                LabeledContent("昵称", value: model.profile.displayName)
-                Button("退出登录", role: .destructive) { confirmSignOut = true }
-            }
-            Section("同步") {
-                LabeledContent("上次同步", value: model.lastSyncedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "尚未同步")
-                if let error = model.lastError { Text(error).font(.footnote).foregroundStyle(Theme.overdue) }
-                Button("立即同步") { Task { _ = await model.syncNow() } }
-                    .disabled(model.syncStatus.isSyncing)
-            }
-            Section("提醒") {
-                Toggle("到点通知", isOn: $model.remindersEnabled)
-                if let notice = model.reminderNotice { Text(notice).font(.footnote).foregroundStyle(Theme.subtext) }
-            }
-            Section("显示") {
-                Toggle("列表里显示已完成", isOn: $model.showCompletedInList)
-            }
-            Section("关于") {
-                LabeledContent("版本", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                Text("iOS / iPadOS 版不含 macOS 专属功能（菜单栏、全局快捷键、悬浮球、截屏识别、内置 MCP、自动更新）。")
+        ScrollView {
+            VStack(spacing: 20) {
+                header
+                IOSSettingsCard(title: "智能体", glow: true) {
+                    IOSSettingsRow(spec: spec(.aiExtraction), detail: aiDetail, chevron: true) { sheet = .ai }
+                }
+                Text(IOSSettingsCatalog.mcpFootnote)
                     .font(.footnote).foregroundStyle(Theme.subtext)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6).padding(.top, -12)
+                IOSSettingsCard(title: "数据与同步") {
+                    IOSSettingsRow(spec: spec(.cloudSync), detail: model.lastSyncedAt.map { $0.formatted(date: .omitted, time: .shortened) } ?? "尚未同步",
+                                   chevron: true) { sheet = .sync }
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.localBackup), detail: model.lastBackupAt == nil ? "未备份" : "已备份", chevron: true) { sheet = .backup }
+                    if signedIn {
+                        IOSSettingsDivider()
+                        IOSSettingsRow(spec: spec(.systemCalendar), chevron: true) { model.systemSheetShown = true }
+                    }
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.clearLocalData), chevron: true) { confirmClear = true }
+                }
+                IOSSettingsCard(title: "外观与显示") {
+                    IOSSettingsRow(spec: spec(.weekStart)) {
+                        Picker("", selection: $model.weekStart) {
+                            Text("周日").tag(0)
+                            Text("周一").tag(1)
+                        }.pickerStyle(.segmented).frame(width: 120).labelsHidden()
+                    }
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.chinaMakeup)) { Toggle("", isOn: $model.chinaMakeup).labelsHidden() }
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.showCompleted)) { Toggle("", isOn: $model.showCompletedInList).labelsHidden() }
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.reminders)) { Toggle("", isOn: $model.remindersEnabled).labelsHidden() }
+                    if let notice = model.reminderNotice {
+                        Text(notice).font(.footnote).foregroundStyle(Theme.subtext)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.bottom, 10)
+                    }
+                }
+                IOSSettingsCard(title: "关于") {
+                    IOSSettingsRow(spec: spec(.appVersion),
+                                   detail: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.signOut)) { confirmSignOut = true }
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 28)
+        }
+        .iosBackground()
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.text)
+                    .frame(width: 34, height: 34).iosGlassCapsule()
+            }
+            .accessibilityLabel("关闭").padding(.top, 14).padding(.trailing, 16)
+        }
+        .tint(Theme.accent)
+        .sheet(item: $sheet) { item in
+            switch item {
+            case .ai: IOSAISettingsSheet().environment(model)
+            case .sync: IOSSyncSettingsSheet().environment(model)
+            case .backup: IOSBackupSettingsSheet().environment(model)
             }
         }
-        .navigationTitle("设置")
-        .confirmationDialog("退出登录？", isPresented: $confirmSignOut) {
+        .sheet(isPresented: $model.systemSheetShown) { IOSSystemCalendarWrapper().environment(model) }
+        .confirmationDialog("清除本机数据？", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("退出并清除本机数据", role: .destructive) { Task { await model.signOut(keepCache: false) } }
+        } message: {
+            Text("会退出登录并清空本机缓存，云端数据不受影响。")
+        }
+        .confirmationDialog("退出登录？", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("退出并保留本机缓存") { Task { await model.signOut(keepCache: true) } }
             Button("退出并清除本机数据", role: .destructive) { Task { await model.signOut(keepCache: false) } }
         }
+        .onAppear {
+            if IOSLaunchSheet.current == "settings-ai" { sheet = .ai }
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 10) {
+            AccountAvatar(profile: model.profile, size: 72)
+            Text(model.profile.displayName).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
+        }
+        .frame(maxWidth: .infinity).padding(.top, 44).padding(.bottom, 4)
     }
 }

@@ -11,7 +11,7 @@ enum IOSDemo {
 
     static var isEnabled: Bool { env["BIANDAN_IOS_DEMO"] == "1" }
     static var initialTab: Int? { env["BIANDAN_IOS_TAB"].flatMap(Int.init).flatMap { (0...4).contains($0) ? $0 : nil } }
-    /// BIANDAN_IOS_SHEET=compose|compose-full|detail|list-popover|quadrant-popover：启动时直接打开对应界面。
+    /// BIANDAN_IOS_SHEET=compose|compose-full|detail|list-popover|quadrant-popover|settings|settings-ai：启动时直接打开对应界面。
     static var sheet: String? { env["BIANDAN_IOS_SHEET"] }
     static var drawerOpen: Bool { env["BIANDAN_IOS_DRAWER"] == "1" }
 

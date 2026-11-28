@@ -119,11 +119,13 @@ struct IOSSplitView: View {
             }
         }
         .sheet(isPresented: $showSettings) {
-            NavigationStack { IOSSettingsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showSettings = false } } } }
+            IOSSettingsView()
+                .iosFormSheetSizing()
         }
         .environment(\.iosOpenDetail) { model.selectedOccurrenceID = $0.id }
         .onAppear {
             if model.sidebarSelection == nil { model.sidebarSelection = .today }
+            if IOSLaunchSheet.current?.hasPrefix("settings") == true { showSettings = true }
             if IOSLaunchSheet.current?.hasSuffix("popover") == true || IOSLaunchSheet.current == "detail" {
                 model.selectedOccurrenceID = "od1"
             }
@@ -187,7 +189,8 @@ struct IOSTabView: View {
             }
         }
         .sheet(isPresented: $showSettings) {
-            NavigationStack { IOSSettingsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showSettings = false } } } }
+            IOSSettingsView()
+                .iosFormSheetSizing()
         }
         .environment(\.iosOpenDetail) { detailItem = $0 }
         .fullScreenCover(item: $detailItem) { item in
@@ -205,6 +208,7 @@ struct IOSTabView: View {
             if let t = IOSDemo.initialTab { tab = t }
             if IOSDemo.drawerOpen { drawerOpen = true }
             #endif
+            if IOSLaunchSheet.current?.hasPrefix("settings") == true { showSettings = true }
             if IOSLaunchSheet.current?.hasSuffix("popover") == true || IOSLaunchSheet.current == "detail" {
                 detailItem = model.snapshot.item(occurrenceID: "od1")
             }
