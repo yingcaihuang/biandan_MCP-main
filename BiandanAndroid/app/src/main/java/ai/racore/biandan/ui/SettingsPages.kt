@@ -1,4 +1,6 @@
 package ai.racore.biandan.ui
+import ai.racore.biandan.core.AiExtractionMode
+import ai.racore.biandan.core.TimelinePrefs
 import ai.racore.biandan.session.DiagnosticsInfo
 import ai.racore.biandan.session.DiagnosticsText
 import ai.racore.biandan.session.Mode
@@ -60,10 +62,40 @@ internal fun Line(label: String, value: String) {
 private fun fmt(ms: Long?) = ms?.let { SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(it)) } ?: "尚未同步"
 
 @Composable
+private fun NavRow(label: String, detail: String? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 17.sp, color = InkColor, modifier = Modifier.weight(1f))
+        detail?.let { Text(it, fontSize = 14.sp, color = InkSecondary) }
+        Text("  ›", fontSize = 18.sp, color = InkSecondary)
+    }
+}
+@Composable
+private fun SwitchRow(label: String, note: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 17.sp, color = InkColor)
+            note?.let { Text(it, fontSize = 12.sp, color = InkSecondary) }
+        }
+        Switch(checked, onChange)
+    }
+}
+@Composable
+private fun GroupTitle(text: String) = Text(text, color = InkSecondary, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+@Composable
+fun ComingSoonPage(st: AppState, title: String) {
+    PageFrame(title, onBack = { st.page = Page.Settings }) {
+        Card { Text("这一项还在开发中，将在后续版本提供。", color = InkSecondary, fontSize = 15.sp) }
+    }
+}
+/** Grouped cards in the iOS order (Swift IOSSettingsView). Rows without an Android implementation yet are not listed. */
+@Composable
 fun SettingsPage(st: AppState, session: Session) {
     var confirmClear by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val s = st.settings
+    val aiMode = AiExtractionMode.fromWire(s.aiMode)
     PageFrame("设置", onBack = { st.page = Page.None }) {
+        GroupTitle("账号与云同步")
         Card {
             Text(session.account ?: "未登录", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkColor)
             Text(if (session.mode == Mode.Demo) "演示模式（本地假数据）" else "华为账号 · 只读同步", color = InkSecondary, fontSize = 14.sp)
@@ -71,15 +103,36 @@ fun SettingsPage(st: AppState, session: Session) {
             session.lastError?.let { Text("最近错误：$it", color = DangerRed, fontSize = 13.sp) }
             Button(onClick = { st.page = Page.None; scope.launch { session.syncNow() } }, colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent)) { Text("立即同步", color = Color.White) }
         }
+        GroupTitle("到点通知")
         Card {
-            Row(Modifier.fillMaxWidth().clickable { st.page = Page.Notifications }.padding(vertical = 6.dp)) {
-                Text("通知与提醒", fontSize = 18.sp, color = InkColor, modifier = Modifier.weight(1f))
-                Text("›", fontSize = 18.sp, color = InkSecondary)
+            SwitchRow("提醒", "关闭后不再安排到点通知", s.remindersEnabled) { on -> st.updateSettings { it.copy(remindersEnabled = on) } }
+            NavRow("通知与测试按钮") { st.page = Page.Notifications }
+        }
+        GroupTitle("外观与显示")
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("每周从", fontSize = 17.sp, color = InkColor, modifier = Modifier.weight(1f))
+                Chip("周日", selected = s.weekStart == 0, onClick = { st.updateSettings { it.copy(weekStart = 0) } })
+                Spacer(Modifier.width(8.dp))
+                Chip("周一", selected = s.weekStart == 1, onClick = { st.updateSettings { it.copy(weekStart = 1) } })
             }
-            Row(Modifier.fillMaxWidth().clickable { st.page = Page.Diagnostics }.padding(vertical = 6.dp)) {
-                Text("诊断", fontSize = 18.sp, color = InkColor, modifier = Modifier.weight(1f))
-                Text("›", fontSize = 18.sp, color = InkSecondary)
-            }
+            SwitchRow("中国调休", "重复规则和日历按法定节假日调休", s.chinaMakeup) { on -> st.updateSettings { it.copy(chinaMakeup = on) } }
+            SwitchRow("显示已完成", null, s.showCompleted) { on -> st.updateSettings { it.copy(showCompleted = on) } }
+            SwitchRow("列表时光轴", null, st.timelineEnabled(TimelinePrefs.Page.LIST)) { on -> st.updateSettings { it.copy(timelineList = on) } }
+            SwitchRow("日历时光轴", null, st.timelineEnabled(TimelinePrefs.Page.CALENDAR)) { on -> st.updateSettings { it.copy(timelineCalendar = on) } }
+            SwitchRow("四象限时光轴", null, st.timelineEnabled(TimelinePrefs.Page.QUADRANT)) { on -> st.updateSettings { it.copy(timelineQuadrant = on) } }
+        }
+        GroupTitle("AI 与决策")
+        Card { NavRow("AI 智能识别", if (st.aiKeySet) aiMode.title else "未配置") { st.page = Page.AiSettings } }
+        GroupTitle("数据")
+        Card {
+            NavRow("导入日程") { st.page = Page.ImportHub }
+            NavRow("统计") { st.page = Page.Stats }
+        }
+        GroupTitle("诊断与关于")
+        Card {
+            NavRow("诊断") { st.page = Page.Diagnostics }
+            Line("版本", ai.racore.biandan.BuildConfig.VERSION_NAME)
         }
         Card {
             OutlinedButton(onClick = { st.page = Page.None; session.signOut(clear = false) }, modifier = Modifier.fillMaxWidth()) { Text("退出登录（保留缓存）", color = InkColor) }
@@ -94,7 +147,6 @@ fun SettingsPage(st: AppState, session: Session) {
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("取消") } },
     )
 }
-
 @Composable
 fun DiagnosticsPage(st: AppState, session: Session) {
     val ctx = LocalContext.current
