@@ -42,6 +42,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun ListPage(st: AppState) {
+    if (st.view == SidebarItem.Conflicts) { ConflictPage(st); return }
     var query by remember { mutableStateOf("") }
     val items = remember(st.snapshot, st.view, query) {
         st.itemsFor(st.view).filter { query.isBlank() || it.task.matches(query) }
@@ -54,9 +55,19 @@ fun ListPage(st: AppState) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) { SearchField(query) { query = it } }
-        item(span = { GridItemSpan(maxLineSpan) }) { TimelineCard(st) }
+        item(span = { GridItemSpan(maxLineSpan) }) { TimelineCard(st, TimelinePrefs.Page.LIST) }
+        if (query.isNotBlank()) item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                if (items.isEmpty()) "没有找到「${query.trim()}」相关的待办" else "找到 ${items.size} 项",
+                color = InkSecondary, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp),
+            )
+        }
         if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text("这里还没有待办", color = InkSecondary, modifier = Modifier.padding(24.dp))
+            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(if (query.isBlank()) Icons.Outlined.Inbox else Icons.Outlined.SearchOff, null, tint = InkSecondary, modifier = Modifier.size(40.dp))
+                Text(if (query.isBlank()) "这里还没有待办" else "换个关键词试试", color = InkSecondary)
+                if (query.isNotBlank()) TextButton({ query = "" }) { Text("清除搜索") }
+            }
         }
         items(items, key = { it.id }) { ItemCard(st, it) }
     }
@@ -74,51 +85,6 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
             if (value.isEmpty()) Text("搜索待办", color = InkSecondary.copy(alpha = 0.6f), fontSize = 18.sp)
             BasicTextField(value, onChange, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp, color = InkColor))
-        }
-    }
-}
-
-/** Collapsible progress card (greeting + completion ring). Dot timeline is deferred. */
-@Composable
-fun TimelineCard(st: AppState) {
-    var expanded by remember { mutableStateOf(false) }
-    var range by remember { mutableIntStateOf(1) }
-    val (start, end) = when (range) {
-        0 -> st.today to st.today
-        1 -> st.today to st.today.plusDays(6)
-        else -> st.today.firstOfMonth to st.today.lastOfMonth
-    }
-    val label = listOf("今天", "近 7 天", "本月")[range]
-    val all = remember(st.snapshot, range) { st.snapshot.items(OccurrenceQuery(start, end, QueryStatus.ALL)) }
-    val done = all.count { it.status == OccurrenceStatus.COMPLETED }
-    val total = all.count { it.status != OccurrenceStatus.ABANDONED }
-    val pct = if (total == 0) 0 else done * 100 / total
-    Surface(shape = RoundedCornerShape(28.dp), color = CardColor, border = BorderStroke(1.dp, OutlineColor), modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val w = 7.dp.toPx()
-                        drawArc(OutlineColor, 0f, 360f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w))
-                        drawArc(BiandanAccent, -90f, 360f * pct / 100f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
-                    }
-                    Text("$pct%", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("你好，华为账号", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("$label 共 $total 项，已完成 $done 项，还剩 ${total - done} 项", color = InkSecondary, fontSize = 14.sp)
-                }
-                Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = InkSecondary)
-            }
-            if (expanded) {
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("今天", "近 7 天", "本月").forEachIndexed { i, t -> Chip(t, selected = i == range, onClick = { range = i }) }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("完成率 = 已完成 ÷ 安排在该范围的日程，不含已放弃", color = InkSecondary, fontSize = 12.sp)
-            }
         }
     }
 }
