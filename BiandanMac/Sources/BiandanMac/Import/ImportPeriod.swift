@@ -70,6 +70,11 @@ enum ImportSchedule {
         guard let last = source.lastSyncAt else { return true }
         return now.timeIntervalSince(last) >= Double(minutes) * 60
     }
+    /// 本轮该自动同步的来源；还在导入队列里排队的来源交给队列，不在这里重复同步。
+    static func dueSources(_ sources: [ImportSource], now: Date, defaultMinutes: Int,
+                           queued: (String) -> Bool) -> [ImportSource] {
+        sources.filter { !queued($0.id) && isDue($0, now: now, defaultMinutes: defaultMinutes) }
+    }
     /// 失败退避的基础间隔（分钟）：周期来源用自己的周期；一次性来源首次导入失败按 30 分钟；
     /// 仅手动和旧来源默认为「仅手动」时返回 0（由 ImportBackoff 取最小 5 分钟）。
     static func retryInterval(_ source: ImportSource, defaultMinutes: Int) -> Int {

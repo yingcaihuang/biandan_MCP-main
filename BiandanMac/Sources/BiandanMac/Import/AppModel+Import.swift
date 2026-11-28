@@ -296,8 +296,8 @@ extension AppModel {
     /// 同步所有到期的来源：每个来源按自己的周期、重试时间判断（见 ImportSchedule.isDue）。
     func syncDueImportSources(now: Date = Date()) async {
         reloadImportSources()
-        for source in importSources
-        where ImportSchedule.isDue(source, now: now, defaultMinutes: importSyncIntervalMinutes) {
+        for source in ImportSchedule.dueSources(importSources, now: now, defaultMinutes: importSyncIntervalMinutes,
+                                                queued: { importQueued($0) }) {
             guard !Task.isCancelled, authState == .signedIn else { return }
             await syncImportSource(source, manual: false)
         }

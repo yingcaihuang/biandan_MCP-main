@@ -136,4 +136,13 @@ final class ImportPeriodTests: XCTestCase {
         XCTAssertEqual(AppModel.importIntervalTitle(1440), "每天")
         XCTAssertEqual(AppModel.importIntervalTitle(0), "仅手动")
     }
+    func testQueuedSourcesAreLeftToTheImportQueue() {
+        let now = Date()
+        let queued = source("q", period: .every(30))
+        let ready = source("r", period: .every(30), lastSync: now.addingTimeInterval(-7200))
+        let due = ImportSchedule.dueSources([queued, ready], now: now, defaultMinutes: 30, queued: { $0 == "q" })
+        XCTAssertEqual(due.map(\.id), ["r"])
+        let all = ImportSchedule.dueSources([queued, ready], now: now, defaultMinutes: 30, queued: { _ in false })
+        XCTAssertEqual(all.count, 2)
+    }
 }
