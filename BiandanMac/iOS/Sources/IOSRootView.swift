@@ -62,6 +62,7 @@ struct IOSSignedInRoot: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var presentation = IOSPresentationState()
+    @State private var toast = IOSToastCenter()
 
     var body: some View {
         GeometryReader { geo in
@@ -70,6 +71,10 @@ struct IOSSignedInRoot: View {
                 if mode == .compact { IOSTabView() } else { IOSPadShell(mode: mode) }
             }
             .environment(\.iosLayoutMode, mode)
+            .environment(\.iosToast, toast)
+            .environment(\.iosOpenFocusPage) { model.sidebarSelection = .focus }
+            .overlay { IOSToastBanner(center: toast) }
+            .onChange(of: model.pomodoro) { old, new in pomodoroChanged(old: old, new: new) }
             .environment(\.iosShowSettings) { presentation.openSettings() }
             .environment(\.iosShowAI) { presentation.openAI() }
             .environment(\.iosOpenDetail) { presentation.openDetail($0) }
@@ -97,6 +102,17 @@ struct IOSSignedInRoot: View {
                     .environment(model)
             }
             .onAppear { applyLaunchPresets() }
+        }
+    }
+
+    /// 排定 / 取消后台结束通知；自然结束时给成功触感和横幅。
+    private func pomodoroChanged(old: PomodoroSession?, new: PomodoroSession?) {
+        let now = Date()
+        let authorized = model.reminderStatus.isAuthorized
+        IOSPomodoroAlertScheduler.apply(IOSPomodoroAlert.plan(session: new, now: now, authorized: authorized))
+        if let old, new == nil, !old.isPaused, old.isFinished(at: now.addingTimeInterval(1)) {
+            IOSHaptics.success()
+            toast.show("「\(old.title)」专注完成")
         }
     }
 
@@ -188,6 +204,7 @@ struct IOSTabView: View {
                 }
             }
         }
+        .environment(\.iosOpenFocusPage) { tab = 4 }
         .onChange(of: model.sidebarSelection) { _, new in
             // 时光轴里点「冲突」会直接改筛选，要回到清单页才看得到。
             if new == .conflicts, tab != 0 { tab = 0 }

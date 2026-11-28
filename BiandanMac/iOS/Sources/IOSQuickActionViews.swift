@@ -92,6 +92,7 @@ struct IOSQuickActionPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.iosQuickActionRunner) private var makeRunner
     @Environment(\.iosOpenRepeat) private var openRepeat
+    @Environment(\.iosToast) private var toast
     let item: OccurrenceItem
     let dismiss: () -> Void
     @State private var showAddList = false
@@ -312,6 +313,17 @@ struct IOSQuickActionPanel: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(450))
                 if action == .openRepeat { openRepeat(item) } else { await runner.perform(action, on: item) }
+            }
+        case .pomodoro(let minutes):
+            let toast = toast
+            Task { @MainActor in
+                await runner.perform(action, on: item)
+                guard model.operationError == nil else { return }
+                close()
+                if model.pomodoro != nil {
+                    IOSHaptics.impact(.medium)
+                    toast?.show("已开始 \(minutes) 分钟专注：\(item.task.taskTitle)")
+                }
             }
         default:
             Task { @MainActor in
