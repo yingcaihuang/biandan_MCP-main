@@ -258,4 +258,39 @@ extension IOSDemo {
         return sourceID.map { id in all.filter { $0.sourceID == id } } ?? all
     }
 }
+
+extension IOSDemo {
+    /// 统计页示例：AI 识别、AI 决策、导入同步记录。只在内存里，不写 ai-usage.json、decision-usage.json 和同步日志。
+    static func statsInput(today: LocalDate, now: Date = Date()) -> IOSStatsInput {
+        func at(_ daysAgo: Int, hour: Int) -> Date {
+            let day = today.adding(days: -daysAgo).date()
+            return Calendar.current.date(byAdding: .hour, value: hour, to: day) ?? day
+        }
+        var ai: [AIUsageRecord] = []
+        for i in 0..<18 {
+            var record = AIUsageRecord(date: at(i * 5 / 3, hour: 9 + i % 9), model: i % 4 == 0 ? "deepseek-v4-pro" : "deepseek-v4-flash",
+                                       host: "api.deepseek.com", trigger: i % 3 == 0 ? .quickAdd : .fallback)
+            record.apply(AITokenUsage(prompt: 1800 + i * 40, completion: 60 + i, cacheHit: 1500, cacheMiss: 300 + i * 40))
+            record.inputCharacters = 40 + i * 3
+            record.finish(started: record.date.addingTimeInterval(-Double(900 + i * 130) / 1000), events: i % 5 == 4 ? 0 : 1,
+                          error: i % 9 == 8 ? "网络错误：连接超时" : nil)
+            record.durationMs = 900 + i * 130
+            ai.append(record)
+        }
+        var decisions: [DecisionRecord] = []
+        for i in 0..<24 {
+            var record = DecisionRecord(date: at(i * 4 / 3, hour: 8 + i % 10), trigger: .quickAdd, sensitivity: .balanced, aiModel: "deepseek-v4-flash")
+            record.outcome = i % 5 == 0 ? .block : (i % 11 == 10 ? .failed : .pass)
+            record.durationMs = 180 + (i % 6) * 40
+            if record.outcome == .block { record.savedUSD = 0.0004; record.savedMs = 1100 }
+            decisions.append(record)
+        }
+        let logs = importLogs(sourceID: nil, now: now) + (0..<10).map { i in
+            ImportSyncLog(id: Int64(10 + i), sourceID: i % 2 == 0 ? "demo-url" : "demo-caldav", sourceName: i % 2 == 0 ? "团队日历" : "飞书·我的日历",
+                          trigger: .automatic, startedAt: at(i * 2, hour: 10), durationMs: 700 + i * 90, ok: i % 5 != 4,
+                          fetched: 30 + i, added: i % 3, updated: i % 2, removed: 0, failed: 0, message: i % 5 == 4 ? "网络错误：连接超时" : "")
+        }
+        return IOSStatsInput(aiRecords: ai, decisionRecords: decisions, importLogs: logs)
+    }
+}
 #endif

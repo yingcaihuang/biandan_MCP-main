@@ -14,7 +14,7 @@ struct IOSSettingsView: View {
     @AppStorage(IOSTimelinePrefs.Page.quadrant.key) private var timelineQuadrant = true
 
     private enum SubSheet: String, Identifiable {
-        case ai, sync, backup, importHub
+        case ai, sync, backup, importHub, stats, statsAI
         var id: String { rawValue }
     }
 
@@ -44,6 +44,8 @@ struct IOSSettingsView: View {
                                    chevron: true) { sheet = .sync }
                     IOSSettingsDivider()
                     IOSSettingsRow(spec: spec(.importSources), detail: IOSImportRules.hubDetail(model.importSources.count), chevron: true) { sheet = .importHub }
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.stats), chevron: true) { sheet = .stats }
                     IOSSettingsDivider()
                     IOSSettingsRow(spec: spec(.localBackup), detail: model.lastBackupAt == nil ? "未备份" : "已备份", chevron: true) { sheet = .backup }
                     IOSSettingsDivider()
@@ -112,6 +114,8 @@ struct IOSSettingsView: View {
             case .sync: IOSSyncSettingsSheet().environment(model)
             case .backup: IOSBackupSettingsSheet().environment(model)
             case .importHub: IOSImportHubView().environment(model).iosFormSheetSizing()
+            case .stats: IOSStatsView().environment(model).iosFormSheetSizing()
+            case .statsAI: IOSStatsView(initialSubject: .ai).environment(model).iosFormSheetSizing()
             }
         }
         .confirmationDialog("清除本机数据？", isPresented: $confirmClear, titleVisibility: .visible) {
@@ -142,6 +146,8 @@ struct IOSSettingsView: View {
             model.reloadImportSources()
             #endif
             if IOSLaunchSheet.current?.hasPrefix("settings-import") == true { sheet = .importHub }
+            if IOSLaunchSheet.current == "settings-stats" { sheet = .stats }
+            if IOSLaunchSheet.current == "settings-stats-ai" { sheet = .statsAI }
             if IOSLaunchSheet.current == "settings-ai" || IOSLaunchSheet.current == "settings-ai-decision" { sheet = .ai }
         }
     }

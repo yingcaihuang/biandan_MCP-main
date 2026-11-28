@@ -6,6 +6,7 @@ enum IOSSettingsCapability: String, CaseIterable {
     case cloudSync         // syncNow / syncIntervalMinutes / lastSyncedAt
     case localBackup       // backupNow / exportData
     case importSources     // IOSImportHubView：URL 订阅 / CalDAV / 系统日历 / .ics 文件
+    case stats             // IOSStatsView：任务 / AI 识别 / AI 决策 / 导入同步
     case clearLocalData    // signOut(keepCache: false)
     case weekStart         // weekStart
     case chinaMakeup       // chinaMakeup
@@ -43,6 +44,7 @@ enum IOSSettingsCatalog {
         IOSSettingsGroupSpec(id: "data", title: "数据与同步", rows: [
             IOSSettingsRowSpec(capability: .cloudSync, title: "账号与云同步", icon: "icloud.fill", tint: Color(hex: 0x3AA0FF)),
             IOSSettingsRowSpec(capability: .importSources, title: "导入日程", icon: "square.and.arrow.down.fill", tint: Color(hex: 0xFF5E7E)),
+            IOSSettingsRowSpec(capability: .stats, title: "统计", icon: "chart.bar.xaxis", tint: Color(hex: 0x8E5BD6)),
             IOSSettingsRowSpec(capability: .localBackup, title: "本地备份与导出", icon: "externaldrive.fill", tint: Color(hex: 0x4BD08B)),
             IOSSettingsRowSpec(capability: .clearLocalData, title: "清除本机数据", icon: "trash.fill", tint: Theme.overdue, destructive: true),
         ]),
