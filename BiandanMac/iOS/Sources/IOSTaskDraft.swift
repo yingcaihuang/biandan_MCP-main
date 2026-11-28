@@ -2,7 +2,7 @@ import Foundation
 
 /// 表单里的控件分组。用户手动改过的分组不再被自然语言解析覆盖。
 enum IOSDraftField: Hashable, Sendable {
-    case title, list, quadrant, date, time, repeatRule, reminder
+    case title, list, quadrant, date, time, repeatRule, reminder, location
 }
 
 /// 提醒：不提醒 / 开始前 N 分钟（0 = 准时）/ 固定日期时刻。

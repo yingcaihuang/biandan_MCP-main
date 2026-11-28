@@ -11,6 +11,9 @@ struct IOSComposeView: View {
     @State private var draft: IOSTaskDraft
     @State private var touched: Set<IOSDraftField> = []
     @State private var input = ""
+    /// 规则识别出并自动填入的地点（用户手动改过地点后不再覆盖）。
+    @State private var autoPlace: String?
+    @State private var placeTask: Task<Void, Never>?
     @State private var sending = false
     @State private var showList = false
     @State private var showQuadrant = false
@@ -80,6 +83,35 @@ struct IOSComposeView: View {
         .padding(.bottom, 8)
     }
 
+    // MARK: 地点识别
+    /// 稍等输入停下后识别地点，填入地点名，并（设置允许时）在地图上查坐标。
+    private func recognizePlace(in text: String) {
+        placeTask?.cancel()
+        guard !touched.contains(.location) else { return }
+        let place = IOSPlaceRecognizer.place(in: text)
+        guard let place else {
+            // 之前自动填的地点已不在文字里：撤销。
+            if autoPlace != nil, draft.locationName == autoPlace {
+                draft.locationName = ""; draft.latitude = nil; draft.longitude = nil
+            }
+            autoPlace = nil
+            return
+        }
+        if draft.locationName != place {
+            draft.locationName = place; draft.latitude = nil; draft.longitude = nil
+        }
+        autoPlace = place
+        guard model.autoLocateCapturePlace, !draft.hasCoordinate else { return }
+        placeTask = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            let found = await PlaceLocator.locate(place)
+            guard !Task.isCancelled, !touched.contains(.location), draft.locationName == place, let found else { return }
+            draft.latitude = found.latitude
+            draft.longitude = found.longitude
+        }
+    }
+
     // MARK: 输入
 
     private var inputField: some View {
@@ -91,7 +123,9 @@ struct IOSComposeView: View {
                 .submitLabel(.send)
                 .onSubmit { if canSend { send() } }
                 .onChange(of: input) { _, text in
-                    draft = draft.applying(parsed: model.parseQuickAdd(text), touched: touched)
+                    let parsed = model.parseQuickAdd(text)
+                    draft = draft.applying(parsed: parsed, touched: touched)
+                    recognizePlace(in: parsed.title)
                 }
             let hint = input.trimmingCharacters(in: .whitespaces).isEmpty ? "" : model.quickAddHint(model.parseQuickAdd(input), preset: preset)
             if !hint.isEmpty {
@@ -148,7 +182,7 @@ struct IOSComposeView: View {
             Divider()
             IOSExpandRow(icon: "mappin.and.ellipse", title: "地点", value: draft.hasLocation ? draft.locationName : "无地点",
                          expanded: $locationOpen) {
-                IOSLocationRow(draft: $draft)
+                IOSLocationRow(draft: $draft) { touched.insert(.location); placeTask?.cancel() }
             }
             Divider()
             IOSExpandRow(icon: "text.alignleft", title: "备注", value: draft.remark.isEmpty ? nil : draft.remark,
