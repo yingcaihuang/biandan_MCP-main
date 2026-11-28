@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// 设置行对应的 AppModel 能力。每一行都必须落在这里，没有对应能力的入口（VIP、头像框、小艺、语言、导入）不出现。
+/// 设置行对应的 AppModel 能力。每一行都必须落在这里，没有对应能力的入口（VIP、头像框、小艺、语言）不出现。
 enum IOSSettingsCapability: String, CaseIterable {
     case aiExtraction      // aiExtractionMode / quickAddUsesAI / aiKeyConfigured
     case cloudSync         // syncNow / syncIntervalMinutes / lastSyncedAt
     case localBackup       // backupNow / exportData
-    case systemCalendar    // SystemCalendarSheet / systemSheetShown
+    case importSources     // IOSImportHubView：URL 订阅 / CalDAV / 系统日历 / .ics 文件
     case clearLocalData    // signOut(keepCache: false)
     case weekStart         // weekStart
     case chinaMakeup       // chinaMakeup
@@ -42,8 +42,8 @@ enum IOSSettingsCatalog {
         ]),
         IOSSettingsGroupSpec(id: "data", title: "数据与同步", rows: [
             IOSSettingsRowSpec(capability: .cloudSync, title: "账号与云同步", icon: "icloud.fill", tint: Color(hex: 0x3AA0FF)),
+            IOSSettingsRowSpec(capability: .importSources, title: "导入日程", icon: "square.and.arrow.down.fill", tint: Color(hex: 0xFF5E7E)),
             IOSSettingsRowSpec(capability: .localBackup, title: "本地备份与导出", icon: "externaldrive.fill", tint: Color(hex: 0x4BD08B)),
-            IOSSettingsRowSpec(capability: .systemCalendar, title: "联动系统日历", icon: "calendar.badge.plus", tint: Color(hex: 0xFF5E7E)),
             IOSSettingsRowSpec(capability: .clearLocalData, title: "清除本机数据", icon: "trash.fill", tint: Theme.overdue, destructive: true),
         ]),
         IOSSettingsGroupSpec(id: "display", title: "外观与显示", rows: [

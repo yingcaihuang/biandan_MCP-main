@@ -223,10 +223,39 @@ extension AppModel {
             if mode == "paused" { session.pause(at: Date()) }
             pomodoro = session
         }
+        importSources = IOSDemo.importSources()
         if IOSDemo.remindersOn {
             remindersEnabled = true
             reminderStatus = .authorized
         }
+    }
+}
+
+extension IOSDemo {
+    /// 导入日程示例来源：URL 每 30 分钟、CalDAV 每小时（带一条失败）、一次性已完成。只在内存里，不写库、不进钥匙串。
+    static func importSources(now: Date = Date()) -> [ImportSource] {
+        [
+            ImportSource(id: "demo-url", kind: .url, name: "团队日历", listID: "2", address: "https://calendar.example.com/team.ics",
+                         createdAt: now.addingTimeInterval(-86400 * 9), lastSyncAt: now.addingTimeInterval(-12 * 60), lastCount: 42,
+                         enabled: true, period: .every(30)),
+            ImportSource(id: "demo-caldav", kind: .caldav, name: "飞书·我的日历", listID: "3", address: "https://caldav.example.com/me/",
+                         createdAt: now.addingTimeInterval(-86400 * 5), lastSyncAt: now.addingTimeInterval(-3 * 3600), lastCount: 18,
+                         enabled: true, failures: 1, lastError: "网络错误：连接超时", period: .every(60)),
+            ImportSource(id: "demo-once", kind: .url, name: "2026 公共假期", listID: "4", address: "https://holidays.example.com/cn.ics",
+                         createdAt: now.addingTimeInterval(-86400 * 20), lastSyncAt: now.addingTimeInterval(-86400 * 20), lastCount: 21,
+                         enabled: true, period: .once, completedAt: now.addingTimeInterval(-86400 * 20)),
+        ]
+    }
+    static func importLogs(sourceID: String?, now: Date = Date()) -> [ImportSyncLog] {
+        let all = [
+            ImportSyncLog(id: 3, sourceID: "demo-caldav", sourceName: "飞书·我的日历", trigger: .automatic, startedAt: now.addingTimeInterval(-3 * 3600),
+                          durationMs: 8200, ok: false, fetched: 0, added: 0, updated: 0, removed: 0, failed: 0, message: "网络错误：连接超时"),
+            ImportSyncLog(id: 2, sourceID: "demo-url", sourceName: "团队日历", trigger: .automatic, startedAt: now.addingTimeInterval(-12 * 60),
+                          durationMs: 640, ok: true, fetched: 42, added: 1, updated: 2, removed: 0, failed: 0, message: ""),
+            ImportSyncLog(id: 1, sourceID: "demo-once", sourceName: "2026 公共假期", trigger: .added, startedAt: now.addingTimeInterval(-86400 * 20),
+                          durationMs: 1900, ok: true, fetched: 21, added: 21, updated: 0, removed: 0, failed: 0, message: ""),
+        ]
+        return sourceID.map { id in all.filter { $0.sourceID == id } } ?? all
     }
 }
 #endif

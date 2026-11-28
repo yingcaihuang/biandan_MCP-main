@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// iOS 设置：分组卡片。只列出共享核心真正支持的项；没有 VIP、头像框、小艺、语言、导入，MCP 只留一行说明。
+/// iOS 设置：分组卡片。只列出共享核心真正支持的项；没有 VIP、头像框、小艺、语言，MCP 只留一行说明。
 struct IOSSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -14,7 +14,7 @@ struct IOSSettingsView: View {
     @AppStorage(IOSTimelinePrefs.Page.quadrant.key) private var timelineQuadrant = true
 
     private enum SubSheet: String, Identifiable {
-        case ai, sync, backup
+        case ai, sync, backup, importHub
         var id: String { rawValue }
     }
 
@@ -43,11 +43,9 @@ struct IOSSettingsView: View {
                     IOSSettingsRow(spec: spec(.cloudSync), detail: model.lastSyncedAt.map { $0.formatted(date: .omitted, time: .shortened) } ?? "尚未同步",
                                    chevron: true) { sheet = .sync }
                     IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.importSources), detail: IOSImportRules.hubDetail(model.importSources.count), chevron: true) { sheet = .importHub }
+                    IOSSettingsDivider()
                     IOSSettingsRow(spec: spec(.localBackup), detail: model.lastBackupAt == nil ? "未备份" : "已备份", chevron: true) { sheet = .backup }
-                    if signedIn {
-                        IOSSettingsDivider()
-                        IOSSettingsRow(spec: spec(.systemCalendar), chevron: true) { model.systemSheetShown = true }
-                    }
                     IOSSettingsDivider()
                     IOSSettingsRow(spec: spec(.clearLocalData), chevron: true) { confirmClear = true }
                 }
@@ -113,9 +111,9 @@ struct IOSSettingsView: View {
             case .ai: IOSAISettingsSheet().environment(model)
             case .sync: IOSSyncSettingsSheet().environment(model)
             case .backup: IOSBackupSettingsSheet().environment(model)
+            case .importHub: IOSImportHubView().environment(model).iosFormSheetSizing()
             }
         }
-        .sheet(isPresented: $model.systemSheetShown) { IOSSystemCalendarWrapper().environment(model) }
         .confirmationDialog("清除本机数据？", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("退出并清除本机数据", role: .destructive) { Task { await model.signOut(keepCache: false) } }
         } message: {
@@ -138,6 +136,12 @@ struct IOSSettingsView: View {
             let keepDemoStatus = false
             #endif
             if !keepDemoStatus { Task { await model.refreshReminderStatus() } }
+            #if DEBUG
+            if !IOSDemo.isEnabled { model.reloadImportSources() }
+            #else
+            model.reloadImportSources()
+            #endif
+            if IOSLaunchSheet.current?.hasPrefix("settings-import") == true { sheet = .importHub }
             if IOSLaunchSheet.current == "settings-ai" || IOSLaunchSheet.current == "settings-ai-decision" { sheet = .ai }
         }
     }

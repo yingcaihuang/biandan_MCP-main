@@ -246,18 +246,3 @@ struct IOSBackupSettingsSheet: View {
         }
     }
 }
-
-/// SystemCalendarSheet 是 macOS 样式的固定 560×560 版面；在 iOS 上按可用宽度等比缩放，不改共享视图。
-struct IOSSystemCalendarWrapper: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        GeometryReader { proxy in
-            let scale = min(1, proxy.size.width / 560, proxy.size.height / 560)
-            SystemCalendarSheet()
-                .environment(model)
-                .frame(width: 560, height: 560)
-                .scaleEffect(scale, anchor: .topLeading)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-        }
-    }
-}

@@ -4,7 +4,7 @@ import XCTest
 final class IOSSettingsTests: XCTestCase {
     func testCatalogHasOnlyRealRows() {
         let titles = IOSSettingsCatalog.allRows.map(\.title).joined(separator: "|")
-        for banned in ["VIP", "会员", "头像框", "小艺", "助手", "MCP", "语言", "导入"] {
+        for banned in ["VIP", "会员", "头像框", "小艺", "助手", "MCP", "语言"] {
             XCTAssertFalse(titles.contains(banned), "不应出现「\(banned)」")
         }
         XCTAssertTrue(IOSSettingsCatalog.mcpFootnote.contains("仅 Mac 版"))
@@ -20,5 +20,14 @@ final class IOSSettingsTests: XCTestCase {
     func testDestructiveRows() {
         let destructive = IOSSettingsCatalog.allRows.filter(\.destructive).map(\.capability)
         XCTAssertEqual(Set(destructive), [.clearLocalData, .signOut])
+    }
+}
+
+extension IOSSettingsTests {
+    func testImportRowSitsInDataGroupAfterCloudSync() {
+        let data = IOSSettingsCatalog.groups.first { $0.id == "data" }!.rows.map(\.capability)
+        XCTAssertEqual(data.first, .cloudSync)
+        XCTAssertEqual(data[1], .importSources)
+        XCTAssertEqual(IOSSettingsCatalog.allRows.first { $0.capability == .importSources }?.title, "导入日程")
     }
 }
