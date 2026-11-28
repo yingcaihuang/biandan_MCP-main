@@ -32,7 +32,7 @@ struct IOSListPage: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .contentMargins(.bottom, 120, for: .scrollContent)
+                .contentMargins(.bottom, 72, for: .scrollContent)
                 .refreshable {
                     #if DEBUG
                     if IOSDemo.isEnabled { return }
@@ -54,7 +54,7 @@ struct IOSListPage: View {
                     IOSFab { model.newTaskPreset = model.makeNewTaskPreset() }
                 }
                 .padding(.trailing, 20)
-                .padding(.bottom, 96)
+                .padding(.bottom, 16)
             }
             .toolbar(.hidden, for: .navigationBar)
         }

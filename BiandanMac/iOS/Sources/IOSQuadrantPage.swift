@@ -46,13 +46,13 @@ struct IOSQuadrantPage: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 92)
+                .padding(.bottom, 8)
             }
             .iosBackground()
             .overlay(alignment: .bottomTrailing) {
                 IOSFab { model.newTaskPreset = NewTaskPreset(important: false, urgent: false, date: today) }
                     .padding(.trailing, 20)
-                    .padding(.bottom, 96)
+                    .padding(.bottom, 16)
             }
             .toolbar(.hidden, for: .navigationBar)
         }

@@ -37,7 +37,7 @@ struct IOSFocusPage: View {
                     settingsBar
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 110)
+                .padding(.bottom, 16)
             }
         }
         .sheet(isPresented: $showPicker) { picker }

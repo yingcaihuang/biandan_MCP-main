@@ -22,7 +22,7 @@ struct IOSHabitPage: View {
                         ForEach(habits) { habit in card(habit, today: today) }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 110)
+                    .padding(.bottom, 16)
                 }
             }
         }

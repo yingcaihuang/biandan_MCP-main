@@ -180,7 +180,7 @@ struct IOSTabView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                tabBar.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 8)
+                .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
                 if drawerOpen {
                     Color.black.opacity(0.3).ignoresSafeArea()
                         .onTapGesture { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = false } }
@@ -247,6 +247,18 @@ struct IOSTabView: View {
         .padding(.horizontal, 8)
         .iosGlassCapsule()
         .padding(.horizontal, 20)
+        .padding(.top, 6).padding(.bottom, 8)
+        .background(alignment: .bottom) {
+            // 不透明暖色底：列表只会从胶囊上沿滑入，静止时胶囊下面看不到内容。
+            VStack(spacing: 0) {
+                LinearGradient(colors: [IOSColors.backgroundBottom.opacity(0), IOSColors.backgroundBottom],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 14)
+                IOSColors.backgroundBottom
+            }
+            .padding(.top, -14)
+            .ignoresSafeArea(edges: .bottom)
+        }
     }
 }
 @MainActor enum IOSBadge {

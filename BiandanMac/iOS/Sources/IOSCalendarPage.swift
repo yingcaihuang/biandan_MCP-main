@@ -47,14 +47,14 @@ struct IOSCalendarPage: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
-                    .contentMargins(.bottom, 120, for: .scrollContent)
+                    .contentMargins(.bottom, 72, for: .scrollContent)
                 }
             }
             .iosBackground()
             .overlay(alignment: .bottomTrailing) {
                 IOSFab { model.newTaskPreset = NewTaskPreset(date: selected) }
                     .padding(.trailing, 20)
-                    .padding(.bottom, 96)
+                    .padding(.bottom, 16)
             }
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -224,7 +224,7 @@ struct IOSCalendarPage: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 16).padding(.bottom, 120)
+            .padding(.horizontal, 16).padding(.bottom, 16)
         }
     }
     private func dayHeading(count: Int) -> some View {
