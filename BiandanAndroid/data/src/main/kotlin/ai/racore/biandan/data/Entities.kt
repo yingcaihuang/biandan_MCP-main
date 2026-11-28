@@ -53,3 +53,29 @@ data class OutboxEntity(
 
 @Entity(tableName = "sync_meta")
 data class SyncMetaEntity(@PrimaryKey val key: String, val value: String)
+
+/**
+ * An imported calendar (ICS subscription, CalDAV, file). [syncIntervalMinutes] is per source; 0 means one-time (never re-synced).
+ * Passwords are never stored here: they live in the Keystore-backed SecretStore under [SecretNames.caldavPassword].
+ */
+@Entity(tableName = "import_source")
+data class ImportSourceEntity(
+    @PrimaryKey val id: String,
+    val kind: String, val name: String, val url: String, val username: String?, val listId: String,
+    val syncIntervalMinutes: Int, val lastSyncAt: Long?,
+    @ColumnInfo(defaultValue = "1") val enabled: Boolean = true,
+    val createdAt: Long,
+)
+
+/** Maps one external event (uid) of a source to the local task it created, so a re-sync updates instead of duplicating. */
+@Entity(tableName = "import_item", primaryKeys = ["sourceId", "externalUid"], indices = [Index("taskId")])
+data class ImportItemEntity(
+    val sourceId: String, val externalUid: String, val taskId: String, val contentHash: String?, val updatedAt: Long,
+)
+
+/** One line per import run. [error] must already be redacted. */
+@Entity(tableName = "import_log", indices = [Index("sourceId")])
+data class ImportLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sourceId: String, val at: Long, val added: Int, val updated: Int, val removed: Int, val error: String?,
+)

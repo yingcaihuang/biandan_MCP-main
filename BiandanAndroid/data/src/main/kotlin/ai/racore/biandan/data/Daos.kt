@@ -53,6 +53,8 @@ interface OutboxDao {
     @Query("SELECT COUNT(*) FROM outbox") suspend fun count(): Int
     @Query("SELECT * FROM outbox ORDER BY id") suspend fun pending(): List<OutboxEntity>
     @Query("DELETE FROM outbox WHERE id = :id") suspend fun delete(id: Long)
+    @Query("SELECT * FROM outbox WHERE kind = :kind AND cloudId = :cloudId") suspend fun forRecord(kind: String, cloudId: String): List<OutboxEntity>
+    @Query("DELETE FROM outbox WHERE kind = :kind AND cloudId = :cloudId") suspend fun deleteForRecord(kind: String, cloudId: String)
     @Query("DELETE FROM outbox") suspend fun clear()
     @Query("UPDATE outbox SET attempts = attempts + 1, lastError = :error WHERE id = :id") suspend fun markFailed(id: Long, error: String)
 }
@@ -62,4 +64,25 @@ interface SyncMetaDao {
     @Query("SELECT value FROM sync_meta WHERE `key` = :key") suspend fun get(key: String): String?
     @Query("DELETE FROM sync_meta WHERE `key` = :key") suspend fun remove(key: String)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(items: List<SyncMetaEntity>)
+}
+
+@Dao
+interface ImportDao {
+    @Query("SELECT * FROM import_source ORDER BY createdAt") fun sources(): Flow<List<ImportSourceEntity>>
+    @Query("SELECT * FROM import_source ORDER BY createdAt") suspend fun sourceList(): List<ImportSourceEntity>
+    @Query("SELECT * FROM import_source WHERE id = :id LIMIT 1") suspend fun source(id: String): ImportSourceEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putSource(item: ImportSourceEntity)
+    @Query("UPDATE import_source SET lastSyncAt = :at WHERE id = :id") suspend fun markSynced(id: String, at: Long)
+    @Query("DELETE FROM import_source WHERE id = :id") suspend fun deleteSource(id: String)
+
+    @Query("SELECT * FROM import_item WHERE sourceId = :sourceId") suspend fun items(sourceId: String): List<ImportItemEntity>
+    @Query("SELECT * FROM import_item WHERE sourceId = :sourceId AND externalUid = :uid LIMIT 1") suspend fun item(sourceId: String, uid: String): ImportItemEntity?
+    @Query("SELECT COUNT(*) FROM import_item WHERE sourceId = :sourceId") suspend fun itemCount(sourceId: String): Int
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putItems(items: List<ImportItemEntity>)
+    @Query("DELETE FROM import_item WHERE sourceId = :sourceId AND externalUid IN (:uids)") suspend fun deleteItems(sourceId: String, uids: List<String>)
+    @Query("DELETE FROM import_item WHERE sourceId = :sourceId") suspend fun clearItems(sourceId: String)
+
+    @Insert suspend fun addLog(item: ImportLogEntity)
+    @Query("SELECT * FROM import_log WHERE sourceId = :sourceId ORDER BY id DESC LIMIT :limit") suspend fun logs(sourceId: String, limit: Int): List<ImportLogEntity>
+    @Query("DELETE FROM import_log WHERE sourceId = :sourceId") suspend fun clearLogs(sourceId: String)
 }
