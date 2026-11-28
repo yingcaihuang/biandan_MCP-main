@@ -2,6 +2,7 @@ import SwiftUI
 /// iPhone「四象限」页：2×2 彩色面板，范围菜单（近1天/近3天/近7天/全部）。
 struct IOSQuadrantPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.iosLayoutMode) private var layoutMode
     var onMenu: () -> Void = {}
     var onAI: () -> Void = {}
     var onAvatar: () -> Void = {}
@@ -12,7 +13,7 @@ struct IOSQuadrantPage: View {
         @Bindable var model = model
         let groups = model.quadrantItems()
         let today = model.today
-        NavigationStack {
+        IOSPhoneStack {
             VStack(spacing: 10) {
                 if showsHeader { IOSHeaderBar(title: "四象限", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar) }
                 IOSTimelineSlot(page: .quadrant, item: .all)
@@ -53,11 +54,13 @@ struct IOSQuadrantPage: View {
             }
             .iosBackground()
             .overlay(alignment: .bottomTrailing) {
-                IOSFab { model.newTaskPreset = NewTaskPreset(important: false, urgent: false, date: today) }
-                    .padding(.trailing, 20)
-                    .padding(.bottom, 16)
+                if !layoutMode.isPad {
+                    IOSFab { model.newTaskPreset = NewTaskPreset(important: false, urgent: false, date: today) }
+                        .padding(.trailing, 20)
+                        .padding(.bottom, 16)
+                }
             }
-            .toolbar(.hidden, for: .navigationBar)
+            .iosHidesPhoneNavBar()
             .sensoryFeedback(.impact, trigger: targeted) { _, new in new != nil }
             .sensoryFeedback(.success, trigger: moveCount)
             #if DEBUG

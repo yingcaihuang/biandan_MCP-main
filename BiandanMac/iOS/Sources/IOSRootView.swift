@@ -1,9 +1,7 @@
 import SwiftUI
-
-/// 按登录状态切换登录页和主界面；主界面按尺寸类别切换 iPad 三栏 / iPhone 标签页。
+/// 按登录状态切换登录页和主界面；主界面见 IOSSignedInRoot。
 struct IOSRootView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var composeDetent: PresentationDetent = .medium
 
     /// 仅 Debug：BIANDAN_IOS_PREVIEW=1 时不登录直接显示主界面（空数据），用于查看版式截图。
@@ -26,7 +24,7 @@ struct IOSRootView: View {
             case .signedOut, .signingIn:
                 IOSLoginView()
             case .signedIn:
-                if sizeClass == .regular { IOSSplitView() } else { IOSTabView() }
+                IOSSignedInRoot()
             }
         }
         .sheet(item: $model.newTaskPreset, onDismiss: { composeDetent = .medium }) { preset in
@@ -58,119 +56,79 @@ struct IOSRootView: View {
     }
 }
 
-/// iPad：侧栏 / 待办列表 / 详情 三栏。
-struct IOSSplitView: View {
+/// 登录后的主界面：按窗口宽度在 iPhone 壳与 iPad 两栏壳之间切换，设置 / 智能添加 / 详情弹层持有在这一层，
+/// 换壳（Split View 缩放）时不会被收掉。
+struct IOSSignedInRoot: View {
     @Environment(AppModel.self) private var model
-    @State private var showSettings = false
-    @State private var showAI = false
-    @State private var repeatID: String?
-    @State private var repeatToken = 0
-
-    private static let extraPages: [(item: SidebarItem, title: String, icon: String)] = [
-        (.habits, "打卡", "checkmark.seal"), (.focus, "番茄钟", "timer"),
-    ]
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var presentation = IOSPresentationState()
 
     var body: some View {
-        @Bindable var model = model
-        NavigationSplitView {
-            List(selection: $model.sidebarSelection) {
-                Section("视图") {
-                    ForEach(IOSDrawerModel.viewItems, id: \.self) { item in
-                        let n = IOSBadge.count(model, item)
-                        Label(item.title, systemImage: item.systemImage)
-                            .foregroundStyle(IOSDrawerModel.isAlert(item, count: n) ? Theme.overdue : Theme.text)
-                            .badge(n)
-                            .tag(item)
-                    }
-                    ForEach(Self.extraPages, id: \.item) { page in
-                        Label(page.title, systemImage: page.icon).tag(page.item)
-                    }
-                }
-                Section("分类") {
-                    ForEach(model.snapshot.lists) { list in
-                        Label(list.displayName, systemImage: SidebarItem.list(list.id).systemImage)
-                            .badge(IOSDrawerModel.listBadge(list.id3, counts: model.counts))
-                            .tag(SidebarItem.list(list.id))
-                    }
-                }
-            }
-            .navigationTitle("便单")
-            .toolbar {
-                ToolbarItem(placement: .bottomBar) {
-                    Button { showSettings = true } label: { Label("设置", systemImage: "gearshape") }
-                }
-            }
-        } content: {
+        GeometryReader { geo in
+            let mode = layoutMode(width: geo.size.width)
             Group {
-                if model.sidebarSelection == .calendar {
-                    IOSCalendarPage(showsHeader: false)
-                } else if model.sidebarSelection == .quadrant {
-                    IOSQuadrantPage(showsHeader: false)
-                } else if model.sidebarSelection == .conflicts {
-                    VStack(spacing: 0) {
-                        IOSTimelineSlot(page: .list, item: .conflicts).padding(.vertical, 6)
-                        IOSConflictList()
-                    }
-                } else if model.sidebarSelection == .habits {
-                    IOSHabitPage(showsHeader: false)
-                } else if model.sidebarSelection == .focus {
-                    IOSFocusPage(showsHeader: false)
-                } else {
-                    IOSOccurrenceList(item: model.sidebarSelection ?? .today, selection: $model.selectedOccurrenceID)
-                }
+                if mode == .compact { IOSTabView() } else { IOSPadShell(mode: mode) }
             }
-            .iosBackground()
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showAI = true } label: {
-                        Circle()
-                            .strokeBorder(AngularGradient(colors: IOSColors.ring, center: .center), lineWidth: 4)
-                            .frame(width: 24, height: 24)
-                    }
-                    .accessibilityLabel("智能添加")
-                }
+            .environment(\.iosLayoutMode, mode)
+            .environment(\.iosShowSettings) { presentation.openSettings() }
+            .environment(\.iosShowAI) { presentation.openAI() }
+            .environment(\.iosOpenDetail) { presentation.openDetail($0) }
+            .environment(\.iosOpenRepeat) { presentation.openRepeat($0) }
+            .sheet(isPresented: flag(\.showSettings)) {
+                IOSSettingsView()
+                    .iosFormSheetSizing()
             }
-            .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
-        } detail: {
-            if let item = model.selectedItem {
-                IOSTaskDetailView(item: item, inline: true, openTime: repeatToken > 0 && repeatID == item.id)
-                    .id("\(item.id)#\(repeatToken)")
-            } else {
-                ContentUnavailableView("选择一条待办", systemImage: "checklist")
+            .sheet(isPresented: flag(\.showAI)) {
+                IOSSmartAddView()
+                    .environment(model)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(IOSColors.backgroundBottom)
+                    .iosFormSheetSizing()
             }
-        }
-        .sheet(isPresented: $showSettings) {
-            IOSSettingsView()
-                .iosFormSheetSizing()
-        }
-        .sheet(isPresented: $showAI) {
-            IOSSmartAddView()
-                .environment(model)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(IOSColors.backgroundBottom)
-                .iosFormSheetSizing()
-        }
-        .environment(\.iosOpenDetail) { model.selectedOccurrenceID = $0.id }
-        .environment(\.iosOpenRepeat) { item in
-            repeatID = item.id
-            repeatToken += 1
-            model.selectedOccurrenceID = item.id
-        }
-        .onAppear {
-            if model.sidebarSelection == nil { model.sidebarSelection = .today }
-            if IOSLaunchSheet.current?.hasPrefix("settings") == true { showSettings = true }
-            if IOSLaunchSheet.current?.hasPrefix("smart-add") == true { showAI = true }
-            if IOSLaunchSheet.current?.hasSuffix("popover") == true || IOSLaunchSheet.current == "detail" {
-                model.selectedOccurrenceID = "od1"
+            // 宽屏：居中表单 sheet；iPhone：全屏。同一时间只有一个绑定有值。
+            .sheet(item: detailBinding(pad: true, mode: mode)) { item in
+                IOSTaskDetailView(item: item, presentation: .sheet, openTime: presentation.opensRepeat)
+                    .environment(model)
+                    .iosFormSheetSizing()
             }
-            #if DEBUG
-            if let t = IOSDemo.initialTab {
-                model.sidebarSelection = [SidebarItem.all, .calendar, .quadrant, .habits, .focus][t]
+            .fullScreenCover(item: detailBinding(pad: false, mode: mode)) { item in
+                IOSTaskDetailView(item: item, presentation: .fullScreen, openTime: presentation.opensRepeat)
+                    .environment(model)
             }
-            if let s = IOSDemo.selectedItem { model.sidebarSelection = s }
-            #endif
+            .onAppear { applyLaunchPresets() }
         }
+    }
+
+    private func layoutMode(width: CGFloat) -> IOSLayoutMode {
+        var w = width
+        #if DEBUG
+        if let override = IOSDemo.width { w = override }
+        #endif
+        return IOSLayoutMode.resolve(sizeClass: sizeClass, width: w)
+    }
+
+    private func flag(_ key: WritableKeyPath<IOSPresentationState, Bool>) -> Binding<Bool> {
+        Binding(get: { presentation[keyPath: key] }, set: { if !$0 { presentation[keyPath: key] = false } })
+    }
+
+    private func detailBinding(pad: Bool, mode: IOSLayoutMode) -> Binding<OccurrenceItem?> {
+        Binding(
+            get: { mode.isPad == pad ? presentation.detail : nil },
+            set: { if $0 == nil { presentation.closeDetail() } })
+    }
+
+    private func applyLaunchPresets() {
+        #if DEBUG
+        IOSDemo.applyOrientation()
+        let launch = IOSLaunchSheet.current
+        if launch?.hasPrefix("settings") == true { presentation.openSettings() }
+        if launch?.hasPrefix("smart-add") == true { presentation.openAI() }
+        if launch?.hasSuffix("popover") == true || launch == "detail",
+           let item = model.snapshot.item(occurrenceID: "od1") {
+            presentation.openDetail(item)
+        }
+        #endif
     }
 }
 
@@ -179,10 +137,8 @@ struct IOSTabView: View {
     @Environment(AppModel.self) private var model
     @State private var tab = 0
     @State private var drawerOpen = false
-    @State private var showSettings = false
-    @State private var showAI = false
-    @State private var detailItem: OccurrenceItem?
-    @State private var detailOpensRepeat = false
+    @Environment(\.iosShowSettings) private var showSettings
+    @Environment(\.iosShowAI) private var showAI
 
     private static let tabs: [(String, String)] = [
         ("清单", "checklist"), ("日历", "calendar"), ("四象限", "square.grid.2x2"), ("打卡", "checkmark.seal"), ("番茄钟", "timer"),
@@ -197,15 +153,15 @@ struct IOSTabView: View {
                     switch tab {
                     case 0:
                         IOSListPage(onMenu: { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = true } },
-                                    onCalendar: { tab = 1 }, onAI: { showAI = true }, onAvatar: { showSettings = true })
+                                    onCalendar: { tab = 1 }, onAI: showAI, onAvatar: showSettings)
                     case 1:
-                        IOSCalendarPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
+                        IOSCalendarPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings)
                     case 2:
-                        IOSQuadrantPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
+                        IOSQuadrantPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings)
                     case 3:
-                        IOSHabitPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
+                        IOSHabitPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings)
                     default:
-                        IOSFocusPage(onMenu: openDrawer, onAI: { showAI = true }, onAvatar: { showSettings = true })
+                        IOSFocusPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -232,43 +188,18 @@ struct IOSTabView: View {
                 }
             }
         }
-        .sheet(isPresented: $showSettings) {
-            IOSSettingsView()
-                .iosFormSheetSizing()
-        }
-        .environment(\.iosOpenDetail) { detailItem = $0 }
-        .environment(\.iosOpenRepeat) { item in
-            detailOpensRepeat = true
-            detailItem = item
-        }
-        .fullScreenCover(item: $detailItem, onDismiss: { detailOpensRepeat = false }) { item in
-            IOSTaskDetailView(item: item, openTime: detailOpensRepeat)
-                .environment(model)
-        }
-        .sheet(isPresented: $showAI) {
-            IOSSmartAddView()
-                .environment(model)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(IOSColors.backgroundBottom)
-                .iosFormSheetSizing()
-        }
         .onChange(of: model.sidebarSelection) { _, new in
             // 时光轴里点「冲突」会直接改筛选，要回到清单页才看得到。
             if new == .conflicts, tab != 0 { tab = 0 }
         }
         .onAppear {
-            if model.sidebarSelection == nil || model.sidebarSelection == .quadrant { model.sidebarSelection = .all }
+            // 从宽屏壳缩回来时，侧栏选中可能是只有 iPad 才有的页面，手机壳里要回到清单。
+            if [nil, .quadrant, .calendar, .habits, .focus].contains(model.sidebarSelection) { model.sidebarSelection = .all }
             #if DEBUG
             if let t = IOSDemo.initialTab { tab = t }
             if IOSDemo.drawerOpen { drawerOpen = true }
             if let s = IOSDemo.selectedItem { model.sidebarSelection = s }
             #endif
-            if IOSLaunchSheet.current?.hasPrefix("settings") == true { showSettings = true }
-            if IOSLaunchSheet.current?.hasPrefix("smart-add") == true { showAI = true }
-            if IOSLaunchSheet.current?.hasSuffix("popover") == true || IOSLaunchSheet.current == "detail" {
-                detailItem = model.snapshot.item(occurrenceID: "od1")
-            }
         }
     }
 
@@ -308,5 +239,56 @@ struct IOSTabView: View {
 @MainActor enum IOSBadge {
     static func count(_ model: AppModel, _ item: SidebarItem) -> Int {
         IOSDrawerModel.badge(item: item, counts: model.counts, conflictCount: model.scheduleConflicts.count)
+    }
+}
+
+// MARK: - 环境值
+
+private struct IOSLayoutModeKey: EnvironmentKey {
+    static let defaultValue = IOSLayoutMode.compact
+}
+private struct IOSShowSettingsKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+private struct IOSShowAIKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+extension EnvironmentValues {
+    /// 根视图按窗口宽度算出的布局模式。
+    var iosLayoutMode: IOSLayoutMode {
+        get { self[IOSLayoutModeKey.self] }
+        set { self[IOSLayoutModeKey.self] = newValue }
+    }
+    /// 打开设置 sheet（弹层由根视图持有）。
+    var iosShowSettings: () -> Void {
+        get { self[IOSShowSettingsKey.self] }
+        set { self[IOSShowSettingsKey.self] = newValue }
+    }
+    /// 打开智能添加 sheet。
+    var iosShowAI: () -> Void {
+        get { self[IOSShowAIKey.self] }
+        set { self[IOSShowAIKey.self] = newValue }
+    }
+}
+
+/// 手机壳里每页自带 NavigationStack；宽屏壳的详情栏已经有一个，不再嵌套。
+struct IOSPhoneStack<Content: View>: View {
+    @Environment(\.iosLayoutMode) private var mode
+    private let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        if mode.isPad { content } else { NavigationStack { content } }
+    }
+}
+
+extension View {
+    /// 手机壳用自绘页头，隐藏系统导航栏；宽屏壳用系统导航栏。
+    func iosHidesPhoneNavBar() -> some View { modifier(IOSHidesPhoneNavBar()) }
+}
+
+private struct IOSHidesPhoneNavBar: ViewModifier {
+    @Environment(\.iosLayoutMode) private var mode
+    func body(content: Content) -> some View {
+        content.toolbar(mode.isPad ? .automatic : .hidden, for: .navigationBar)
     }
 }

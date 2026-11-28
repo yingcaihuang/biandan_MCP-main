@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import UIKit
 
 /// 仅 Debug：内存中的示例数据，用于截图和版式检查，不读钥匙串、不联网、不写本地库。
 /// 环境变量：BIANDAN_IOS_DEMO=1 启用；BIANDAN_IOS_TAB=0–4 预选标签；BIANDAN_IOS_DRAWER=1 预先打开抽屉。
@@ -46,6 +47,18 @@ enum IOSDemo {
     static var timelineExpanded: Bool? { env["BIANDAN_IOS_TIMELINE_EXPANDED"].map { $0 == "1" } }
     static var timelineBubble: Bool { env["BIANDAN_IOS_TIMELINE_BUBBLE"] == "1" }
     static var timelineOff: Bool { env["BIANDAN_IOS_TIMELINE_OFF"] == "1" }
+    /// BIANDAN_IOS_WIDTH=500|800|…：覆盖根视图用来选布局模式的窗口宽度（验证窄宽度布局）。
+    static var width: CGFloat? { env["BIANDAN_IOS_WIDTH"].flatMap(Double.init).map { CGFloat($0) } }
+    /// BIANDAN_IOS_SIDEBAR=1：收起模式下启动时打开侧栏。
+    static var sidebarOpen: Bool { env["BIANDAN_IOS_SIDEBAR"] == "1" }
+    /// BIANDAN_IOS_ORIENTATION=landscape|portrait：启动时请求转屏（simctl 不能旋转）。
+    static var orientation: String? { env["BIANDAN_IOS_ORIENTATION"] }
+    @MainActor static func applyOrientation() {
+        guard isEnabled, let o = orientation,
+              let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+        let mask: UIInterfaceOrientationMask = o == "landscape" ? .landscape : .portrait
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+    }
     static var drawerOpen: Bool { env["BIANDAN_IOS_DRAWER"] == "1" }
 
     private static func record(_ kind: RecordKind, _ id: String, _ attributes: JSONObject) -> RawRecord {

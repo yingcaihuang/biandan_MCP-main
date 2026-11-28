@@ -2,6 +2,7 @@ import SwiftUI
 /// iPhone「日历」页：年/月/周切换、周条（农历/节气 + 完成数）、当天待办卡片。
 struct IOSCalendarPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.iosLayoutMode) private var layoutMode
     var onMenu: () -> Void = {}
     var onAI: () -> Void = {}
     var onAvatar: () -> Void = {}
@@ -24,7 +25,7 @@ struct IOSCalendarPage: View {
     var body: some View {
         let all = model.items(for: .calendar)
         let dayItems = all.filter { Self.covers($0, selected) }.filter(passes)
-        NavigationStack {
+        IOSPhoneStack {
             VStack(spacing: 8) {
                 if showsHeader { IOSHeaderBar(title: "日历", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar) }
                 IOSTimelineSlot(page: .calendar, item: .all)
@@ -51,11 +52,13 @@ struct IOSCalendarPage: View {
             }
             .iosBackground()
             .overlay(alignment: .bottomTrailing) {
-                IOSFab { model.newTaskPreset = NewTaskPreset(date: selected) }
-                    .padding(.trailing, 20)
-                    .padding(.bottom, fabBottomPadding)
+                if !layoutMode.isPad {
+                    IOSFab { model.newTaskPreset = NewTaskPreset(date: selected) }
+                        .padding(.trailing, 20)
+                        .padding(.bottom, fabBottomPadding)
+                }
             }
-            .toolbar(.hidden, for: .navigationBar)
+            .iosHidesPhoneNavBar()
             #if DEBUG
             .onAppear {
                 guard IOSDemo.isEnabled else { return }

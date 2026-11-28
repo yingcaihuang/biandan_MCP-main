@@ -7,7 +7,7 @@ private struct IOSOpenDetailKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// 点待办行时打开详情。iPhone 由 `IOSTabView` 以全屏弹出；iPad 由 `IOSSplitView` 选中并显示在详情栏。
+    /// 点待办行时打开详情。由根视图 `IOSSignedInRoot` 持有弹层：iPhone 全屏，iPad 居中表单 sheet。
     var iosOpenDetail: (OccurrenceItem) -> Void {
         get { self[IOSOpenDetailKey.self] }
         set { self[IOSOpenDetailKey.self] = newValue }
@@ -44,14 +44,17 @@ extension EnvironmentValues {
 
 // MARK: - 详情编辑
 
+enum IOSDetailPresentation: Equatable { case fullScreen, sheet }
+
+
 /// 待办详情：编辑标题、清单、四象限、收藏、提醒、子任务、时间 / 重复、地点和备注，点「保存」一次写入。
 struct IOSTaskDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.iosTaskWriter) private var makeWriter
     let item: OccurrenceItem
-    /// iPad 详情栏内嵌：收起 = 取消选中。
-    var inline = false
+    /// 弹出形态：iPhone 全屏，iPad 居中表单 sheet。
+    var presentation: IOSDetailPresentation = .fullScreen
     @State private var base: IOSTaskDraft
     @State private var draft: IOSTaskDraft
     @State private var saving = false
@@ -63,9 +66,9 @@ struct IOSTaskDetailView: View {
     @State private var locationOpen = false
     @State private var remarkOpen = false
 
-    init(item: OccurrenceItem, inline: Bool = false, openTime: Bool = false) {
+    init(item: OccurrenceItem, presentation: IOSDetailPresentation = .fullScreen, openTime: Bool = false) {
         self.item = item
-        self.inline = inline
+        self.presentation = presentation
         let initial = IOSTaskDraft(item: item)
         _base = State(initialValue: initial)
         _draft = State(initialValue: initial)
@@ -99,6 +102,7 @@ struct IOSTaskDetailView: View {
         .padding(.top, 8)
         .background(Theme.background.ignoresSafeArea())
         .iosOperationAlert()
+        .interactiveDismissDisabled(presentation == .sheet && dirty)
         .confirmationDialog("有未保存的修改", isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button("放弃修改", role: .destructive) { close() }
             Button("继续编辑", role: .cancel) {}
@@ -119,7 +123,7 @@ struct IOSTaskDetailView: View {
             Button {
                 if dirty { confirmDiscard = true } else { close() }
             } label: {
-                Label("收起", systemImage: inline ? "xmark" : "chevron.down")
+                Label(presentation == .sheet ? "关闭" : "收起", systemImage: presentation == .sheet ? "xmark" : "chevron.down")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
             }
@@ -276,9 +280,7 @@ struct IOSTaskDetailView: View {
 
     // MARK: 动作
 
-    private func close() {
-        if inline { model.selectedOccurrenceID = nil } else { dismiss() }
-    }
+    private func close() { dismiss() }
 
     private func save() {
         guard canSave else { return }
@@ -287,21 +289,17 @@ struct IOSTaskDetailView: View {
             let ok = await makeWriter(model).save(draft, from: current)
             saving = false
             guard ok else { return }
-            if inline { base = draft } else { dismiss() }
+            dismiss()
         }
     }
 
-    /// 删除确认弹层挂在根视图上；全屏详情要先收起，否则无法再弹出。
+    /// 删除确认弹层挂在根视图上；详情（全屏或 sheet）要先收起，否则无法再弹出。
     private func requestDelete() {
         let target = current
-        if inline {
+        dismiss()
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
             model.deleteRequest = target
-        } else {
-            dismiss()
-            Task {
-                try? await Task.sleep(for: .milliseconds(450))
-                model.deleteRequest = target
-            }
         }
     }
 }

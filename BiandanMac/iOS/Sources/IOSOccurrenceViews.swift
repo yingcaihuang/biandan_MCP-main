@@ -1,51 +1,5 @@
 import SwiftUI
 
-/// 待办列表：iPad 作为中间栏（selection 绑定到 AppModel），点行通过 iosOpenDetail 打开详情。
-struct IOSOccurrenceList: View {
-    @Environment(AppModel.self) private var model
-    let item: SidebarItem
-    var selection: Binding<String?>?
-    var pushDetail = false
-
-    init(item: SidebarItem, selection: Binding<String?>?, pushDetail: Bool = false) {
-        self.item = item
-        self.selection = selection
-        self.pushDetail = pushDetail
-    }
-
-    var body: some View {
-        @Bindable var model = model
-        let items = model.items(for: item)
-        let hideListID: String? = { if case .list(let id) = item { return id }; return nil }()
-        VStack(spacing: 0) {
-            IOSTimelineSlot(page: .list, item: item).padding(.vertical, 6)
-            if items.isEmpty {
-                ContentUnavailableView("没有待办", systemImage: "checkmark.circle",
-                                       description: Text(model.syncStatus.isSyncing ? "正在同步…" : "下拉刷新，或点右上角新建。"))
-            } else if let selection {
-                List(items, selection: selection) { row in
-                    IOSOccurrenceRow(item: row, hideListID: hideListID).tag(row.id)
-                }
-            } else {
-                List(items) { row in
-                    IOSOccurrenceRow(item: row, hideListID: hideListID).iosOpensDetail(row)
-                }
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .iosBackground()
-        .refreshable { _ = await model.syncNow() }
-        .navigationTitle(model.title(for: item))
-        .searchable(text: $model.searchText, prompt: "搜索标题、备注")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { model.newTaskPreset = model.makeNewTaskPreset() } label: { Label("新建任务", systemImage: "plus") }
-            }
-        }
-    }
-}
-
 struct IOSOccurrenceRow: View {
     @Environment(AppModel.self) private var model
     let item: OccurrenceItem
@@ -82,7 +36,7 @@ enum IOSCalendarView {
     }
 }
 
-/// 日程冲突：近 30 天时间重叠的日程，按日期分组；点任务打开详情（iPad 为选中）。
+/// 日程冲突：近 30 天时间重叠的日程，按日期分组；点任务打开详情。
 struct IOSConflictList: View {
     @Environment(AppModel.self) private var model
     var body: some View {
