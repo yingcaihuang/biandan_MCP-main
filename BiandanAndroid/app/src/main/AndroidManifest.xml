@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only asked at runtime when the user adds a 系统日历 import source. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <application
         android:name=".BiandanApp"
         android:allowBackup="false"

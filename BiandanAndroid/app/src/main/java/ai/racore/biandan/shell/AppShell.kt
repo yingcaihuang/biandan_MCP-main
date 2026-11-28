@@ -80,8 +80,8 @@ fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
                 Page.Diagnostics -> DiagnosticsPage(st, session)
                 Page.Notifications -> NotificationsPage(st)
                 Page.AiSettings -> AiSettingsPage(st)
-                Page.ImportHub -> ComingSoonPage(st, "导入日程")
-                Page.Stats -> ComingSoonPage(st, "统计")
+                Page.ImportHub -> ImportHubPage(st, session)
+                Page.Stats -> StatsPage(st, session)
                 Page.None -> {}
             }
             val sync = session.sync

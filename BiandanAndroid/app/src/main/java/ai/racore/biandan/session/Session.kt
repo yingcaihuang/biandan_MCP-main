@@ -5,6 +5,7 @@ import ai.racore.biandan.auth.KeystoreCredentialStore
 import ai.racore.biandan.auth.LoginState
 import ai.racore.biandan.core.*
 import ai.racore.biandan.data.*
+import ai.racore.biandan.importer.AppImportFeed
 import ai.racore.biandan.network.OkHttpCloudApi
 import ai.racore.biandan.network.RenewingAuthProvider
 import android.app.Application
@@ -15,6 +16,7 @@ import androidx.work.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
@@ -42,6 +44,17 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
     private val useReal = MutableStateFlow(false)
     val source: DataSource = SwitchingDataSource(RoomDataSource(demoDb), RoomDataSource(realDb), useReal, writeSwitch)
     private val mutex = Mutex()
+    private val importMutex = Mutex()
+    private val settingsStore = SettingsStore(app)
+    val secrets = ai.racore.biandan.auth.KeystoreSecretStore(app)
+    val importFeed = AppImportFeed(app, secrets)
+    private val importers = HashMap<Boolean, ImportSyncer>()
+    /** Import engine of the active database (demo or real mirror); writes go through [source], so the write guard applies. */
+    val importer: ImportSyncer get() = synchronized(importers) { importers.getOrPut(mode == Mode.Real) { ImportSyncer(db().imports(), source, importFeed) } }
+    /** Ids of sources syncing right now, and the last result line for the import page. */
+    var importRunning by mutableStateOf<Set<String>>(emptySet()); private set
+    var importNotice by mutableStateOf<String?>(null)
+    private var lastImportCheck = 0L
     var mode by mutableStateOf(Mode.SignedOut); private set
     var account by mutableStateOf<String?>(null); private set
     var sync by mutableStateOf(SyncUi()); private set
@@ -59,6 +72,8 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
             else -> Mode.SignedOut
         })
         if (mode == Mode.Real) schedule()
+        if (mode != Mode.SignedOut) scheduleImports()
+        if (mode == Mode.Demo) scope.launch { seedDemoImports() }
     }
     private fun db() = if (mode == Mode.Real) realDb else demoDb
     private fun switchTo(m: Mode) {
@@ -77,6 +92,7 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
         banner = null
         switchTo(Mode.Real)
         schedule()
+        scheduleImports()
         scope.launch { syncNow() }
     }
     fun startDemo() {
@@ -84,7 +100,8 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
         prefs.edit().putBoolean("demo", true).apply()
         account = "演示账号"
         switchTo(Mode.Demo)
-        scope.launch { syncNow() }
+        scheduleImports()
+        scope.launch { seedDemoImports(); syncNow() }
     }
     /** Keeps the cached mirror unless [clear]. */
     fun signOut(clear: Boolean) {
@@ -92,6 +109,7 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
         if (wasReal) provider.signOut()
         prefs.edit().putBoolean("demo", false).apply()
         WorkManager.getInstance(app).cancelUniqueWork(WORK_NAME)
+        WorkManager.getInstance(app).cancelUniqueWork(IMPORT_WORK_NAME)
         switchTo(Mode.SignedOut)
         controller.cancel()
         if (clear) scope.launch(Dispatchers.IO) { (if (wasReal) realDb else demoDb).clearAllTables(); lastSyncAt = null }
@@ -136,12 +154,77 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
         if (mode == Mode.SignedOut) return
         val last = lastSyncAt
         if (last == null || System.currentTimeMillis() - last > 5 * 60_000L) scope.launch { syncNow() }
+        // Foreground catch-up: each import source follows its own period (Swift syncDueImportSources on scenePhase active).
+        if (System.currentTimeMillis() - lastImportCheck > 60_000L) scope.launch { syncDueImports() }
     }
     private fun schedule() {
         val req = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
         WorkManager.getInstance(app).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
+    // ---- calendar import ----
+    /** Debug demo only: example import sources and log rows (no tasks, no network) so the import and statistics pages have something to show. */
+    suspend fun seedDemoImports() {
+        if (!demoAllowed || mode != Mode.Demo) return
+        withContext(Dispatchers.IO) {
+            val dao = demoDb.imports()
+            if (dao.sourceList().isNotEmpty()) return@withContext
+            val now = System.currentTimeMillis(); val hour = 3_600_000L
+            val sources = listOf(
+                ImportSource("demo-team", ImportKind.URL, "团队日历", "1", "https://example.invalid/team.ics", null, ImportSyncPeriod.Every(30), now - 20 * 60_000L, true, now - 40 * 24 * hour),
+                ImportSource("demo-feishu", ImportKind.CALDAV, "飞书·我的日历", "1", "https://example.invalid/cal/me/", "demo", ImportSyncPeriod.Every(60), now - 3 * hour, true, now - 30 * 24 * hour),
+                ImportSource("demo-holiday", ImportKind.URL, "2026 公共假期", "1", "https://example.invalid/holiday.ics", null, ImportSyncPeriod.Once, now - 10 * 24 * hour, true, now - 10 * 24 * hour),
+            )
+            sources.forEach { dao.putSource(it.toEntity()) }
+            for (d in 0 until 14) {
+                val at = now - d * 24 * hour - hour
+                dao.addLog(ImportLogEntity(sourceId = "demo-team", at = at, added = if (d % 5 == 0) 3 else 0, updated = if (d % 3 == 0) 1 else 0, removed = 0, error = null))
+                dao.addLog(ImportLogEntity(sourceId = "demo-feishu", at = at - hour, added = if (d % 4 == 0) 2 else 0, updated = 0, removed = if (d % 6 == 0) 1 else 0, error = if (d == 1) "网络错误：连接超时" else null))
+            }
+            dao.addLog(ImportLogEntity(sourceId = "demo-holiday", at = now - 10 * 24 * hour, added = 21, updated = 0, removed = 0, error = null))
+        }
+    }
+
+    /** Imports create local tasks: allowed in demo mode, and on the real mirror only while the cloud write switch is on. */
+    suspend fun importWritable(): Boolean = mode == Mode.Demo || (mode == Mode.Real && writeSwitch.isOn())
+
+    private suspend fun importContext(): ImportContext {
+        val s = settingsStore.settings.first()
+        return ImportContext(LocalDate.fromEpochDays(java.time.LocalDate.now().toEpochDay().toInt()), s.weekStart, s.chinaMakeup)
+    }
+
+    /** Runs one source now (manual or right after adding). Returns the user-facing result line. */
+    suspend fun runImport(sourceId: String): String {
+        if (!importWritable()) return ReadOnlyModeException().message!!
+        return importMutex.withLock { runImportLocked(sourceId) }
+    }
+
+    private suspend fun runImportLocked(sourceId: String): String {
+        importRunning = importRunning + sourceId
+        try {
+            val out = withContext(Dispatchers.IO) { importer.sync(sourceId, importContext()) }
+            return if (out.error != null) "同步失败：${out.error}" else out.counts.summary
+        } finally { importRunning = importRunning - sourceId }
+    }
+
+    /** Syncs every enabled source whose own period has elapsed. Quiet when nothing is due, when auto sync is off or when writes are refused. */
+    suspend fun syncDueImports() {
+        lastImportCheck = System.currentTimeMillis()
+        if (mode == Mode.SignedOut || !importWritable()) return
+        if (!settingsStore.settings.first().importAutoSync) return
+        if (!importMutex.tryLock()) return
+        try {
+            val due = ImportSchedule.dueSources(withContext(Dispatchers.IO) { importer.sources() }, System.currentTimeMillis())
+            for (src in due) runImportLocked(src.id)
+        } finally { importMutex.unlock() }
+    }
+
+    /** WorkManager can run no more often than every 15 minutes; shorter periods (none are offered) would still be capped by it. */
+    private fun scheduleImports() {
+        val req = PeriodicWorkRequestBuilder<ImportWorker>(15, TimeUnit.MINUTES).build()
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(IMPORT_WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, req)
+    }
+
     suspend fun setWrites(on: Boolean) { writeSwitch.set(on); writesCached = on }
     suspend fun diagnostics(): DiagnosticsInfo = withContext(Dispatchers.IO) {
         val db = db()
@@ -162,5 +245,5 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
             workState = if (mode == Mode.Real) work else "未启用",
         )
     }
-    companion object { const val WORK_NAME = "biandan-sync" }
+    companion object { const val WORK_NAME = "biandan-sync"; const val IMPORT_WORK_NAME = "biandan-import" }
 }

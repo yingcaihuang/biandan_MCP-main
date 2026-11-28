@@ -12,3 +12,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         return Result.success()
     }
 }
+/** Periodic catch-up for calendar imports (WorkManager minimum is 15 minutes; each source still follows its own period). */
+class ImportWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        (applicationContext as BiandanApp).session.syncDueImports()
+        return Result.success()
+    }
+}
