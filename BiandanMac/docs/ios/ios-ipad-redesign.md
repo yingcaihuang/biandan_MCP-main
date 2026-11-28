@@ -78,3 +78,11 @@
 - Stage Manager / Split View 的真实缩放；缩放换壳时详情 sheet 会重建，未保存草稿丢失，日历的 `scale/selected` 页面状态也会重置。
 - iOS 17 系统上 sheet 的 `.form` 尺寸（iOS 17 退回普通页面 sheet）。
 - 模拟器的通知授权框会遮挡截图，需重启模拟器清掉后再用不带 `BIANDAN_IOS_REMINDERS` 的参数启动。
+
+## 变更：清单与日列表由网格改回单列（用户偏好）
+用户不喜欢一行两张卡片的交互，要求一行一个。以上「清单：LazyVGrid」「日历：卡片网格」两条作废，改为：
+- 清单页 `IOSPadListPage`：单列 `List`（`.plain`），与 iPhone 一致，iPad 也有左右滑（`.full` 模式）。时光轴在列表上方。内容区居中，最大宽度 800pt（`IOSPadListLayout.maxContentWidth`，避免 1000pt 以上行过长），左右留 16pt。List 放在 `NavigationSplitView` 详情栏里没有问题，下拉刷新与 `.searchable` 沿用。
+- 日历：月/年视图当天面板与周视图日列表也用同一单列 List 并限宽；冲突列表（`IOSConflictList`）两端统一为 List。
+- 删除 `IOSGridLayout`、`IOSCardGrid` 与 `IOSGridLayoutTests`；`iosPadReadingWidth`（打卡、番茄钟）移到 `IOSPadLayout.swift`。四象限页不变。
+- 横屏 3 列的说明不再适用；横屏单列居中，未截图。
+- 验证：iPhone 17 Pro 与 iPad 13 各 484 个测试通过（1 跳过），macOS `swift test` 433 个通过。

@@ -86,3 +86,11 @@ xcrun simctl io <udid> screenshot out.png
 - 没有左滑展开的截图：`simctl` 不能模拟手势，SwiftUI 也没有以代码展开 `swipeActions` 的接口；要截图需另加 XCUITest 目标，本次按计划不加。左滑 / 右滑按钮集合由 `IOSQuickActionTests` 的规则测试覆盖，实际手势需真机或模拟器手动确认。
 - 四象限长按、行内系统菜单（改期 / 分类）的展开状态未截图，未经人工视觉确认。
 - 演示模式下执行器只改本地快照，真实账号下的写入走核心 API，未在真实账号上手动验证。
+
+## 变更：行内加「移到象限」，iPad 清单改回单列
+- 行内图标顺序（`IOSQuickActionRules.inlineActions`）：改期、移到分类、收藏、移到象限、更多。iPhone 与 iPad 相同。
+- 「移到象限」：四宫格 `square.grid.2x2.fill`，着该待办当前象限的颜色；点开系统 `Menu`，四个象限各一项（色点，当前象限显示打勾）。选非当前象限走 `.quadrant` 动作（`AppModel.moveToQuadrant`，演示模式只改本地快照，撤销与错误提示沿用执行器）；选当前象限不动作（`IOSQuickActionRules.quadrantChoice` 返回 nil）。无障碍标签「移到象限：<当前象限>」。
+- 每个图标可见 28pt、点击区 44pt，5 个共 220pt，iPhone 卡片内宽（320pt 屏约 260pt）放得下，间距未改。
+- iPad 清单改回 `List` 单列后，行也用 `.full` 模式（左右滑 + 行内图标 + 面板）。`IOSQuickActionMode.noSwipe` 与长按菜单已删除。
+- 截图：`screenshots/ios-inline-quadrant/`（`iphone-list.png`、`ipad13-list.png`、`ipad13-calendar-day-panel.png`，`BIANDAN_IOS_DEMO=1`，iPad 用 `BIANDAN_IOS_TAB=0|1`）。
+- 未验证：象限菜单展开态（simctl 不能点按）、菜单中色点的实际着色、较窄机型（iPhone SE）未在模拟器上看，只按宽度推算；iPad 上 List 的左右滑手势未实测。
