@@ -30,3 +30,16 @@ Native Kotlin + Compose + Material3; Room; AMap as interface only; fake login; n
 - QuickAdd: 52 parse cases in `BiandanAndroid/tools/quickadd-cases.json` (hand-ported from QuickAddParsingTests/QuickAddTests) plus 6 input()/number() tests; all pass. Stats 3 tests (ported StatsTests) + 1 counts/overdue/drawer test; Pomodoro 4 tests.
 - Unfinished (not needed by any golden case): HabitStats, ScheduleConflict, TimelineLayout/DayAgendaLayout, HolidayUpdater remote years, `RawRecord.normalize`, QuickAddAI, solar terms.
 - Deviation: the counts/overdue/drawer test has no Swift counterpart; its expected values were derived by reading the Swift code, not run against Swift.
+## M3 Room, demo data and screens (FEAT-004): done
+- Data: Room v1 (`task`, `show_task`, `favorites`, `tomato`, `outbox`, `sync_meta`; cloud_id PK, business ids indexed non-unique), schema in `BiandanAndroid/data/schemas`. `DemoDataRepository` mirrors IOSDemoData (64 tasks, 6 lists, 3 focus records); debug builds seed an empty DB (`BuildConfig.SEED_DEMO`). `DataSource` interface + `RoomDataSource`; writes patch raw JSON and add outbox rows.
+- UI in `app/.../ui`: list (cards, category tag, inline icons, left-swipe, search, progress card), calendar week/month/year, quadrant long-press drag, compose sheet with QuickAdd preview, detail sheet, pomodoro page + header chip + panel, habit page.
+- Verification: `./gradlew test assembleDebug` BUILD SUCCESSFUL, 31 JVM tests, 0 failures (25 core + 3 data + app). `./gradlew :data:connectedDebugAndroidTest` (MigrationTest, schema v1 validated against entities) 1 test passed on biandan_phone. Emulator run with screenshots in `android-screenshots/m3-*`, comparison in `m3-comparison.md`.
+- Bug found and fixed on emulator: `SidebarItem.views` stored in the companion produced null entries (init cycle), crashing the drawer. Now a getter.
+### M3 未完成清单
+- Only v1 exists, so the migration test validates v1 only; add 1→2 when the schema changes.
+- Timeline dots card, quadrant-page progress card, 日程冲突 list (shows 0), 时光轴 settings.
+- Compose creates one occurrence; repeat rules are parsed but not expanded; no reminders/notifications.
+- Pomodoro: no foreground service/notification, no haptic on start; state is in memory (lost on process death).
+- Quadrant shows all pending items, not month-filtered. Calendar day panel is a simple bar, not BottomSheetScaffold.
+- import_* tables, settings, login screens (M4), smart-add ring menu, tablet-specific iPad layout polish, subtask/attachment editing.
+- Photos on phone only for most pages; tablet only for list.

@@ -11,6 +11,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { BiandanTheme { AppShell() } }
+        setContent { BiandanTheme { AppShell((application as BiandanApp).state) } }
     }
 }

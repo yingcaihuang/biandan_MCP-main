@@ -1,0 +1,98 @@
+package ai.racore.biandan.ui
+
+import ai.racore.biandan.core.*
+import ai.racore.biandan.data.DataSource
+import ai.racore.biandan.shell.Tab
+import androidx.compose.runtime.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+class AppState(private val source: DataSource, private val scope: CoroutineScope) {
+    val today: LocalDate = LocalDate.fromEpochDays(java.time.LocalDate.now().toEpochDay().toInt())
+    var snapshot by mutableStateOf(DataSnapshot())
+        private set
+    var tab by mutableStateOf(Tab.List)
+    var view: SidebarItem by mutableStateOf(SidebarItem.All)
+    var detailId by mutableStateOf<String?>(null)
+    var composing by mutableStateOf<NewTaskPreset?>(null)
+    var panelOpen by mutableStateOf(false)
+    var session by mutableStateOf<PomodoroSession?>(null)
+        private set
+    var now by mutableLongStateOf(System.currentTimeMillis())
+    var toast by mutableStateOf<String?>(null)
+
+    init { scope.launch { source.snapshot.collect { snapshot = it } } }
+
+    val counts: SidebarCounts get() = snapshot.counts(today)
+
+    fun itemsFor(item: SidebarItem): List<OccurrenceItem> {
+        val s = snapshot
+        val raw = when (item) {
+            SidebarItem.Today -> s.items(OccurrenceQuery(today, today))
+            SidebarItem.Next7 -> s.items(OccurrenceQuery(today, today.plusDays(6)))
+            SidebarItem.Important -> s.items(OccurrenceQuery(important = true, includeUndated = true))
+            SidebarItem.Undated -> s.items(OccurrenceQuery(includeUndated = true)).filter { it.task.undated }
+            SidebarItem.Collected -> s.items(OccurrenceQuery(collected = true, includeUndated = true))
+            SidebarItem.Completed -> s.items(OccurrenceQuery(status = QueryStatus.COMPLETED))
+            SidebarItem.Abandoned -> s.items(OccurrenceQuery(status = QueryStatus.ABANDONED, includeUndated = true))
+            SidebarItem.Conflicts -> emptyList()
+            is SidebarItem.List -> s.items(OccurrenceQuery(listId = item.id3, includeUndated = true))
+            else -> s.items(OccurrenceQuery(includeUndated = true))
+        }
+        return OverdueFilter.apply(raw, item, today)
+    }
+
+    fun viewTitle(): String = when (val v = view) {
+        SidebarItem.All -> "全部待办"
+        is SidebarItem.List -> snapshot.list(v.id3)?.displayName ?: "分类"
+        else -> v.title
+    }
+
+    fun select(item: SidebarItem) {
+        when (item) {
+            SidebarItem.Calendar -> tab = Tab.Calendar
+            SidebarItem.Quadrant -> tab = Tab.Quadrant
+            else -> { view = item; tab = Tab.List }
+        }
+    }
+
+    // ---- mutations ----
+    private fun run(block: suspend () -> Unit) { scope.launch { block() } }
+    fun toggleDone(i: OccurrenceItem) = run { source.setCompleted(i.id, i.status != OccurrenceStatus.COMPLETED, today) }
+    fun abandon(i: OccurrenceItem) = run { source.abandon(i.id) }
+    fun progress(i: OccurrenceItem) = run { source.addProgress(i.id, today) }
+    fun setQuadrant(taskId: String, q: Quadrant) = run { source.setQuadrant(taskId, q.isImportant, q.isUrgent) }
+    fun toggleCollected(i: OccurrenceItem) = run { source.setCollected(i.task.id1, !i.task.collected) }
+    fun setList(taskId: String, listId: String) = run { source.setList(taskId, listId) }
+    fun reschedule(taskId: String, date: LocalDate) = run { source.reschedule(taskId, date) }
+    fun updateText(taskId: String, title: String, remark: String) = run { source.updateText(taskId, title, remark) }
+    fun addTask(input: CreateTaskInput) = run { source.addTask(input, System.currentTimeMillis()) }
+
+    // ---- pomodoro ----
+    fun startFocus(minutes: Int, title: String, item: OccurrenceItem?) {
+        val link = item?.let { FocusLink(it.id, it.task.id3.toIntOrNull() ?: 1, it.task.taskTitle) }
+        val t = System.currentTimeMillis()
+        now = t
+        session = PomodoroSession.create(t, minutes, title.ifBlank { item?.task?.taskTitle ?: "专注" }, link)
+        toast = "已开始 $minutes 分钟专注"
+    }
+    fun pauseOrResume() {
+        val s = session ?: return
+        val t = System.currentTimeMillis()
+        session = if (s.isPaused) s.resume(t) else s.pause(t)
+    }
+    fun finishFocus(completed: Boolean) {
+        val s = session ?: return
+        val t = System.currentTimeMillis()
+        session = null
+        panelOpen = false
+        val rec = s.record(t, completed) ?: return
+        val end = "%s %s".format(today.iso, java.time.LocalTime.now().withNano(0).toString().let { if (it.length == 5) "$it:00" else it })
+        run { source.addFocus(rec, today, end) }
+    }
+    fun tick() {
+        now = System.currentTimeMillis()
+        val s = session ?: return
+        if (!s.isPaused && s.isFinished(now)) finishFocus(true)
+    }
+}

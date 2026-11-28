@@ -1,5 +1,9 @@
 package ai.racore.biandan.shell
 
+import ai.racore.biandan.core.NewTaskPreset
+import ai.racore.biandan.core.SidebarItem
+import ai.racore.biandan.core.DrawerModel
+import ai.racore.biandan.ui.*
 import ai.racore.biandan.theme.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -15,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,19 +40,20 @@ import kotlinx.coroutines.launch
 private val TabletBreakpoint = 600.dp
 
 @Composable
-fun AppShell() {
-    var tab by remember { mutableStateOf(Tab.List) }
-    var viewId by remember { mutableStateOf("all") }
-    val title = DrawerViews.firstOrNull { it.id == viewId }?.label ?: "清单"
+fun AppShell(st: AppState) {
+    val tab = st.tab
+    LaunchedEffect(st.session != null) { while (st.session != null) { kotlinx.coroutines.delay(1000); st.tick() } }
+    LaunchedEffect(st.toast) { if (st.toast != null) { kotlinx.coroutines.delay(2500); st.toast = null } }
+    val title = if (tab == Tab.List) st.viewTitle() else tab.label
     WarmBackground(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
             if (maxWidth >= TabletBreakpoint) {
                 // Tablet: permanent sidebar + full-width content, no detail pane.
                 Row(Modifier.fillMaxSize()) {
                     Box(Modifier.width(300.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.35f))) {
-                        DrawerContent(viewId) { viewId = it }
+                        DrawerContent(st) { st.select(it) }
                     }
-                    ShellContent(title, tab, { tab = it }, showMenu = false, onMenu = {}, barMaxWidth = 520.dp)
+                    ShellContent(st, title, tab, { st.tab = it }, showMenu = false, onMenu = {}, barMaxWidth = 520.dp)
                 }
             } else {
                 val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -58,11 +65,11 @@ fun AppShell() {
                             drawerContainerColor = BackgroundBottom,
                             modifier = Modifier.width(320.dp),
                         ) {
-                            DrawerContent(viewId) { viewId = it; scope.launch { drawer.close() } }
+                            DrawerContent(st) { st.select(it); scope.launch { drawer.close() } }
                         }
                     },
                 ) {
-                    ShellContent(title, tab, { tab = it }, showMenu = true, onMenu = { scope.launch { drawer.open() } }, barMaxWidth = Dp.Unspecified)
+                    ShellContent(st, title, tab, { st.tab = it }, showMenu = true, onMenu = { scope.launch { drawer.open() } }, barMaxWidth = Dp.Unspecified)
                 }
             }
         }
@@ -71,18 +78,28 @@ fun AppShell() {
 
 @Composable
 private fun ShellContent(
-    title: String, tab: Tab, onTab: (Tab) -> Unit,
+    st: AppState, title: String, tab: Tab, onTab: (Tab) -> Unit,
     showMenu: Boolean, onMenu: () -> Unit, barMaxWidth: Dp,
 ) {
     Column(Modifier.fillMaxSize()) {
-        TopBar(title, showMenu, onMenu)
+        TopBar(st, title, showMenu, onMenu)
         // Content ends above the floating bar, so nothing is visible beneath it when not scrolled.
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            PlaceholderPage(tab)
+            TabContent(st, tab)
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, BackgroundBottom))),
             )
+            if (tab != Tab.Pomodoro) Box(
+                Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp).size(60.dp).clip(CircleShape)
+                    .background(BiandanAccent).clickable { st.composing = NewTaskPreset(date = st.today) },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Add, "添加", tint = Color.White, modifier = Modifier.size(32.dp)) }
+            st.toast?.let { msg ->
+                Surface(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), shape = RoundedCornerShape(50), color = InkColor) {
+                    Text(msg, color = Color.White, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), fontSize = 14.sp)
+                }
+            }
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             FloatingTabBar(tab, onTab, Modifier.then(if (barMaxWidth.isSpecified) Modifier.widthIn(max = barMaxWidth) else Modifier).fillMaxWidth())
@@ -91,7 +108,7 @@ private fun ShellContent(
 }
 
 @Composable
-private fun TopBar(title: String, showMenu: Boolean, onMenu: () -> Unit) {
+private fun TopBar(st: AppState, title: String, showMenu: Boolean, onMenu: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -103,7 +120,9 @@ private fun TopBar(title: String, showMenu: Boolean, onMenu: () -> Unit) {
             ) { Icon(Icons.Filled.Menu, contentDescription = "菜单", tint = InkColor) }
             Spacer(Modifier.width(12.dp))
         }
-        Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.headlineLarge, maxLines = 1, modifier = Modifier.weight(1f))
+        PomodoroChip(st)
+        Spacer(Modifier.width(8.dp))
         RainbowRing(Modifier.size(36.dp))
         Spacer(Modifier.width(12.dp))
         Box(
@@ -150,59 +169,69 @@ private fun FloatingTabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Mod
 }
 
 @Composable
-private fun PlaceholderPage(tab: Tab) {
-    val samples = listOf("读完《人月神话》", "整理季度汇报", "每日英语打卡", "跑步 5 公里", "购买生日礼物", "预约体检", "周末家庭聚餐")
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Text("${tab.label}（占位页）", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 4.dp))
+private fun TabContent(st: AppState, tab: Tab) {
+    when (tab) {
+        Tab.List -> ListPage(st)
+        Tab.Calendar -> CalendarPage(st)
+        Tab.Quadrant -> QuadrantPage(st)
+        Tab.Habit -> HabitPage(st)
+        Tab.Pomodoro -> PomodoroPage(st)
+    }
+    st.composing?.let { ComposeSheet(st, it) }
+    st.detailId?.let { ItemSheet(st, it) }
+    if (st.panelOpen) PomodoroPanel(st)
+}
+
+@Composable
+private fun DrawerContent(st: AppState, onSelect: (SidebarItem) -> Unit) {
+    val counts = st.counts
+    val snap = st.snapshot
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp)) {
+        Text("便单", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 16.dp))
+        DrawerCard("视图") {
+            SidebarItem.views.forEachIndexed { i, v ->
+                val n = DrawerModel.badge(v, counts, 0)
+                val alert = DrawerModel.isAlert(v, n)
+                val hasBadge = v != SidebarItem.Quadrant && v != SidebarItem.Calendar
+                DrawerRow(
+                    selected = (st.tab == Tab.List && st.view == v) || (v == SidebarItem.Calendar && st.tab == Tab.Calendar) || (v == SidebarItem.Quadrant && st.tab == Tab.Quadrant),
+                    onClick = { onSelect(v) },
+                    lead = { Icon(iconFor(v), null, tint = if (alert) DangerRed else BiandanAccent, modifier = Modifier.size(26.dp)) },
+                    label = v.title, labelColor = if (alert) DangerRed else InkColor,
+                    count = if (hasBadge) n else null, countColor = if (alert) DangerRed else InkSecondary, bold = alert,
+                )
+                if (i < SidebarItem.views.lastIndex) HorizontalDivider(color = OutlineColor)
+            }
         }
-        items(samples) { s ->
-            Surface(
-                shape = RoundedCornerShape(28.dp), color = CardColor,
-                border = BorderStroke(1.dp, OutlineColor), modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-                    Text(s, style = MaterialTheme.typography.titleMedium)
-                    Text("占位内容，M3 接入真实数据", style = MaterialTheme.typography.bodyMedium)
-                }
+        Spacer(Modifier.height(16.dp))
+        DrawerCard("分类") {
+            snap.lists.forEachIndexed { i, l ->
+                DrawerRow(
+                    selected = st.tab == Tab.List && st.view == SidebarItem.List(l.id3),
+                    onClick = { onSelect(SidebarItem.List(l.id3)) },
+                    lead = { Box(Modifier.size(24.dp).clip(CircleShape).background(listColorOf(snap, l.id3))) },
+                    label = l.displayName, labelColor = InkColor,
+                    count = DrawerModel.listBadge(l.id3, counts).takeIf { it > 0 }, countColor = InkSecondary, bold = false,
+                )
+                if (i < snap.lists.lastIndex) HorizontalDivider(color = OutlineColor)
             }
         }
     }
 }
 
-@Composable
-private fun DrawerContent(selectedView: String, onSelect: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp)) {
-        Text("便单", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 16.dp))
-        DrawerCard("视图") {
-            DrawerViews.forEachIndexed { i, v ->
-                val color = if (v.danger) DangerRed else InkColor
-                DrawerRow(
-                    selected = v.id == selectedView,
-                    onClick = { onSelect(v.id) },
-                    lead = { Icon(v.icon, null, tint = if (v.danger) DangerRed else BiandanAccent, modifier = Modifier.size(26.dp)) },
-                    label = v.label, labelColor = color,
-                    count = v.count, countColor = if (v.danger) DangerRed else InkSecondary, bold = v.danger,
-                )
-                if (i < DrawerViews.lastIndex) HorizontalDivider(color = OutlineColor)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        DrawerCard("分类") {
-            DrawerCategories.forEachIndexed { i, c ->
-                DrawerRow(
-                    selected = false, onClick = { },
-                    lead = { Box(Modifier.size(24.dp).clip(CircleShape).background(c.color)) },
-                    label = c.label, labelColor = InkColor, count = c.count, countColor = InkSecondary, bold = false,
-                )
-                if (i < DrawerCategories.lastIndex) HorizontalDivider(color = OutlineColor)
-            }
-        }
-    }
+private fun iconFor(v: SidebarItem) = when (v) {
+    SidebarItem.Overdue -> Icons.Outlined.Schedule
+    SidebarItem.Today -> Icons.Outlined.WbSunny
+    SidebarItem.Next7 -> Icons.Outlined.EventAvailable
+    SidebarItem.All -> Icons.Outlined.Inbox
+    SidebarItem.Important -> Icons.Outlined.PriorityHigh
+    SidebarItem.Quadrant -> Icons.Outlined.GridView
+    SidebarItem.Calendar -> Icons.Outlined.CalendarMonth
+    SidebarItem.Conflicts -> Icons.Outlined.EventBusy
+    SidebarItem.Undated -> Icons.Outlined.Cached
+    SidebarItem.Collected -> Icons.Outlined.StarOutline
+    SidebarItem.Completed -> Icons.Outlined.CheckCircleOutline
+    else -> Icons.Outlined.Block
 }
 
 @Composable

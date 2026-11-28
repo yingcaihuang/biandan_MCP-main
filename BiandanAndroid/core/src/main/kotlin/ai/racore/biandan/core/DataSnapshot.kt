@@ -202,8 +202,9 @@ sealed class SidebarItem(val title: String) {
 
     companion object {
         /** Same order as the macOS sidebar "视图" group. */
-        val views: kotlin.collections.List<SidebarItem> =
-            listOf(Overdue, Today, Next7, All, Important, Quadrant, Calendar, Conflicts, Undated, Collected, Completed, Abandoned)
+        // Getter, not a stored val: a stored list is built while SidebarItem is still initializing and captures null objects.
+        val views: kotlin.collections.List<SidebarItem>
+            get() = listOf(Overdue, Today, Next7, All, Important, Quadrant, Calendar, Conflicts, Undated, Collected, Completed, Abandoned)
     }
 }
 

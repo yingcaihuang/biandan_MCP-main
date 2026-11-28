@@ -18,7 +18,14 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    buildTypes {
+        debug { buildConfigField("boolean", "SEED_DEMO", "true") }
+        release { buildConfigField("boolean", "SEED_DEMO", "false") }
+    }
 }
 kotlin { jvmToolchain(21) }
 dependencies {
