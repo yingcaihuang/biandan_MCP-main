@@ -1,0 +1,160 @@
+package ai.racore.biandan.core
+
+import kotlinx.serialization.json.JsonObject
+
+/** Swift: Core/Models.swift. Records carry only business attributes; transport metadata arrives with the data module (M3). */
+enum class RecordKind(val wire: String, val businessKey: String) {
+    TASK("Task", "id1"), SHOW_TASK("showTask", "id2"), FAVORITES("favorites", "id3"), TOMATO("tomato", "time")
+}
+
+class RawRecord(
+    val kind: RecordKind,
+    val cloudId: String,
+    val version: Int? = null,
+    val attributes: JsonObject? = null,
+)
+
+class TodoList(val id3: String, val favoritesName: String, val favoritesColor: Int) {
+    constructor(record: RawRecord) : this(
+        record.attributes?.identifier("id3") ?: "",
+        record.attributes?.string("favoritesName") ?: "",
+        record.attributes?.int("favoritesColor") ?: 0,
+    )
+
+    val color: ListColor get() = ListColor.fromRaw(favoritesColor)
+    val isDefault: Boolean get() = id3 == DEFAULT_ID
+
+    /** Default list is always shown as 未分类. */
+    val displayName: String get() = if (isDefault) "未分类" else favoritesName.ifEmpty { "未命名" }
+
+    companion object {
+        const val DEFAULT_ID = "1"
+        val synthesizedDefault = TodoList(DEFAULT_ID, "未分类", 0)
+    }
+}
+
+enum class Quadrant(val title: String) {
+    IMPORTANT_URGENT("重要且紧急"), IMPORTANT_NOT_URGENT("重要但不紧急"),
+    NOT_IMPORTANT_URGENT("不重要但紧急"), NEITHER("不重要且不紧急");
+
+    val isImportant: Boolean get() = this == IMPORTANT_URGENT || this == IMPORTANT_NOT_URGENT
+    val isUrgent: Boolean get() = this == IMPORTANT_URGENT || this == NOT_IMPORTANT_URGENT
+
+    companion object {
+        fun of(important: Boolean, urgent: Boolean) = when {
+            important && urgent -> IMPORTANT_URGENT
+            important -> IMPORTANT_NOT_URGENT
+            urgent -> NOT_IMPORTANT_URGENT
+            else -> NEITHER
+        }
+    }
+}
+
+class TaskDef(record: RawRecord) {
+    private val a: JsonObject = record.attributes ?: JsonObject(emptyMap())
+    val id1: String = a.identifier("id1") ?: ""
+    val taskTitle: String = a.string("taskTitle") ?: ""
+    val taskContent: String = a.string("taskContent") ?: ""
+    val id3: String = (a.identifier("id3") ?: TodoList.DEFAULT_ID).let { if ((it.toLongOrNull() ?: 1L) <= 1L) TodoList.DEFAULT_ID else it }
+    val isCollectible: Int = a.int("isCollectible") ?: 0
+    val isImportant: Int = a.int("isImportant") ?: 0
+    val isUrgency: Int = a.int("isUrgency") ?: 0
+    val startTime: String? = a.string("startTime")
+    val endTime: String? = a.string("endTime")
+    val isLoop: Int = a.int("isLoop") ?: 0
+    val haveNoTime: Int = a.int("haveNoTime") ?: 0
+    val unitTimeNumber: Int = a.int("unitTimeNumber") ?: 1
+    val validStartTime: String = a.string("validStartTime") ?: "00:00:00"
+    val validEndTime: String = a.string("validEndTime") ?: "23:59:59"
+    val loopSet: Int = a.int("loopSet") ?: 0
+    val loopBaseNumber: Int = a.int("loopBaseNumber") ?: 1
+    val loopUnit: Int = a.int("loopUnit") ?: 0
+    val loopDate: String = a.string("loopDate") ?: ""
+    val duration: Int = a.int("duration") ?: 0
+    val isRemind: Int = a.int("isRemind") ?: 0
+    val remindDate: String? = a.string("remindDate")
+    val remindTime: String? = a.string("remindTime")
+    val isFinish: Int = a.int("isFinish") ?: 0
+    val latitude: Double = a.double("latitude") ?: -1.0
+    val longitude: Double = a.double("longitude") ?: -1.0
+    val location: String = a.string("location") ?: ""
+
+    val content: TaskContent get() = TaskContent.decode(taskContent)
+    val goal: TaskGoal get() = TaskGoal.fromUnitTimeNumber(unitTimeNumber)
+    val remindFlags: RemindFlags get() = RemindFlags(isRemind)
+    val loopKind: LoopKind get() = LoopKind.fromRaw(isLoop)
+    val unit: LoopUnit get() = LoopUnit.fromRaw(loopUnit)
+    val loopDates: List<String> get() = loopDate.split(",").filter { it.isNotEmpty() }
+    val important: Boolean get() = isImportant != 0
+    val urgent: Boolean get() = isUrgency != 0
+    val collected: Boolean get() = isCollectible != 0
+    val completed: Boolean get() = isFinish != 0
+    val undated: Boolean get() = haveNoTime != 0
+    val isHabit: Boolean get() = isLoop >= 2
+    val isRepeating: Boolean get() = isLoop != 0 || loopSet != 0
+    val quadrant: Quadrant get() = Quadrant.of(important, urgent)
+    val startDate: LocalDate? get() = LocalDate.parse(startTime)
+    val endDate: LocalDate? get() = LocalDate.parse(endTime)
+    val hasTimeReminder: Boolean get() = remindFlags.time
+    val hasLocationReminder: Boolean get() = remindFlags.location
+    val hasCoordinate: Boolean get() = !(latitude == -1.0 && longitude == -1.0)
+    val hasLocation: Boolean get() = location.isNotEmpty() || hasCoordinate || hasLocationReminder
+
+    fun matches(query: String): Boolean {
+        val needle = query.trim(' ', '\t').lowercase()
+        if (needle.isEmpty()) return true
+        val decoded = content
+        return (listOf(taskTitle, decoded.remark) + decoded.subtasks).any { it.lowercase().contains(needle) }
+    }
+}
+
+enum class OccurrenceStatus(val wire: String, val title: String) {
+    PENDING("pending", "待完成"), COMPLETED("completed", "已完成"), ABANDONED("abandoned", "已放弃")
+}
+
+class Occurrence(record: RawRecord) {
+    private val a: JsonObject = record.attributes ?: JsonObject(emptyMap())
+    val id2: String = a.identifier("id2") ?: ""
+    val id1: String = a.identifier("id1") ?: ""
+    val startTime: String? = a.string("startTime")
+    val endTime: String? = a.string("endTime")
+    val validStartTime: String = a.string("validStartTime") ?: "00:00:00"
+    val validEndTime: String = a.string("validEndTime") ?: "23:59:59"
+    val completedCount: Int = a.int("completedCount") ?: 0
+    val recentFinishedTime: String = a.string("recentFinishedTime") ?: ""
+    val isFinish: Int = a.int("isFinish") ?: 0
+
+    /** Completed wins; otherwise `completedCount < 0` means abandoned. */
+    val status: OccurrenceStatus
+        get() = if (isFinish != 0) OccurrenceStatus.COMPLETED
+        else if (completedCount < 0) OccurrenceStatus.ABANDONED else OccurrenceStatus.PENDING
+
+    val completedAt: String? get() = if (status == OccurrenceStatus.COMPLETED && recentFinishedTime.isNotEmpty()) recentFinishedTime else null
+    val completedDate: LocalDate? get() = completedAt?.let { LocalDate.parse(it.take(10)) }
+    val startDate: LocalDate? get() = LocalDate.parse(startTime)
+    val endDate: LocalDate? get() = LocalDate.parse(endTime)
+
+    fun progress(goal: TaskGoal) = OccurrenceProgress.of(completedCount, goal)
+
+    fun overlaps(start: LocalDate, end: LocalDate): Boolean {
+        val first = startDate ?: return false
+        val last = endDate ?: return false
+        return first <= end && last >= start
+    }
+}
+
+class FocusRecord(record: RawRecord) {
+    private val a: JsonObject = record.attributes ?: JsonObject(emptyMap())
+    val time: String = a.identifier("time") ?: ""
+    val date: String = a.string("date") ?: ""
+    val goodCount: Int = a.int("goodCount") ?: 0
+    val badCount: Int = a.int("badCount") ?: 0
+    val minutes: Double = a.double("minutes") ?: 0.0
+    val log: String = a.string("log") ?: ""
+
+    val parsedLog: FocusLog get() = FocusLog(log)
+    val localDate: LocalDate? get() = LocalDate.parse(date)
+
+    /** `time` is the start time in epoch milliseconds. */
+    val startedAtMillis: Long? get() = time.toLongOrNull()
+}
