@@ -168,7 +168,7 @@ final class IOSQuickActionTests: XCTestCase {
         XCTAssertFalse(IOSQuickActionMode.noSwipe.usesSwipeActions)
         XCTAssertTrue(IOSQuickActionMode.noSwipe.usesContextMenu)
         XCTAssertFalse(IOSQuickActionMode.longPressOnly.usesSwipeActions)
-        XCTAssertTrue(IOSQuickActionMode.longPressOnly.usesContextMenu)
+        XCTAssertFalse(IOSQuickActionMode.longPressOnly.usesContextMenu, "四象限不能挂长按菜单，会与拖动冲突")
     }
 }
 #endif

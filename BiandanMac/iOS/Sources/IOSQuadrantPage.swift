@@ -152,6 +152,7 @@ struct IOSQuadrantPage: View {
             Spacer(minLength: 0)
             if item.task.collected { Image(systemName: "pin.fill").font(.system(size: 10 * k)).foregroundStyle(IOSColors.selectedOrange) }
             if item.task.hasTimeReminder { Image(systemName: "bell.fill").font(.system(size: 10 * k)).foregroundStyle(Theme.subtext) }
+            IOSRowMoreButton(size: 24 * k)
         }
         .padding(8 * k)
         .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))

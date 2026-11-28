@@ -327,7 +327,7 @@ struct IOSQuickActionPanel: View {
 enum IOSQuickActionMode {
     /// 行内图标 + 左右滑 + 面板（List 里的行）。
     case full
-    /// 只有长按打开面板（四象限里的窄行）。
+    /// 四象限里的窄行：长按留给拖动，不挂长按菜单；快捷操作靠行尾的「…」按钮打开面板。
     case longPressOnly
     /// 宽屏卡片网格：行内图标 + 长按菜单 + 面板，没有左右滑（滑动只在 List 里生效）。
     case noSwipe
@@ -335,7 +335,7 @@ enum IOSQuickActionMode {
     /// 是否挂 swipeActions。
     var usesSwipeActions: Bool { self == .full }
     /// 是否挂长按菜单（contextMenu）。
-    var usesContextMenu: Bool { self != .full }
+    var usesContextMenu: Bool { self == .noSwipe }
 }
 
 extension View {
@@ -375,8 +375,10 @@ private struct IOSQuickActionsModifier: ViewModifier {
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     ForEach(IOSQuickActionRules.swipeTrailing(item), id: \.self) { swipeButton($0) }
                 }
+        } else if mode == .longPressOnly {
+            // 四象限要拖动换象限：按住直接开始拖动，不能再挂 contextMenu（会先弹菜单，拖不起来）。
+            base
         } else {
-            // 系统拖动与 onLongPressGesture 都在约 0.5 秒触发，会互相抢；用 contextMenu 让系统裁决（按住=菜单，按住并移动=拖动）。
             base.contextMenu {
                 Button { showPanel = true } label: { Label("更多操作…", systemImage: "ellipsis.circle") }
                 ForEach(IOSQuickActionRules.availableStatusActions(item), id: \.self) { action in
@@ -434,6 +436,23 @@ private struct IOSQuickActionsModifier: ViewModifier {
         case .toggleStar: return IOSColors.selectedOrange
         default: return .gray
         }
+    }
+}
+
+/// 行尾的「…」：打开该行的快捷操作面板（四象限用，替代会和拖动冲突的长按菜单）。
+struct IOSRowMoreButton: View {
+    @Environment(\.iosShowQuickPanel) private var showPanel
+    var size: CGFloat = 24
+    var body: some View {
+        Button { showPanel() } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: size * 0.5, weight: .bold))
+                .foregroundStyle(Theme.subtext)
+                .frame(width: size, height: size)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("更多操作")
     }
 }
 
