@@ -37,4 +37,11 @@ class DemoDataTest {
         assertFalse(text.contains("CREATE UNIQUE INDEX"))
         assertTrue(text.contains("index_task_id1"))
     }
+    /** Room schema v2 exports the new outbox columns. */
+    @Test fun exportedSchemaV2HasOutboxColumns() {
+        val file = File("schemas/ai.racore.biandan.data.AppDatabase/2.json")
+        assertTrue("schema missing: ${file.absolutePath}", file.exists())
+        val text = file.readText()
+        for (c in listOf("baseVersion", "attempts", "lastError")) assertTrue("column $c", text.contains("\"columnName\": \"$c\""))
+    }
 }

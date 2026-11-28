@@ -28,14 +28,14 @@ class RoomDataSource(private val db: AppDatabase) : DataSource {
         val e = db.tasks().byId1(id1) ?: return
         val attrs = merge(e.rawAttributes, patch)
         db.tasks().upsert(listOf(RawRecord(RecordKind.TASK, e.cloudId, e.version, attrs).toTask(System.currentTimeMillis(), e)))
-        db.outbox().add(OutboxEntity(kind = "Task", cloudId = e.cloudId, op = "update", payload = attrs.toString(), createdAt = System.currentTimeMillis()))
+        db.outbox().add(OutboxPayload.update(RecordKind.TASK, e.cloudId, e.version, e.rawAttributes, patch, System.currentTimeMillis()))
     }
 
     private suspend fun patchOccurrence(id2: String, patch: Map<String, JsonElement>) {
         val e = db.showTasks().byId2(id2) ?: return
         val attrs = merge(e.rawAttributes, patch)
         db.showTasks().upsert(listOf(RawRecord(RecordKind.SHOW_TASK, e.cloudId, e.version, attrs).toShowTask(System.currentTimeMillis(), e)))
-        db.outbox().add(OutboxEntity(kind = "showTask", cloudId = e.cloudId, op = "update", payload = attrs.toString(), createdAt = System.currentTimeMillis()))
+        db.outbox().add(OutboxPayload.update(RecordKind.SHOW_TASK, e.cloudId, e.version, e.rawAttributes, patch, System.currentTimeMillis()))
     }
 
     private fun merge(raw: String, patch: Map<String, JsonElement>): JsonObject =
@@ -118,7 +118,7 @@ class RoomDataSource(private val db: AppDatabase) : DataSource {
             put("validStartTime", from); put("validEndTime", to); put("completedCount", 0); put("isFinish", 0); put("recentFinishedTime", "")
         }
         db.showTasks().upsert(listOf(RawRecord(RecordKind.SHOW_TASK, "o$id1", 1, occ).toShowTask(nowMillis)))
-        db.outbox().add(OutboxEntity(kind = "Task", cloudId = "t$id1", op = "create", payload = task.toString(), createdAt = nowMillis))
+        db.outbox().add(OutboxPayload.create(RecordKind.TASK, "t$id1", task, nowMillis))
     }
 
     override suspend fun addFocus(input: FocusInput, today: LocalDate, endTime: String) {

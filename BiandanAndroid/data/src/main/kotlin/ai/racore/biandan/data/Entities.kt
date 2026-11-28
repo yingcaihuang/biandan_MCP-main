@@ -1,6 +1,7 @@
 package ai.racore.biandan.data
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -44,6 +45,10 @@ data class TomatoEntity(
 data class OutboxEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val kind: String, val cloudId: String, val op: String, val payload: String, val createdAt: Long,
+    /** Cloud version the edit was based on (`baseversion` of the update/delete request). */
+    val baseVersion: Int? = null,
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
+    val lastError: String? = null,
 )
 
 @Entity(tableName = "sync_meta")
