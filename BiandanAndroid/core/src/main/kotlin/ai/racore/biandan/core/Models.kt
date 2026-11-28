@@ -7,7 +7,13 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** Swift: Core/Models.swift. Records carry only business attributes; transport metadata arrives with the data module (M3). */
 enum class RecordKind(val wire: String, val businessKey: String) {
-    TASK("Task", "id1"), SHOW_TASK("showTask", "id2"), FAVORITES("favorites", "id3"), TOMATO("tomato", "time")
+    TASK("Task", "id1"), SHOW_TASK("showTask", "id2"), FAVORITES("favorites", "id3"), TOMATO("tomato", "time");
+    /** Swift: RecordKind.title (Sync/SyncEngine.swift), used in conflict messages. */
+    val title: String get() = when (this) { TASK -> "待办定义"; SHOW_TASK -> "执行实例"; FAVORITES -> "分类"; TOMATO -> "专注记录" }
+    companion object {
+        /** Pull order: lists and tasks before occurrences and focus records. */
+        val pullOrder: List<RecordKind> = listOf(FAVORITES, TASK, SHOW_TASK, TOMATO)
+    }
 }
 
 class RawRecord(
@@ -15,7 +21,12 @@ class RawRecord(
     val cloudId: String,
     val version: Int? = null,
     val attributes: JsonObject? = null,
+    val createdTime: String? = null,
+    val editedTime: String? = null,
 ) {
+    /** Business key value (id1 / id2 / id3 / time), normalized to decimal text. */
+    val businessId: String? get() = attributes?.identifier(kind.businessKey)
+
     companion object {
         /**
          * Swift: RawRecord.normalize. Accepts `recordID`/`id` and `attributes` or `fields` (with `{value}` wrappers).
@@ -34,7 +45,8 @@ class RawRecord(
                 else -> null
             }
             val cloudId = (rawId as? JsonPrimitive)?.takeIf { it.isString }?.content ?: ident
-            return RawRecord(kind, cloudId, obj.int("version"), attributes)
+            return RawRecord(kind, cloudId, obj.int("version"), attributes,
+                obj["createdTime"]?.let { it.stringValue() ?: it.displayText() }, obj["editedTime"]?.let { it.stringValue() ?: it.displayText() })
         }
     }
 }

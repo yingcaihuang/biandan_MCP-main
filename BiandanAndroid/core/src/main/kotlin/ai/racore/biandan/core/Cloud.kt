@@ -206,6 +206,31 @@ object ConflictMerge {
         }
         return Resolution(JsonObject(remaining), conflicts.sorted())
     }
+
+    /** Field names for conflict messages; related fields share one name. */
+    fun label(key: String): String = when (key) {
+        "taskTitle" -> "标题"
+        "taskContent" -> "备注或子任务"
+        "isImportant" -> "重要"
+        "isUrgency" -> "紧急"
+        "isCollectible" -> "收藏"
+        "id3" -> "分类"
+        "startTime", "endTime", "haveNoTime" -> "日期"
+        "validStartTime", "validEndTime" -> "时刻"
+        "isRemind", "remindDate", "remindTime" -> "提醒"
+        "location", "latitude", "longitude" -> "地点"
+        "unitTimeNumber" -> "完成目标"
+        "completedCount", "isFinish", "recentFinishedTime" -> "进度"
+        "isLoop", "loopSet", "loopBaseNumber", "loopUnit", "loopDate", "duration" -> "重复规则"
+        "favoritesName" -> "名称"
+        "favoritesColor" -> "颜色或排序"
+        "goodCount", "badCount" -> "番茄数"
+        "log" -> "专注标题"
+        else -> key
+    }
+
+    fun message(kind: RecordKind, conflicts: List<String>): String =
+        "这条${kind.title}已被其他设备修改（${conflicts.map(::label).distinct().joinToString("、")}），已以云端为准，请确认后再改。"
 }
 
 /**

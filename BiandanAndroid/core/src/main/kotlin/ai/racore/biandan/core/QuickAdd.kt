@@ -39,7 +39,16 @@ data class CreateTaskInput(
     var reminderTime: LocalTime? = null,
     var repeatRule: RepeatRule? = null,
     var habit: Boolean = false,
+    /** Checklist items (max 20). Mutually exclusive with [targetCount]. */
+    var subtasks: List<String> = emptyList(),
+    var targetCount: Int? = null,
+    var location: LocationInput? = null,
+    var weekStart: Int = 0,
+    var chinaMakeup: Boolean = false,
 )
+
+/** Swift: LocationInput. Coordinates are WGS/GCJ as stored by the cloud; [remind] turns on the location reminder flag. */
+data class LocationInput(val name: String? = null, val latitude: Double? = null, val longitude: Double? = null, val remind: Boolean? = null)
 
 data class ListRef(val id: String, val name: String)
 

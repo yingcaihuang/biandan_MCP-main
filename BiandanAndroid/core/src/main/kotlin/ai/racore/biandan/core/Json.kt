@@ -60,3 +60,9 @@ fun JsonObject.int(key: String): Int? = this[key]?.intValue()
 fun JsonObject.double(key: String): Double? = this[key]?.doubleValue()
 fun JsonObject.string(key: String): String? = this[key]?.stringValue()
 fun JsonObject.identifier(key: String): String? = this[key]?.identifierString()
+/** Swift: JSONValue.displayText. Short text for the inspector; strings stay as-is, empty strings show as "". */
+fun JsonElement.displayText(): String = when (this) {
+    is JsonNull -> "null"
+    is JsonPrimitive -> if (isString) content.ifEmpty { "\"\"" } else content
+    else -> toString()
+}
