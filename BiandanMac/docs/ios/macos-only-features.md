@@ -74,6 +74,6 @@
 - OAuth 回跳：已登记的回调是官网地址 `https://www.biandangroup.com/#/biandan_online`。官网中转页能否跳转到 `biandan://` 不在本仓库内（BiandanAPI 不可修改），目前以粘贴回调链接作为可用路径，未用真实华为账号验证。
 - 没有 iOS 小组件；iOS 版未配置签名与 App Group（模拟器用 `CODE_SIGNING_ALLOWED=NO`），真机需自行配置。
 - 没有截屏 / OCR 识别日程、悬浮球、全局快速添加、菜单栏。文字智能添加（规则 / AI / 决策模型）已移植到 iOS，见 [ios-fixes-and-smart-add.md](ios-fixes-and-smart-add.md)。
-- 日历、详情为简化版；四象限、专注、习惯、统计、导入、冲突等页面尚未做 iOS 版。
+- 日历、详情为简化版；四象限、专注、习惯、冲突等页面见各自文档；统计已做（设置 → 统计，任务 / AI 识别 / AI 决策 / 导入同步，精简版，见 ios-import-and-stats.md）；导入日程已做。
 - `FoundationModels` 相关代码在 `#if canImport(FoundationModels)` 内，iOS 17–25 上不可用；iOS 26 真机可用端侧模型，模拟器回退到规则识别。
 - 模拟器名称可能显示为 `iPhone 17 Pro (26)`，此时 `-destination` 请用 `id=<UDID>`。
