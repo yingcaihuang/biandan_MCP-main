@@ -20,10 +20,23 @@ import androidx.compose.ui.unit.sp
 fun GuardedSheet(dirty: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     var asking by remember { mutableStateOf(false) }
     val isDirty by rememberUpdatedState(dirty)
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { target ->
-        if (target == SheetValue.Hidden && isDirty) { asking = true; false } else true
-    })
-    ModalBottomSheet(onDismissRequest = { if (isDirty) asking = true else onClose() }, sheetState = state, containerColor = BackgroundTop, content = content)
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= ai.racore.biandan.shell.LayoutMode.COLLAPSED_MIN_DP
+    if (wide) {
+        // Tablet: a centred dialog instead of a bottom sheet (Swift: centred form sheet on iPad).
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { if (isDirty) asking = true else onClose() },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = BackgroundTop, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(0.9f).heightIn(max = 760.dp).fillMaxHeight(0.88f)) {
+                Column(Modifier.fillMaxSize().padding(top = 16.dp), content = content)
+            }
+        }
+    } else {
+        val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { target ->
+            if (target == SheetValue.Hidden && isDirty) { asking = true; false } else true
+        })
+        ModalBottomSheet(onDismissRequest = { if (isDirty) asking = true else onClose() }, sheetState = state, containerColor = BackgroundTop, content = content)
+    }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
         title = { Text("放弃修改？") },

@@ -39,7 +39,7 @@ internal fun PageFrame(title: String, onBack: () -> Unit, content: @Composable C
                 TextButton(onClick = onBack) { Text("‹ 返回", color = InkColor, fontSize = 17.sp) }
                 Text(title, style = MaterialTheme.typography.titleMedium)
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().widthIn(max = 720.dp).align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 content()
                 Spacer(Modifier.height(24.dp))
             }
