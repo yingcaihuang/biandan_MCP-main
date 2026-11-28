@@ -171,15 +171,15 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
             if (dao.sourceList().isNotEmpty()) return@withContext
             val now = System.currentTimeMillis(); val hour = 3_600_000L
             val sources = listOf(
-                ImportSource("demo-team", ImportKind.URL, "团队日历", "1", "https://example.invalid/team.ics", null, ImportSyncPeriod.Every(30), now - 20 * 60_000L, true, now - 40 * 24 * hour),
-                ImportSource("demo-feishu", ImportKind.CALDAV, "飞书·我的日历", "1", "https://example.invalid/cal/me/", "demo", ImportSyncPeriod.Every(60), now - 3 * hour, true, now - 30 * 24 * hour),
+                ImportSource("demo-team", ImportKind.URL, "团队日历", "1", "https://example.invalid/team.ics", null, ImportSyncPeriod.Every(30), now - 5 * 60_000L, true, now - 40 * 24 * hour),
+                ImportSource("demo-feishu", ImportKind.CALDAV, "飞书·我的日历", "1", "https://example.invalid/cal/me/", "demo", ImportSyncPeriod.Every(60), now - 20 * 60_000L, true, now - 30 * 24 * hour),
                 ImportSource("demo-holiday", ImportKind.URL, "2026 公共假期", "1", "https://example.invalid/holiday.ics", null, ImportSyncPeriod.Once, now - 10 * 24 * hour, true, now - 10 * 24 * hour),
             )
             sources.forEach { dao.putSource(it.toEntity()) }
-            for (d in 0 until 14) {
+            for (d in 13 downTo 0) {
                 val at = now - d * 24 * hour - hour
                 dao.addLog(ImportLogEntity(sourceId = "demo-team", at = at, added = if (d % 5 == 0) 3 else 0, updated = if (d % 3 == 0) 1 else 0, removed = 0, error = null))
-                dao.addLog(ImportLogEntity(sourceId = "demo-feishu", at = at - hour, added = if (d % 4 == 0) 2 else 0, updated = 0, removed = if (d % 6 == 0) 1 else 0, error = if (d == 1) "网络错误：连接超时" else null))
+                dao.addLog(ImportLogEntity(sourceId = "demo-feishu", at = at - hour, added = if (d % 4 == 0) 2 else 0, updated = 0, removed = if (d % 6 == 0) 1 else 0, error = if (d == 0) "网络错误：连接超时" else null))
             }
             dao.addLog(ImportLogEntity(sourceId = "demo-holiday", at = now - 10 * 24 * hour, added = 21, updated = 0, removed = 0, error = null))
         }

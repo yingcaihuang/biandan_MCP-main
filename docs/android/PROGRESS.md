@@ -90,3 +90,10 @@ See "Decisions needed from the user" in `research/login-sync.md` (login option, 
 - 本地提醒：core/ReminderPlanner（到点计算）+ notify/ReminderScheduler（精确 / 非精确闹钟，单槽位滚动）+ ReminderReceiver（到点、开机、更新、改时间、完成/放弃/稍后）。
 - 番茄钟：PomodoroService 前台服务（倒计时通知，暂停/继续/结束），状态存 DataStore，进程被杀后恢复；全局顶部倒计时胶囊、关联事项「专注中」标记。
 - 设置 › 通知与提醒：权限引导、测试通知、电池优化说明。截图：android-screenshots/m6-notify/、m6-pomodoro/。
+## M6 / FEAT-007 导入日程与统计
+- 导入：URL 订阅、CalDAV（密码在 Keystore 加密文件）、系统日历（READ_CALENDAR 运行时权限）、.ics 文件；每个来源单独的同步周期（仅手动 / 一次性 / 15 分 … 每天），周期是向导最后一步；来源列表可立即同步、编辑、看日志、移除。前台补同步 + WorkManager（15 分钟下限，已写明）。
+- 统计：任务、AI 识别、导入同步三页，Canvas 自绘图表，AI 识别可导出 CSV。设置里「导入日程」「统计」已接通。
+- 所有写入走 `DataSource`/WriteGuard；真实库开关关闭时拒绝并提示，不写任何东西。
+- 修复：新建分类 id 超出 Int 导致往里加任务失败。
+- 截图：`android-screenshots/m6-import/`、`m6-stats/`（模拟器，演示数据）。详见 `spec/import-stats.md`。
+- 未做 / 未验证：AI 决策统计；真实服务与真机系统日历；写入真实云端的导入。
