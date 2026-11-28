@@ -202,41 +202,73 @@ private fun TabContent(st: AppState, tab: Tab) {
 
 @Composable
 private fun DrawerContent(st: AppState, onSelect: (SidebarItem) -> Unit) {
-    val counts = st.counts
     val snap = st.snapshot
+    val nowMinutes = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+    val rows = remember(snap, st.settings.weekStart, nowMinutes) { DrawerEntries.views(snap, st.today, nowMinutes, st.settings.weekStart) }
+    val lists = remember(snap, st.settings.weekStart) { DrawerEntries.lists(snap, st.today, st.settings.weekStart) }
+    var newList by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp)) {
         Text("便单", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 16.dp))
         DrawerCard("视图") {
-            SidebarItem.views.forEachIndexed { i, v ->
-                val n = DrawerModel.badge(v, counts, 0)
-                val alert = DrawerModel.isAlert(v, n)
-                val hasBadge = v != SidebarItem.Quadrant && v != SidebarItem.Calendar
+            rows.forEachIndexed { i, r ->
+                val v = r.item
                 DrawerRow(
                     selected = (st.tab == Tab.List && st.view == v) || (v == SidebarItem.Calendar && st.tab == Tab.Calendar) || (v == SidebarItem.Quadrant && st.tab == Tab.Quadrant),
                     onClick = { onSelect(v) },
-                    lead = { Icon(iconFor(v), null, tint = if (alert) DangerRed else BiandanAccent, modifier = Modifier.size(26.dp)) },
-                    label = v.title, labelColor = if (alert) DangerRed else InkColor,
-                    count = if (hasBadge) n else null, countColor = if (alert) DangerRed else InkSecondary, bold = alert,
+                    lead = { Icon(iconFor(v), null, tint = if (r.alert) DangerRed else BiandanAccent, modifier = Modifier.size(26.dp)) },
+                    label = v.title, labelColor = if (r.alert) DangerRed else InkColor,
+                    count = r.badge, countColor = if (r.alert) DangerRed else InkSecondary, bold = r.alert,
                 )
-                if (i < SidebarItem.views.lastIndex) HorizontalDivider(color = OutlineColor)
+                if (i < rows.lastIndex) HorizontalDivider(color = OutlineColor)
             }
         }
         Spacer(Modifier.height(16.dp))
         DrawerCard("分类") {
-            snap.lists.forEachIndexed { i, l ->
+            lists.forEach { r ->
                 DrawerRow(
-                    selected = st.tab == Tab.List && st.view == SidebarItem.List(l.id3),
-                    onClick = { onSelect(SidebarItem.List(l.id3)) },
-                    lead = { Box(Modifier.size(24.dp).clip(CircleShape).background(listColorOf(snap, l.id3))) },
-                    label = l.displayName, labelColor = InkColor,
-                    count = DrawerModel.listBadge(l.id3, counts).takeIf { it > 0 }, countColor = InkSecondary, bold = false,
+                    selected = st.tab == Tab.List && st.view == SidebarItem.List(r.list.id3),
+                    onClick = { onSelect(SidebarItem.List(r.list.id3)) },
+                    lead = { Box(Modifier.size(24.dp).clip(CircleShape).background(listColorOf(snap, r.list.id3))) },
+                    label = r.list.displayName, labelColor = InkColor,
+                    count = r.count.takeIf { it > 0 }, countColor = InkSecondary, bold = false,
                 )
-                if (i < snap.lists.lastIndex) HorizontalDivider(color = OutlineColor)
+                HorizontalDivider(color = OutlineColor)
             }
+            DrawerRow(
+                selected = false, onClick = { newList = true },
+                lead = { Icon(Icons.Filled.Add, null, tint = BiandanAccent, modifier = Modifier.size(24.dp)) },
+                label = "新建分类", labelColor = BiandanAccent, count = null, countColor = InkSecondary, bold = false,
+            )
         }
     }
+    if (newList) NewListDialog(onDismiss = { newList = false }) { name, color -> st.createList(name, color); newList = false }
 }
-
+@Composable
+private fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var color by remember { mutableIntStateOf(0) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("新建分类") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("分类名称") })
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ai.racore.biandan.core.ListColor.palette.forEachIndexed { i, hex ->
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape).background(Color(0xFF000000L or hex.toLong()))
+                                .then(if (i == color) Modifier.border(3.dp, InkColor, CircleShape) else Modifier)
+                                .clickable { color = i },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ onCreate(name, color) }, enabled = name.isNotBlank()) { Text("创建") } },
+        dismissButton = { TextButton(onDismiss) { Text("取消") } },
+    )
+}
 private fun iconFor(v: SidebarItem) = when (v) {
     SidebarItem.Overdue -> Icons.Outlined.Schedule
     SidebarItem.Today -> Icons.Outlined.WbSunny

@@ -1,14 +1,16 @@
 package ai.racore.biandan.ui
 
 import ai.racore.biandan.core.*
+import ai.racore.biandan.data.AppSettings
 import ai.racore.biandan.data.DataSource
+import ai.racore.biandan.data.SettingsStore
 import ai.racore.biandan.shell.Tab
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 enum class Page { None, Settings, Diagnostics }
-class AppState(private val source: DataSource, private val scope: CoroutineScope) {
+class AppState(private val source: DataSource, private val scope: CoroutineScope, private val settingsStore: SettingsStore? = null) {
     val today: LocalDate = LocalDate.fromEpochDays(java.time.LocalDate.now().toEpochDay().toInt())
     var snapshot by mutableStateOf(DataSnapshot())
         private set
@@ -23,9 +25,27 @@ class AppState(private val source: DataSource, private val scope: CoroutineScope
     var toast by mutableStateOf<String?>(null)
     var page by mutableStateOf(Page.None)
 
-    init { scope.launch { source.snapshot.collect { snapshot = it } } }
+    var settings by mutableStateOf(AppSettings())
+        private set
+    /** Minute of the day, so the conflict list only recomputes when the minute changes. */
+    private val nowMinute by derivedStateOf {
+        java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalTime().let { it.hour * 60 + it.minute }
+    }
+    val conflicts: List<ScheduleConflictGroup> by derivedStateOf { ScheduleConflicts.upcoming(snapshot, today, nowMinute) }
+    /** Dot timeline expanded state (Swift IOSTimelinePrefs.expanded); null until the user toggles it. */
+    var timelineExpanded by mutableStateOf<Boolean?>(null)
+    init {
+        scope.launch { source.snapshot.collect { snapshot = it } }
+        settingsStore?.let { store -> scope.launch { store.settings.collect { settings = it } } }
+    }
+    fun createList(name: String, colorIndex: Int) = run { source.createList(name.trim(), colorIndex, System.currentTimeMillis()) }
+    fun timelineEnabled(page: TimelinePrefs.Page): Boolean = when (page) {
+        TimelinePrefs.Page.LIST -> settings.timelineList
+        TimelinePrefs.Page.CALENDAR -> settings.timelineCalendar
+        TimelinePrefs.Page.QUADRANT -> settings.timelineQuadrant
+    } ?: true
 
-    val counts: SidebarCounts get() = snapshot.counts(today)
+    val counts: SidebarCounts get() = snapshot.counts(today, settings.weekStart)
 
     fun itemsFor(item: SidebarItem): List<OccurrenceItem> {
         val s = snapshot

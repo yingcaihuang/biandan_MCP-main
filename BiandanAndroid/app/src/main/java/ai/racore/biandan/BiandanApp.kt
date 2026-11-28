@@ -15,6 +15,6 @@ class BiandanApp : Application() {
         super.onCreate()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         session = Session(this, scope)
-        state = AppState(session.source, scope)
+        state = AppState(session.source, scope, ai.racore.biandan.data.SettingsStore(this))
     }
 }
