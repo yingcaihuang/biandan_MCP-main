@@ -62,6 +62,7 @@ struct IOSRootView: View {
 struct IOSSplitView: View {
     @Environment(AppModel.self) private var model
     @State private var showSettings = false
+    @State private var showAI = false
     @State private var repeatID: String?
     @State private var repeatToken = 0
 
@@ -112,6 +113,16 @@ struct IOSSplitView: View {
                 }
             }
             .iosBackground()
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showAI = true } label: {
+                        Circle()
+                            .strokeBorder(AngularGradient(colors: IOSColors.ring, center: .center), lineWidth: 4)
+                            .frame(width: 24, height: 24)
+                    }
+                    .accessibilityLabel("智能添加")
+                }
+            }
             .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
         } detail: {
             if let item = model.selectedItem {
@@ -125,6 +136,14 @@ struct IOSSplitView: View {
             IOSSettingsView()
                 .iosFormSheetSizing()
         }
+        .sheet(isPresented: $showAI) {
+            IOSSmartAddView()
+                .environment(model)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(IOSColors.backgroundBottom)
+                .iosFormSheetSizing()
+        }
         .environment(\.iosOpenDetail) { model.selectedOccurrenceID = $0.id }
         .environment(\.iosOpenRepeat) { item in
             repeatID = item.id
@@ -134,6 +153,7 @@ struct IOSSplitView: View {
         .onAppear {
             if model.sidebarSelection == nil { model.sidebarSelection = .today }
             if IOSLaunchSheet.current?.hasPrefix("settings") == true { showSettings = true }
+            if IOSLaunchSheet.current?.hasPrefix("smart-add") == true { showAI = true }
             if IOSLaunchSheet.current?.hasSuffix("popover") == true || IOSLaunchSheet.current == "detail" {
                 model.selectedOccurrenceID = "od1"
             }
@@ -213,9 +233,12 @@ struct IOSTabView: View {
                 .environment(model)
         }
         .sheet(isPresented: $showAI) {
-            NavigationStack { QuickAddBar().padding().navigationTitle("智能添加").navigationBarTitleDisplayMode(.inline) }
+            IOSSmartAddView()
                 .environment(model)
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(IOSColors.backgroundBottom)
+                .iosFormSheetSizing()
         }
         .onAppear {
             if model.sidebarSelection == nil || model.sidebarSelection == .quadrant { model.sidebarSelection = .all }
@@ -224,6 +247,7 @@ struct IOSTabView: View {
             if IOSDemo.drawerOpen { drawerOpen = true }
             #endif
             if IOSLaunchSheet.current?.hasPrefix("settings") == true { showSettings = true }
+            if IOSLaunchSheet.current?.hasPrefix("smart-add") == true { showAI = true }
             if IOSLaunchSheet.current?.hasSuffix("popover") == true || IOSLaunchSheet.current == "detail" {
                 detailItem = model.snapshot.item(occurrenceID: "od1")
             }
