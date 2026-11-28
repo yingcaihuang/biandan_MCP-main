@@ -29,7 +29,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-private fun PageFrame(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PageFrame(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onBack)
     WarmBackground(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -45,13 +45,13 @@ private fun PageFrame(title: String, onBack: () -> Unit, content: @Composable Co
     }
 }
 @Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) {
+internal fun Card(content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(24.dp), color = CardColor.copy(alpha = 0.92f), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 @Composable
-private fun Line(label: String, value: String) {
+internal fun Line(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
         Text(label, color = InkSecondary, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Text(value, color = InkColor, fontSize = 15.sp)
@@ -72,6 +72,10 @@ fun SettingsPage(st: AppState, session: Session) {
             Button(onClick = { st.page = Page.None; scope.launch { session.syncNow() } }, colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent)) { Text("立即同步", color = Color.White) }
         }
         Card {
+            Row(Modifier.fillMaxWidth().clickable { st.page = Page.Notifications }.padding(vertical = 6.dp)) {
+                Text("通知与提醒", fontSize = 18.sp, color = InkColor, modifier = Modifier.weight(1f))
+                Text("›", fontSize = 18.sp, color = InkSecondary)
+            }
             Row(Modifier.fillMaxWidth().clickable { st.page = Page.Diagnostics }.padding(vertical = 6.dp)) {
                 Text("诊断", fontSize = 18.sp, color = InkColor, modifier = Modifier.weight(1f))
                 Text("›", fontSize = 18.sp, color = InkSecondary)

@@ -42,3 +42,16 @@ Replay code is only covered by fake-server tests; the first real write is the fi
 - Sync is a full pull each time; a large account may take a while on a slow network.
 - Refresh tokens last about 180 days (estimate). The diagnostics page shows the estimated date.
 - Edits in demo mode are overwritten by the next fake pull.
+
+## 提醒与通知（华为 / 荣耀电池优化指引）
+
+应用内入口：设置 › 通知与提醒（可申请通知权限、跳转精确闹钟设置、发送测试通知、打开电池优化设置）。
+
+华为 / 荣耀（EMUI / MagicOS）会在锁屏后冻结后台应用，到点提醒可能延迟或不响。真机请这样设置：
+
+1. 设置 › 电池 › 启动管理，找到「变单」，关闭「自动管理」，打开「自启动」「关联启动」「后台活动」。
+2. 设置 › 电池 › 忽略电池优化（或应用启动管理），把「变单」设为不优化。
+3. 在最近任务里给「变单」加锁，避免被一键清理。
+4. Android 13 及以上需允许通知权限；Android 12 需在「闹钟和提醒」里允许精确闹钟（13+ 由 USE_EXACT_ALARM 自动授予）。
+
+说明：提醒只在本机弹出，不向云端写任何数据。通知上的「完成 / 放弃」走与界面相同的写入保护：「允许写入云端」关闭时，真实账号会提示只读而不修改；「稍后」只在本机延后 10 分钟。
