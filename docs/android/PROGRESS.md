@@ -81,3 +81,7 @@ M0 scaffold, M1 theme/shell, M2 core + golden tests, M3 Room/demo data/screens, 
 Native Kotlin + Compose + Material3; Room; hand-written DI; AMap interface only; fake login; no HMS; no dark mode; no MCP; package `ai.racore.biandan`; minSdk 26.
 ### Questions for the user
 See "Decisions needed from the user" in `research/login-sync.md` (login option, redirect registration, test account, HMS, conflict policy, read-only first release).
+## M6 FEAT-001 domain core (pure Kotlin): done
+- core: `HabitStats` 14-day dots + `streakTitle`; `ScheduleConflict` (drawer count via `ScheduleConflicts.upcoming`); `TimelineLayout`, `DayAgendaLayout`/`DayAgendaMetrics`, `CalendarAggregate`; `Holidays`/`HolidayUpdater` (parse/merge, `HolidaySource`), `SolarTerms`, lunar festival/cell labels; `RawRecord` created/edited time, `ConflictMerge.label/message`, `RenewalText`; `TaskPlanner` (new-task and repeat-rule expansion, `diffRecurrence`); `AiSchedule` + `DecisionGate` (prompt, parsing, candidates, quick-add merge, decision verdict). :network: `OkHttpHolidaySource`, `AiScheduleClient` (loopback MockWebServer tests only).
+- Corrections to earlier notes: `AttributeMatch` already followed Swift (the M4 "JSON equality" gap was stale); `RawRecord.normalize` was already ported in M5. Specs: `habit-conflict-timeline.md`, `holidays-solar-lunar.md`, `raw-record-merge-repeat.md`, `ai-schedule.md`.
+- Not ported: decision-model HTTP call and usage/savings stats, keyword scoring categorizer, rule-based sentence parser, PriorityCue.

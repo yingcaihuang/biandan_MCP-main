@@ -12,4 +12,8 @@
 | [stats-timeline.md](stats-timeline.md) | `Stats.kt` | `StatsAndSnapshotTest` |
 | [pomodoro.md](pomodoro.md) | `Pomodoro.kt` | `PomodoroTest` |
 
-未移植（见各规格末尾）：HabitStats、ScheduleConflict、TimelineLayout/DayAgendaLayout（UI 布局，M3 之后）、远程节假日补充（HolidayUpdater）、`RawRecord.normalize`（M4/M5 同步时）。
+| [habit-conflict-timeline.md](habit-conflict-timeline.md) | `HabitStats.kt`, `ScheduleConflict.kt`, `TimelineLayout.kt`, `DayAgendaLayout.kt` | `HabitStatsTest`, `ScheduleConflictTest`, `TimelineLayoutTest` |
+| [holidays-solar-lunar.md](holidays-solar-lunar.md) | `Holidays.kt`, `HolidayUpdater.kt`, `SolarTerms.kt`, `Lunar.kt`, network `OkHttpHolidaySource.kt` | `HolidayTest`, `SolarLunarTest`, `OkHttpHolidaySourceTest` |
+| [raw-record-merge-repeat.md](raw-record-merge-repeat.md) | `Models.kt`, `Cloud.kt`, `RenewalStatus.kt`, `TaskPlanner.kt` | `RawRecordMergeTest`, `TaskPlannerTest` |
+| [ai-schedule.md](ai-schedule.md) | `AiSchedule.kt`, `DecisionGate.kt`, network `AiScheduleClient.kt` | `AiScheduleTest`, `DecisionGateTest`, `AiScheduleClientTest` |
+未移植：AI 决策的 HTTP 调用与用量统计、本机关键词分类打分（ScheduleCategorizer.suggest）、规则识别（SentenceScheduleParser / RuleScheduleExtractor）、PriorityCue。
