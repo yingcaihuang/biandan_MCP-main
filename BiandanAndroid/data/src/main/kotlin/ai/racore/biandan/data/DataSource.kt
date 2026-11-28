@@ -4,6 +4,7 @@ import ai.racore.biandan.core.CreateTaskInput
 import ai.racore.biandan.core.DataSnapshot
 import ai.racore.biandan.core.FocusInput
 import ai.racore.biandan.core.LocalDate
+import ai.racore.biandan.core.LocalTime
 import ai.racore.biandan.core.RepeatRule
 import kotlinx.coroutines.flow.Flow
 
@@ -18,7 +19,8 @@ interface DataSource {
     suspend fun setList(taskId: String, listId: String)
     suspend fun reschedule(taskId: String, date: LocalDate)
     suspend fun updateText(taskId: String, title: String, remark: String)
-    suspend fun addTask(input: CreateTaskInput, nowMillis: Long)
+    /** Creates the task (and its occurrences) and returns the new task id (id1). */
+    suspend fun addTask(input: CreateTaskInput, nowMillis: Long): String
     suspend fun addFocus(input: FocusInput, today: LocalDate, endTime: String)
     /** Replaces the subtask list (also sets the checklist goal); [titles] empty returns to a plain count goal. */
     suspend fun setSubtasks(taskId: String, titles: List<String>)
@@ -30,6 +32,8 @@ interface DataSource {
     suspend fun createList(name: String, colorIndex: Int, nowMillis: Long): String
     /** Moves one occurrence to [date], keeping its length (repeating tasks: only this time). */
     suspend fun rescheduleOccurrence(occurrenceId: String, date: LocalDate)
+    /** Sets the date window (and clock times; null = all day) of a task and every occurrence of it. Used when an imported event changed. */
+    suspend fun setSchedule(taskId: String, start: LocalDate, end: LocalDate, startTime: LocalTime?, endTime: LocalTime?)
     /** Makes a non-repeating task undated. */
     suspend fun clearSchedule(taskId: String)
     /** Sets the place; [name] blank and [latitude] null clears it. Throws TaskInputException on bad input. */

@@ -16,7 +16,8 @@ private class Recorder : DataSource {
     override suspend fun setList(taskId: String, listId: String) { calls++ }
     override suspend fun reschedule(taskId: String, date: LocalDate) { calls++ }
     override suspend fun updateText(taskId: String, title: String, remark: String) { calls++ }
-    override suspend fun addTask(input: CreateTaskInput, nowMillis: Long) { calls++ }
+    override suspend fun addTask(input: CreateTaskInput, nowMillis: Long): String { calls++; return "t" }
+    override suspend fun setSchedule(taskId: String, start: LocalDate, end: LocalDate, startTime: LocalTime?, endTime: LocalTime?) { calls++ }
     override suspend fun addFocus(input: FocusInput, today: LocalDate, endTime: String) { calls++ }
     override suspend fun setSubtasks(taskId: String, titles: List<String>) { calls++ }
     override suspend fun setReminder(taskId: String, date: LocalDate?, clock: String?) { calls++ }

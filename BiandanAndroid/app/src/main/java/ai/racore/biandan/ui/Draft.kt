@@ -115,11 +115,11 @@ object ComposeLogic {
     }
     /** User-facing reason this input cannot be created, or null. Runs the same core planner the data layer uses. */
     fun problem(input: CreateTaskInput): String? = try {
-        TaskPlanner.plan(input, "1000000000000", input.listId.toIntOrNull() ?: 1); null
+        TaskPlanner.plan(input, "1000000000000", input.listId.toLongOrNull() ?: 1L); null
     } catch (e: TaskInputException) { e.message } catch (e: RecurrenceError) { e.message }
     /** Dates the saved task will occupy (same expansion the data layer stores). */
     fun occurrenceDays(input: CreateTaskInput): List<String> =
-        try { TaskPlanner.plan(input, "1000000000000", input.listId.toIntOrNull() ?: 1).occurrences.mapNotNull { it.string("startTime") } } catch (_: Exception) { emptyList() }
+        try { TaskPlanner.plan(input, "1000000000000", input.listId.toLongOrNull() ?: 1L).occurrences.mapNotNull { it.string("startTime") } } catch (_: Exception) { emptyList() }
     fun isDirty(text: String, extras: ComposeExtras, preset: NewTaskPreset, important: Boolean, urgent: Boolean, listId: String) =
         text.isNotBlank() || extras != ComposeExtras() || important != preset.important || urgent != preset.urgent || listId != preset.listId
 }

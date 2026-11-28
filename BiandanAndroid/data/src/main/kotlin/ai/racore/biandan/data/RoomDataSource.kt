@@ -95,15 +95,17 @@ class RoomDataSource(private val db: AppDatabase) : DataSource {
         patchTask(taskId, mapOf("taskTitle" to s(title), "taskContent" to s(if (remark.isEmpty() && old.subtasks.isEmpty()) "" else content)))
     }
 
-    override suspend fun addTask(input: CreateTaskInput, nowMillis: Long) {
+    override suspend fun addTask(input: CreateTaskInput, nowMillis: Long): String {
         val id1 = BusinessId.generate(nowMillis)
-        val listValue = input.listId.toIntOrNull() ?: throw TaskInputException("分类无效。")
+        // Category ids created in the app are 16-digit business ids, far beyond Int.
+        val listValue = input.listId.toLongOrNull() ?: throw TaskInputException("分类无效。")
         val plan = TaskPlanner.plan(input, id1, listValue)
         db.withTransaction {
             db.tasks().upsert(listOf(RawRecord(RecordKind.TASK, "t$id1", 1, plan.task).toTask(nowMillis)))
             db.outbox().add(OutboxPayload.create(RecordKind.TASK, "t$id1", plan.task, nowMillis))
             plan.occurrences.forEach { insertOccurrence(it, nowMillis) }
         }
+        return id1
     }
     /** Stores a new occurrence locally and queues its create (ordered after the task create). */
     private suspend fun insertOccurrence(attrs: JsonObject, now: Long) {
@@ -176,6 +178,11 @@ class RoomDataSource(private val db: AppDatabase) : DataSource {
         val o = Occurrence(e.toRaw())
         val span = o.startDate?.daysTo(o.endDate ?: o.startDate!!) ?: 0
         patchOccurrence(occurrenceId, mapOf("startTime" to s(date.iso), "endTime" to s(date.plusDays(span).iso)))
+    }
+    override suspend fun setSchedule(taskId: String, start: LocalDate, end: LocalDate, startTime: LocalTime?, endTime: LocalTime?) {
+        val window = TaskPlanner.dateWindow(start, end, startTime, endTime)
+        patchTask(taskId, window + mapOf("haveNoTime" to i(0)))
+        db.showTasks().byTask(taskId).forEach { patchOccurrence(it.id2, window) }
     }
     override suspend fun clearSchedule(taskId: String) {
         val e = db.tasks().byId1(taskId) ?: return

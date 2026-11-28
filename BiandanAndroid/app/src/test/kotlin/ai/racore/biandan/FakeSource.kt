@@ -11,6 +11,6 @@ class FakeSource {
         if (m.name == "getSnapshot") return@newProxyInstance flowOf(DataSnapshot())
         // Suspend functions get a trailing Continuation argument.
         calls += m.name; args += (a ?: emptyArray()).dropLast(1)
-        if (m.name == "createList") "id" else Unit
+        when (m.name) { "createList" -> "id"; "addTask" -> "t1"; else -> Unit }
     } as DataSource
 }

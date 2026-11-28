@@ -178,4 +178,20 @@ class RoomDataSourceWritesTest {
         ds.setLocation("300", null, null, null)
         assertEquals("", db.tasks().byId1("300")!!.toRaw().attributes!!.string("location"))
     }
+    @Test fun addTaskReturnsItsIdAndAcceptsAListCreatedInTheApp() = runBlocking {
+        val list = ds.createList("导入", 2, 1_700_000_000_000L) // 16-digit id, beyond Int
+        val input = CreateTaskInput(title = "x", listId = list); input.startDate = d
+        val id = ds.addTask(input, 1_700_000_000_500L)
+        assertEquals(id, db.tasks().byId1(id)!!.id1)
+        assertEquals(list, db.tasks().byId1(id)!!.id3)
+        assertEquals(1, db.showTasks().byTask(id).size)
+    }
+    @Test fun setScheduleMovesTaskAndOccurrenceWithClockTimes() = runBlocking {
+        ds.seed(listOf(task("400", loop = 0), occ("400", "q1", "2026-03-02")), 1L)
+        ds.setSchedule("400", LocalDate.of(2026, 3, 5)!!, LocalDate.of(2026, 3, 5)!!, LocalTime.of(14, 0), LocalTime.of(15, 30))
+        val o = db.showTasks().byId2("q1")!!.toRaw().attributes!!
+        assertEquals("2026-03-05", o.string("startTime")); assertEquals("14:00:00", o.string("validStartTime")); assertEquals("15:30:00", o.string("validEndTime"))
+        assertEquals("2026-03-05", TaskDef(db.tasks().byId1("400")!!.toRaw()).startTime)
+        assertEquals(2, db.outbox().count())
+    }
 }

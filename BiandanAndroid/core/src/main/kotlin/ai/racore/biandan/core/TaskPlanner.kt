@@ -91,7 +91,7 @@ object TaskPlanner {
      * repeat date for repeating tasks, otherwise one). [taskId] must be a valid business id; [listValue] is the
      * checked category id. A repeat rule requires an end date; a habit requires a rule.
      */
-    fun plan(input: CreateTaskInput, taskId: String, listValue: Int): TaskPlan {
+    fun plan(input: CreateTaskInput, taskId: String, listValue: Long): TaskPlan {
         val title = input.title.trim()
         if (title.isEmpty()) throw TaskInputException("请填写任务标题。")
         val subtasks = input.subtasks.map { it.trim() }
@@ -115,7 +115,7 @@ object TaskPlanner {
         task.putAll(mapOf(
             "id1" to s(taskId), "taskTitle" to s(title),
             "taskContent" to s(TaskContent(remark = input.remark, subtasks = subtasks).encoded()),
-            "id3" to n(listValue), "isCollectible" to n(0),
+            "id3" to JsonPrimitive(listValue), "isCollectible" to n(0),
             "isImportant" to n(if (input.important) 1 else 0), "isUrgency" to n(if (input.urgent) 1 else 0),
             "isLoop" to n(0), "haveNoTime" to n(if (undated) 1 else 0), "unitTimeNumber" to n(goal),
             "loopSet" to n(0), "loopBaseNumber" to n(1), "loopUnit" to n(0), "loopDate" to s(""), "duration" to n(0),
