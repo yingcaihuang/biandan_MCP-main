@@ -125,3 +125,9 @@ See "Decisions needed from the user" in `research/login-sync.md` (login option, 
 - 真实数据下的通知、闹钟、前台服务、小组件需用户在真机逐项确认（见 `REAL_DATA_TESTING.md`）。
 ### 新假设
 - 下拉刷新只在清单和打卡页启用；刘海横屏未实测。
+
+## M7 Account avatar and nickname
+- Root cause: the sign-in only kept the id_token nickname in memory and dropped `picture`; nothing was saved, and no avatar was ever requested. After a restart the account name fell back to the literal "华为账号", so the top-bar circle drew its first character "华" on the orange gradient. The avatar spot was text only and never loaded an image.
+- Fix: `AccountProfiles`/`AccountProfileClient` (network) parse id_token and call the read-only `GOpen.User.getInfo` (POST form `access_token` + `getNickName=1`, same as macOS) through `HttpTransport`; https-only avatar URLs. `ProfileStore` persists nickname + avatar URL (no tokens), cleared on sign-out. `Session.refreshProfile` runs after login, on resume when nothing is saved, the avatar is missing, or the last lookup is over 24 h old; failures are silent. This also repairs accounts upgraded from older builds without a new login.
+- Display: reusable `AccountAvatar` (circle, thin outline, OkHttp download + sampled `BitmapFactory` decode, memory + `cacheDir/avatars/<sha256(url)>` cache, cleared on sign-out; no new library). Fallback is the nickname's first character on orange, "便" if there is no account info. Used in the top bar (all tabs, tablet) and the settings account card. The drawer has no avatar.
+- Tests: network `AccountProfilesTest` (MockWebServer), app `AvatarTest` (cache key, https rule, sample size, initial, refresh rule, persist/clear). Screenshots in `android-screenshots/m7-avatar/` (debug demo with a made-up local picture vs. fallback).
