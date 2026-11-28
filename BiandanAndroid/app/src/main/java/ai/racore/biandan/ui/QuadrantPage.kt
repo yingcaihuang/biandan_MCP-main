@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -176,6 +177,7 @@ private fun QuadrantRow(
         Spacer(Modifier.width(6.dp))
         Text(item.task.taskTitle, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
         if (item.task.hasTimeReminder) Icon(Icons.Filled.Notifications, null, tint = InkSecondary, modifier = Modifier.size(14.dp))
+        Icon(Icons.Filled.MoreHoriz, "更多", tint = InkSecondary, modifier = Modifier.padding(start = 4.dp).size(24.dp).clip(CircleShape).clickable { st.panelId = item.id })
     }
 }
 

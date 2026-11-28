@@ -90,37 +90,42 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
 }
 
 private val ActionWidth = 64.dp
-private const val ActionCount = 3
-
+private const val LeftActionCount = 3 // revealed by swiping left: 删除 / 收藏 / 更多
 @Composable
 fun ItemCard(st: AppState, item: OccurrenceItem) {
     val density = LocalDensity.current
-    val maxPx = with(density) { (ActionWidth * ActionCount).toPx() }
+    val pending = item.status == OccurrenceStatus.PENDING
+    val leftMax = with(density) { (ActionWidth * LeftActionCount).toPx() }
+    val rightMax = with(density) { (ActionWidth * if (pending) 2 else 1).toPx() } // revealed by swiping right: 完成 (+ 放弃)
     var offset by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
-    val animated by animateFloatAsState(if (dragging) offset else offset, label = "swipe")
+    var deleting by remember { mutableStateOf(false) }
+    val animated by animateFloatAsState(offset, label = "swipe")
     val target = if (dragging) offset else animated
     Box(Modifier.fillMaxWidth()) {
-        // actions revealed by a left swipe
-        Row(Modifier.matchParentSize().padding(vertical = 2.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            SwipeAction(Icons.Filled.Check, "完成", Color(0xFF4CAF50)) { st.toggleDone(item); offset = 0f }
+        if (offset > 0f) Row(Modifier.matchParentSize().padding(vertical = 2.dp), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
+            SwipeAction(Icons.Filled.Check, if (item.status == OccurrenceStatus.COMPLETED) "撤销" else "完成", Color(0xFF4CAF50)) { st.toggleDone(item); st.buzz(); offset = 0f }
+            if (pending) SwipeAction(Icons.Filled.Block, "放弃", InkSecondary) { st.abandon(item); offset = 0f }
+        }
+        if (offset < 0f) Row(Modifier.matchParentSize().padding(vertical = 2.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            SwipeAction(Icons.Filled.Delete, "删除", DangerRed) { deleting = true; offset = 0f }
             SwipeAction(if (item.task.collected) Icons.Filled.Star else Icons.Outlined.StarOutline, "收藏", Color(0xFFF5A623)) { st.toggleCollected(item); offset = 0f }
-            SwipeAction(Icons.Filled.MoreHoriz, "更多", InkSecondary) { st.detailId = item.id; offset = 0f }
+            SwipeAction(Icons.Filled.MoreHoriz, "更多", InkSecondary) { st.panelId = item.id; offset = 0f }
         }
         Surface(
             shape = RoundedCornerShape(28.dp), color = CardColor, border = BorderStroke(1.dp, OutlineColor),
             modifier = Modifier.fillMaxWidth().offset { IntOffset(target.roundToInt(), 0) }
                 .draggable(
                     orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { d -> offset = (offset + d).coerceIn(-maxPx, 0f) },
+                    state = rememberDraggableState { d -> offset = (offset + d).coerceIn(-leftMax, rightMax) },
                     onDragStarted = { dragging = true },
-                    onDragStopped = { dragging = false; offset = if (offset < -maxPx / 2) -maxPx else 0f },
+                    onDragStopped = { dragging = false; offset = if (offset < -leftMax / 2) -leftMax else if (offset > rightMax / 2) rightMax else 0f },
                 )
                 .clickable { if (offset != 0f) offset = 0f else st.detailId = item.id },
         ) { CardBody(st, item) }
     }
+    if (deleting) DeleteDialog(st, item, onDismiss = { deleting = false }, onDeleted = {})
 }
-
 @Composable
 private fun SwipeAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
     Column(
@@ -141,12 +146,13 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
     val done = item.status == OccurrenceStatus.COMPLETED
     val overdue = item.isOverdue(st.today)
     var menu by remember { mutableStateOf(false) }
+    var dates by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 Modifier.padding(top = 2.dp).size(30.dp).clip(CircleShape)
                     .background(if (done) color else Color.Transparent)
-                    .then(Modifier.clickable { if (item.progress.targetCount > 1 && !done) st.progress(item) else st.toggleDone(item) }),
+                    .then(Modifier.clickable { if (item.progress.targetCount > 1 && !done) st.progress(item) else { st.toggleDone(item); if (!done) st.buzz() } }),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(Modifier.fillMaxSize()) { drawCircle(color, style = Stroke(2.5.dp.toPx())) }
@@ -184,7 +190,21 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            RoundIcon(Icons.Outlined.CalendarMonth, "改期到明天", BiandanAccent) { st.reschedule(item.task.id1, st.today.plusDays(1)) }
+            Box {
+                RoundIcon(Icons.Outlined.CalendarMonth, "改期", if (item.task.undated) InkSecondary else BiandanAccent) { dates = true }
+                DropdownMenu(dates, { dates = false }) {
+                    QuickDates.available(item, st.today).forEach { c ->
+                        DropdownMenuItem(
+                            text = { Text(c.title + if (item.task.isRepeating) "（只改这一次）" else "") },
+                            onClick = {
+                                val date = QuickDates.date(c, st.today)
+                                if (date == null) st.clearSchedule(item.task.id1) else st.rescheduleItem(item, date)
+                                dates = false
+                            },
+                        )
+                    }
+                }
+            }
             Box {
                 RoundIcon(Icons.Outlined.FolderOpen, "分类", InkSecondary) { menu = true }
                 DropdownMenu(menu, { menu = false }) {
@@ -198,7 +218,7 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
                 }
             }
             RoundIcon(if (item.task.collected) Icons.Filled.Star else Icons.Outlined.StarOutline, "收藏", if (item.task.collected) Color(0xFFF5A623) else InkSecondary) { st.toggleCollected(item) }
-            RoundIcon(Icons.Filled.MoreHoriz, "更多", InkSecondary) { st.detailId = item.id }
+            RoundIcon(Icons.Filled.MoreHoriz, "更多", InkSecondary) { st.panelId = item.id }
         }
     }
 }
