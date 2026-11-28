@@ -44,3 +44,4 @@
 - 其余已知差异见上文「与参考图的差异」。
 
 添加待办、待办详情、设置页的重做见 [ios-compose-edit-settings.md](ios-compose-edit-settings.md)。
+清单 / 日历 / 四象限的修复与智能添加见 [ios-fixes-and-smart-add.md](ios-fixes-and-smart-add.md)。

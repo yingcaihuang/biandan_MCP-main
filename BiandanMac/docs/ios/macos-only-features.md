@@ -57,7 +57,7 @@
 - 工程由 XcodeGen 生成：`cd BiandanMac/iOS && xcodegen generate`，产物 `Biandan.xcodeproj` 不提交。
 - 构建：`xcodebuild -project Biandan.xcodeproj -scheme BiandanIOS -destination 'platform=iOS Simulator,name=iPhone 17 Pro' CODE_SIGNING_ALLOWED=NO build`；测试把 `build` 换成 `test`。
 - iOS 工程直接编译 `Sources/BiandanMac`，只依赖 GRDB；`MCP/**` 与 `App/AppModel+MCP.swift` 在 `iOS/project.yml` 中排除，其余 macOS 专属代码用 `#if os(macOS)` 隔离。
-- iOS 测试 353 个（1 个跳过），macOS 测试 424 个。以下测试文件只在 macOS 运行，已在 `iOS/project.yml` 排除：
+- iOS 测试 408 个（1 个跳过），macOS 测试 424 个。以下测试文件只在 macOS 运行，已在 `iOS/project.yml` 排除：
   - 依赖 AppKit / Carbon：BrandIconTests、ContextMenuRouterTests、GlobalHotKeyTests、HelperViewHitTestTests、MenuRenderTests、PickerRenderTests、ProgressPaletteTests、TimelineConflictTests、TimelineLayoutTests
   - 依赖 MCP 服务：MCPBatchDeleteTests、MCPHTTPServerTests、MCPTests
   - 被测类型在 macOS 专属文件里：AppUpdateStatusTests、CaptureTimingTests、OnboardingTests、PreviewPlacementTests、TextRecognizerStripTests
@@ -73,7 +73,7 @@
 ## 未解决 / 已知限制
 - OAuth 回跳：已登记的回调是官网地址 `https://www.biandangroup.com/#/biandan_online`。官网中转页能否跳转到 `biandan://` 不在本仓库内（BiandanAPI 不可修改），目前以粘贴回调链接作为可用路径，未用真实华为账号验证。
 - 没有 iOS 小组件；iOS 版未配置签名与 App Group（模拟器用 `CODE_SIGNING_ALLOWED=NO`），真机需自行配置。
-- 没有截屏 / OCR 识别日程、悬浮球、全局快速添加、菜单栏。
+- 没有截屏 / OCR 识别日程、悬浮球、全局快速添加、菜单栏。文字智能添加（规则 / AI / 决策模型）已移植到 iOS，见 [ios-fixes-and-smart-add.md](ios-fixes-and-smart-add.md)。
 - 日历、详情为简化版；四象限、专注、习惯、统计、导入、冲突等页面尚未做 iOS 版。
-- `FoundationModels` 相关代码在 `#if canImport(FoundationModels)` 内，iOS 17–25 上不可用。
+- `FoundationModels` 相关代码在 `#if canImport(FoundationModels)` 内，iOS 17–25 上不可用；iOS 26 真机可用端侧模型，模拟器回退到规则识别。
 - 模拟器名称可能显示为 `iPhone 17 Pro (26)`，此时 `-destination` 请用 `id=<UDID>`。
