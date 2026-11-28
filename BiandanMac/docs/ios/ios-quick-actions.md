@@ -1,0 +1,88 @@
+# iOS / iPadOS 待办快捷操作（行内图标、左右滑、快捷操作面板）
+分支 `feature/ios-ipados`。需求：清单里每条待办（不论什么状态）都有一排小按钮方便快速操作；单条待办支持左滑出快捷操作，放不下的用「…」打开。
+只改 iOS 目录（`BiandanMac/iOS`），macOS 界面、共享核心与 `BiandanAPI` 不动。
+
+代码位置：
+- `iOS/Sources/IOSQuickActions.swift`：操作枚举 `IOSQuickAction`、可用性规则 `IOSQuickActionRules`（纯函数，有单测）、执行器 `LiveQuickActionRunner` / `DemoQuickActionRunner`（Debug 演示模式只改本地快照）、环境值 `iosQuickActionRunner`。
+- `iOS/Sources/IOSQuickActionViews.swift`：行内按钮条 `IOSRowActionBar`、面板 `IOSQuickActionPanel`、修饰器 `iosQuickActions(item, mode:)`。
+- `iOS/Tests/IOSQuickActionTests.swift`：规则与演示执行器测试。
+
+## 功能映射表
+| 操作 | 核心 API | 放在哪里 | 说明 |
+|---|---|---|---|
+| 完成 / 撤销完成 / 恢复 | `AppModel.toggleCompletion` | 右滑（可整行滑到底）、面板 | 按状态三态切换；行首圆圈照旧可点 |
+| 放弃本次 | `AppModel.abandon` | 右滑（仅待办中）、面板 | |
+| 改期：今天 / 明天 / 下周一 | `AppModel.rescheduleKeepingSpan` | 行内日历图标（系统菜单）、面板 | 保留时长与时刻；重复任务只改这一次，标题带「（只改这一次）」；与当前开始日相同的选项不显示 |
+| 清除日期（无日期） | `AppModel.clearSchedule` | 行内日历菜单、面板 | 仅非重复且已有日期 |
+| 移到象限 | `AppModel.moveToQuadrant` | 面板（四色块，当前打勾） | |
+| 移到分类 | `AppModel.moveTask` | 行内文件夹图标（系统菜单）、面板 | 当前分类打勾；面板末行「新建分类…」复用 `IOSAddListSheet` |
+| 收藏 / 取消收藏 | `AppModel.updateTask(collected:)` | 行内星标、左滑、面板 | 已收藏显示实心橙色星 |
+| 番茄钟 15/25/45/60 分钟 | `AppModel.startPomodoro(minutes:item:)` | 面板 | 仅待办中且已登录 |
+| 重复规则 | 详情页「时间/重复」区（`updateRecurrence`） | 面板 | 打开详情并展开时间区（`IOSTaskDetailView(openTime:)`、环境值 `iosOpenRepeat`），不另写规则编辑器 |
+| 复制标题 | `PlatformActions.copyToPasteboard` | 面板 | |
+| 删除 | `model.deleteRequest` → 根视图 `DeleteTaskSheet` | 左滑（红色，不可整行滑到底）、面板 | 重复任务在删除弹窗里选范围 |
+| 失败提示 | `model.operationError` | 根视图 alert；面板内 `.iosOperationAlert()` | |
+
+## 行内 / 滑动 / 面板的分配
+- **行内 4 个图标**（卡片底部右对齐，可见 28pt 圆形，点击区 44×44）：改期、移到分类、收藏、更多（打开面板）。iPhone 卡片宽约 330pt，4 个已是上限，所以象限和番茄钟不放行内。改期图标在有日期时为橙色。点图标不会进入详情；点卡片其余地方照旧进详情。
+- **右滑**：完成 / 撤销完成 / 恢复（绿色，可整行滑到底），待办中再加灰色「放弃」。
+- **左滑**：删除（红）、收藏 / 取消收藏（橙）、更多（灰，打开面板）。删除不允许整行滑到底，避免误删。
+- **面板**（参考图 2 的顺序）：标题 + 时间摘要 → 完成本次 / 放弃本次（已完成换成「撤销完成」，已放弃换成「恢复」）→ 改期 → 移到象限 → 移到分类 → 番茄钟 → 底部四钮（收藏、重复规则、复制标题、删除）。iPad 为 popover（箭头指向该行）；iPhone 自动变为半屏 sheet（`.presentationCompactAdaptation(.sheet)`，medium / large 两档）。
+
+## 可用性规则
+| 状态 | 状态操作 | 其余 |
+|---|---|---|
+| 待办中 | 完成、放弃 | 改期、象限、分类、收藏、重复规则、复制标题、删除、番茄钟（需登录） |
+| 已完成 | 撤销完成 | 改期、象限、分类、收藏、重复规则、复制标题、删除 |
+| 已放弃 | 恢复 | 同上 |
+
+「清除日期」仅 `!isRepeating && !undated`。与 macOS 的差别：macOS 对非待办中的项隐藏改期 / 象限，iOS 按需求对所有状态都开放（核心 API 没有状态限制）。
+
+## 每页取舍
+| 页面 | 行内图标 | 左右滑 | 面板 | 说明 |
+|---|---|---|---|---|
+| iPhone 清单页 `IOSListPage` | 有 | 有 | sheet | 列表从 `ScrollView + LazyVStack` 改为 `List`（`swipeActions` 只在 `List` 里生效）；保留下拉刷新、FAB、底部留白 |
+| iPhone 日历页当天列表 `IOSCalendarPage` | 有 | 有 | sheet | 同上改 `List` |
+| iPad 内容栏 `IOSOccurrenceList` | 有 | 有 | popover | 行内按钮不影响 `List(selection:)` 点选 |
+| iPad 日历 `IOSCalendarView` | 有 | 有 | popover | |
+| 四象限 `IOSQuadrantPage` | 无 | 无 | 长按打开 | 象限格窄且是 ScrollView，只做长按 |
+
+## 与 macOS 的剩余差异
+- 没有「稍后 / 提醒延后」：核心没有这个操作。参考图里的时钟图标对应 macOS 的番茄钟，iOS 放在面板里。
+- 象限、番茄钟不在行内，只在面板里。
+- iOS 暂无撤销入口：各 API 内部会登记撤销，但 iOS 没有设置 `model.undoManager`，所以登记不生效。
+- 任意日期改期走详情页；快捷操作只提供今天 / 明天 / 下周一 / 无日期。
+- 重复规则通过详情页的时间区编辑，没有 macOS 的 `RecurrenceSheet` 大弹窗。
+
+## 截图
+演示数据（`BIANDAN_IOS_DEMO=1`），截图在 `docs/ios/screenshots/quick-actions/`：
+
+| 文件 | 内容 |
+|---|---|
+| `iphone17pro-rows.png` | iPhone 17 Pro 日历页当天列表，每行底部 4 个图标 |
+| `iphone17pro-panel.png` | iPhone 快捷操作面板（半屏 sheet，重复任务显示「只改这一次」） |
+| `ipad13-rows.png` | iPad 13 日历栏，每行 4 个图标 |
+| `ipad13-panel.png` | iPad 快捷操作面板（popover，含番茄钟与底部四钮） |
+
+![iPhone 行内图标](screenshots/quick-actions/iphone17pro-rows.png)
+![iPhone 面板](screenshots/quick-actions/iphone17pro-panel.png)
+![iPad 行内图标](screenshots/quick-actions/ipad13-rows.png)
+![iPad popover](screenshots/quick-actions/ipad13-panel.png)
+
+截图用的 Debug 预置：`BIANDAN_IOS_SHEET=quick-panel` 时，第一个出现 `onAppear` 的行在 1 秒后自动打开面板（仅 `#if DEBUG` 且演示模式）。`List` 的行出现顺序不固定，所以打开的不一定是第一行。复现：
+
+```sh
+SIMCTL_CHILD_BIANDAN_IOS_DEMO=1 SIMCTL_CHILD_BIANDAN_IOS_TAB=1 xcrun simctl launch <udid> ai.racore.Biandan.ios
+SIMCTL_CHILD_BIANDAN_IOS_DEMO=1 SIMCTL_CHILD_BIANDAN_IOS_TAB=0 SIMCTL_CHILD_BIANDAN_IOS_SHEET=quick-panel xcrun simctl launch <udid> ai.racore.Biandan.ios
+xcrun simctl io <udid> screenshot out.png
+```
+
+## 验证记录
+- `cd BiandanMac && swift build && swift test`：424 个测试，1 个跳过，0 失败（macOS 无回归）。
+- `cd BiandanMac/iOS && xcodegen generate && xcodebuild … test`，iPhone 17 Pro（`3AC77839-…`）与 iPad 13（`6E62D45B-…`）同一次运行：每台 387 个测试通过、1 个跳过、0 失败，`TEST SUCCEEDED`。
+- 两台模拟器演示模式截图已人工查看：行内 4 个图标在所有行显示；iPhone 面板为半屏 sheet，iPad 面板为指向行的 popover；重复任务改期标题带「只改这一次」，非重复任务显示「无日期」选项。
+
+## 未做 / 未验证
+- 没有左滑展开的截图：`simctl` 不能模拟手势，SwiftUI 也没有以代码展开 `swipeActions` 的接口；要截图需另加 XCUITest 目标，本次按计划不加。左滑 / 右滑按钮集合由 `IOSQuickActionTests` 的规则测试覆盖，实际手势需真机或模拟器手动确认。
+- 四象限长按、行内系统菜单（改期 / 分类）的展开状态未截图，未经人工视觉确认。
+- 演示模式下执行器只改本地快照，真实账号下的写入走核心 API，未在真实账号上手动验证。
