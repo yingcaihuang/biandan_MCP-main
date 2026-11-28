@@ -46,4 +46,28 @@ class HabitStatsTest {
         val shown = OverdueFilter.apply(all, SidebarItem.All, today)
         assertEquals(listOf("h-21", "g-25"), shown.map { it.id })
     }
+    @Test fun streakTitleFollowsUnitAndDotsCoverFourteenDays() {
+        val h = summaries().first { it.id == "h" }
+        assertEquals("连续天数", h.streakTitle)
+        assertFalse(h.checkedToday)
+        val dots = h.recentDots(today)
+        assertEquals(HabitSummary.DOT_DAYS, dots.size)
+        assertEquals(today, dots.last().day)
+        assertTrue(dots.last().isToday)
+        assertEquals(today.plusDays(-13), dots.first().day)
+        // 11-08..11-20 done (13 days), today (21) still open.
+        assertEquals(listOf(true), dots.take(1).map { it.checked })
+        assertEquals(13, dots.count { it.checked })
+        assertFalse(dots.last().checked)
+        assertEquals(1, dots.count { it.isToday })
+    }
+    @Test fun checkedTodayWhenCurrentCompleted() {
+        val occ = (19..21).map { day("h", it, done = true) }
+        val s = HabitStats.summaries(DataSnapshot(tasks = listOf(habit("h")), occurrences = occ)
+            .items(OccurrenceQuery(habit = true, status = QueryStatus.ALL)), today).single()
+        assertTrue(s.checkedToday)
+        assertFalse(s.needsCheckIn)
+        assertEquals(3, s.streak)
+        assertTrue(s.recentDots(today).last().checked)
+    }
 }

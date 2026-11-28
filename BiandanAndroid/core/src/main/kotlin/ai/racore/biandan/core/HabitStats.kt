@@ -15,7 +15,14 @@ class HabitSummary(
     val total: Int get() = records.size
     val checkedToday: Boolean get() = current?.status == OccurrenceStatus.COMPLETED
     val needsCheckIn: Boolean get() = current?.status == OccurrenceStatus.PENDING
+    /** 「连续天数」「连续周数」「连续次数」… */
+    val streakTitle: String get() = "连续" + unit + "数"
+    /** Recent check-in dots, oldest first, ending with today (iOS habit card shows 14). */
+    fun recentDots(today: LocalDate, days: Int = DOT_DAYS): List<HabitDot> =
+        (days - 1 downTo 0).map { offset -> today.plusDays(-offset).let { HabitDot(it, it in checkedDays, offset == 0) } }
+    companion object { const val DOT_DAYS = 14 }
 }
+data class HabitDot(val day: LocalDate, val checked: Boolean, val isToday: Boolean)
 object HabitStats {
     fun summaries(items: List<OccurrenceItem>, today: LocalDate): List<HabitSummary> =
         items.filter { it.task.isHabit }.groupBy { it.task.id1 }.values.map { rows ->

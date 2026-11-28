@@ -120,6 +120,8 @@ class TaskDef(record: RawRecord) {
     val quadrant: Quadrant get() = Quadrant.of(important, urgent)
     val startDate: LocalDate? get() = LocalDate.parse(startTime)
     val endDate: LocalDate? get() = LocalDate.parse(endTime)
+    val startClock: LocalTime? get() = LocalTime.parse(validStartTime)
+    val endClock: LocalTime? get() = LocalTime.parse(validEndTime)
     val hasTimeReminder: Boolean get() = remindFlags.time
     val hasLocationReminder: Boolean get() = remindFlags.location
     val hasCoordinate: Boolean get() = !(latitude == -1.0 && longitude == -1.0)
@@ -158,6 +160,8 @@ class Occurrence(record: RawRecord) {
     val completedDate: LocalDate? get() = completedAt?.let { LocalDate.parse(it.take(10)) }
     val startDate: LocalDate? get() = LocalDate.parse(startTime)
     val endDate: LocalDate? get() = LocalDate.parse(endTime)
+    val startClock: LocalTime? get() = LocalTime.parse(validStartTime)
+    val endClock: LocalTime? get() = LocalTime.parse(validEndTime)
 
     fun progress(goal: TaskGoal) = OccurrenceProgress.of(completedCount, goal)
 
