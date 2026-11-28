@@ -50,6 +50,8 @@ targets:
         BiandanURLScheme: biandan
         NSCalendarsFullAccessUsageDescription: 便单需要读取系统日历，以便导入日程。
         NSCalendarsUsageDescription: 便单需要读取系统日历，以便导入日程。
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.racore.Biandan.ios
