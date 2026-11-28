@@ -22,3 +22,11 @@ Native Kotlin + Compose + Material3; Room; AMap as interface only; fake login; n
 - `scripts/build.sh` and `scripts/test.sh`: BUILD SUCCESSFUL. Screenshots in `android-screenshots/m1-shell/` with README of differences.
 - AVD `biandan_tablet` created (pixel_tablet, android-35 google_apis arm64).
 - Added `material-icons-extended` to ui-theme (large; consider trimming later).
+## M2 domain core and golden tests (FEAT-003): done
+- Specs: `docs/android/spec/*.md` (models, codecs, recurrence, quick-add, views-and-counts, stats-timeline, pomodoro) with Swift source references.
+- Core in `BiandanAndroid/core` (package `ai.racore.biandan.core`), pure Kotlin, time injected by caller.
+- `./gradlew :core:test` and `./gradlew test`: BUILD SUCCESSFUL, 25 tests, 0 failures. `./gradlew assembleDebug`: BUILD SUCCESSFUL.
+- Golden cases passing per key (golden.json copied to `core/src/test/resources`): content_decode 15/15, content_encode 5/5, occurrence_ids 4/4, progress 11/11, recurrence 32/32, rules 19/19, form 1/1, pkce 3/3. `source` is a provenance string (Python zip name), asserted non-empty only; Swift does not test it either.
+- QuickAdd: 52 parse cases in `BiandanAndroid/tools/quickadd-cases.json` (hand-ported from QuickAddParsingTests/QuickAddTests) plus 6 input()/number() tests; all pass. Stats 3 tests (ported StatsTests) + 1 counts/overdue/drawer test; Pomodoro 4 tests.
+- Unfinished (not needed by any golden case): HabitStats, ScheduleConflict, TimelineLayout/DayAgendaLayout, HolidayUpdater remote years, `RawRecord.normalize`, QuickAddAI, solar terms.
+- Deviation: the counts/overdue/drawer test has no Swift counterpart; its expected values were derived by reading the Swift code, not run against Swift.
