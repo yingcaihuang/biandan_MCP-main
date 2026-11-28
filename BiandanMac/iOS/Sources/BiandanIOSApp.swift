@@ -36,6 +36,8 @@ struct BiandanIOSApp: App {
             if IOSDemo.isEnabled { return } // 示例数据不联网同步，否则会因无凭据被登出
             #endif
             model.appBecameActive()
+            // iOS 没有常驻进程：回到前台时，按每个来源自己的周期补同步到期的导入来源。
+            Task { await model.syncDueImportSources() }
         }
     }
 }
