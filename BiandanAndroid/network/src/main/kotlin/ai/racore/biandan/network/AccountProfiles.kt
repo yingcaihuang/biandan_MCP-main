@@ -21,13 +21,23 @@ object AccountProfiles {
 }
 /** Swift: AccountProfileFetcher. A read-only query; the token travels in the form body and is never logged. */
 class AccountProfileClient(
-    private val transport: HttpTransport = HttpTransport(),
+    private val transport: HttpTransport = HttpTransport(diag = { AvatarDiag.log("getInfo $it") }),
     private val url: String = OAuthConfig.USER_INFO_URL,
 ) {
     /** Returns null when the account has no display name. Throws [CloudException] on transport or status errors. */
     fun fetch(accessToken: String): AccountProfile? {
         val form = "access_token=" + java.net.URLEncoder.encode(accessToken, "UTF-8") + "&getNickName=1"
-        val reply = transport.requestJson("POST", url, mapOf("Accept" to "application/json"), form, "application/x-www-form-urlencoded")
+        AvatarDiag.log("getInfo start")
+        val reply = try {
+            transport.requestJson("POST", url, mapOf("Accept" to "application/json"), form, "application/x-www-form-urlencoded")
+        } catch (e: Exception) {
+            AvatarDiag.log("getInfo failed " + AvatarDiag.describe(e))
+            throw e
+        }
+        val raw = reply.string("headPictureURL")
+        val kept = AccountProfiles.httpsOnly(raw)
+        AvatarDiag.log("getInfo hasDisplayName=${reply.containsKey("displayName")} hasHeadPictureURL=${reply.containsKey("headPictureURL")} " +
+            "origin=${AvatarDiag.origin(raw)} httpsOnlyDropped=${raw != null && kept == null}")
         return AccountProfiles.fromUserInfo(reply)
     }
 }

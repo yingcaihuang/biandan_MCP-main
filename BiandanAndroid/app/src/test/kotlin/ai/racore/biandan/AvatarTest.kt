@@ -60,4 +60,14 @@ class AvatarTest {
         assertNull(reopened.load()); assertEquals(0L, reopened.checkedAt())
         assertTrue(mem.s.isEmpty())
     }
+    @Test fun readUpToReturnsShortBodiesInsteadOfEndOfFile() {
+        // Regression: the body was read with BufferedSource.readByteArray(limit), which throws EOFException for any
+        // image smaller than the limit, so no avatar was ever shown on Android.
+        val src = okio.Buffer().write(ByteArray(5623) { 1 })
+        assertEquals(5623, AvatarCache.readUpTo(src, AvatarCache.MAX_BYTES + 1).size)
+    }
+    @Test fun readUpToStopsAtTheLimit() {
+        val src = okio.Buffer().write(ByteArray(30_000))
+        assertTrue(AvatarCache.readUpTo(src, 9_000).size in 9_000..16_384)
+    }
 }

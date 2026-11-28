@@ -72,6 +72,10 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
     var login by mutableStateOf<LoginState>(LoginState.Idle); private set
     val demoAllowed: Boolean get() = BuildConfig.SEED_DEMO
     init {
+        if (BuildConfig.DEBUG) ai.racore.biandan.network.AvatarDiag.sink = { m ->
+            android.util.Log.d("BiandanAvatar", m)
+            if (m.contains("failed") || m.contains("decoded=null") || m.contains("httpsOnlyDropped=true")) lastError = "头像：" + m.take(160)
+        }
         controller.onChange = { login = it }
         scope.launch { writeSwitch.enabled.collect { writesCached = it } }
         switchTo(when {
@@ -195,7 +199,8 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
                 } else if (mode == Mode.Real) saved?.let { profileStore.save(it) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                lastError = "头像资料：" + ai.racore.biandan.network.AvatarDiag.describe(e)
             } finally { profileFetching = false }
         }
     }

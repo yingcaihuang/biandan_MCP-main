@@ -18,8 +18,9 @@ class AvatarCache(context: Context, private val client: OkHttpClient = ai.racore
         val file = File(dir, key)
         val bytes = try {
             if (file.isFile) file.readBytes() else download(url)?.also { dir.mkdirs(); file.writeBytes(it) }
-        } catch (e: Exception) { null } ?: return null
+        } catch (e: Exception) { ai.racore.biandan.network.AvatarDiag.log("image failed " + ai.racore.biandan.network.AvatarDiag.describe(e)); null } ?: return null
         val bitmap = decode(bytes, targetPx)
+        ai.racore.biandan.network.AvatarDiag.log("image bytes=${bytes.size} decoded=${bitmap?.let { "${it.width}x${it.height}" } ?: "null"}")
         if (bitmap == null) { file.delete(); return null }
         memory.put("$key@$targetPx", bitmap)
         return bitmap
@@ -27,19 +28,22 @@ class AvatarCache(context: Context, private val client: OkHttpClient = ai.racore
     fun clear() { memory.evictAll(); dir.deleteRecursively() }
     private fun download(url: String): ByteArray? {
         client.newCall(Request.Builder().url(url).header("Accept", "image/*").build()).execute().use { r ->
+            val chain = generateSequence(r) { it.priorResponse }.toList().reversed().joinToString(" -> ") { "${it.code} ${ai.racore.biandan.network.AvatarDiag.origin(it.request.url.toString())}" }
+            ai.racore.biandan.network.AvatarDiag.log("image http chain=$chain type=${r.header("Content-Type")} location=${ai.racore.biandan.network.AvatarDiag.origin(r.header("Location"))} len=${r.body?.contentLength()}")
             if (!r.isSuccessful) return null
             val body = r.body ?: return null
             if (body.contentLength() > MAX_BYTES) return null
-            val data = body.source().readByteArray(MAX_BYTES + 1)
+            val data = readUpTo(body.source(), MAX_BYTES + 1)
             return data.takeIf { it.size <= MAX_BYTES }
         }
     }
-    private fun okio.BufferedSource.readByteArray(limit: Long): ByteArray {
+    companion object {
+    /** At most [limit] bytes. (A BufferedSource.readByteArray(Long) extension would be shadowed by the member that demands exactly that many.) */
+    fun readUpTo(source: okio.BufferedSource, limit: Long): ByteArray {
         val buf = okio.Buffer()
-        while (buf.size < limit && read(buf, 8192) != -1L) { }
+        while (buf.size < limit && source.read(buf, 8192) != -1L) { }
         return buf.readByteArray()
     }
-    companion object {
         const val MAX_BYTES = 4L * 1024 * 1024
         fun isAllowed(url: String) = ai.racore.biandan.network.AccountProfiles.httpsOnly(url) != null
         /** File name for the disk cache: SHA-256 of the URL, so the URL itself never appears on disk. */

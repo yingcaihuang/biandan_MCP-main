@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
  * Swift: Cloud/HTTPTransport.swift. No redirects (3xx is a failure), no cache, no cookies, JSON in and out.
  * Errors carry a status, the `reauthorization_required` code and Retry-After; messages never contain URLs or bodies.
  */
-class HttpTransport(private val client: OkHttpClient = defaultClient()) {
+class HttpTransport(private val client: OkHttpClient = defaultClient(), private val diag: ((String) -> Unit)? = null) {
 
     fun requestJson(
         method: String,
@@ -46,6 +46,7 @@ class HttpTransport(private val client: OkHttpClient = defaultClient()) {
             val text = try { r.body?.string().orEmpty() } catch (e: IOException) {
                 throw CloudException("$method: connection dropped", isNetwork = true)
             }
+            diag?.invoke("http status=${r.code}")
             if (r.code !in 200..299) {
                 var code: String? = null
                 if (r.code == 401) {
@@ -59,6 +60,7 @@ class HttpTransport(private val client: OkHttpClient = defaultClient()) {
             }
             if (text.isEmpty()) return JsonObject(emptyMap())
             val obj = Jsons.parseObject(text) ?: throw CloudException("the service returned invalid JSON")
+            diag?.invoke("json keys=" + obj.keys.sorted().joinToString(",") { AvatarDiag.safe(it) })
             if (obj["errors"]?.isTruthy() == true || obj["error"]?.isTruthy() == true) {
                 throw CloudException("the service returned an error or an unexpected response")
             }
