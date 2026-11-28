@@ -351,6 +351,15 @@ private struct IOSQuickActionsModifier: ViewModifier {
                 IOSQuickActionPanel(item: item) { showPanel = false }
                     .environment(model)
             }
+            .task {
+                #if DEBUG
+                // 仅 Debug：BIANDAN_IOS_SHEET=quick-panel 时，第一个出现的行自动打开快捷操作面板（截图用）。
+                if mode == .full, IOSLaunchSheet.current == "quick-panel", IOSQuickPanelPreset.claim(item.id) {
+                    try? await Task.sleep(for: .seconds(1))
+                    showPanel = true
+                }
+                #endif
+            }
         if mode == .full {
             base
                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -412,3 +421,14 @@ private struct IOSQuickActionsModifier: ViewModifier {
         }
     }
 }
+
+#if DEBUG
+enum IOSQuickPanelPreset {
+    private static var claimedID: String?
+    /// 第一个出现的行记下自己的 id；该行被重建时仍可再次打开。
+    @MainActor static func claim(_ id: String) -> Bool {
+        if claimedID == nil { claimedID = id }
+        return claimedID == id
+    }
+}
+#endif
