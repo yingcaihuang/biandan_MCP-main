@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "BiandanAndroid"
-include(":app", ":core", ":data", ":ui-theme")
+include(":app", ":core", ":data", ":ui-theme", ":network")
