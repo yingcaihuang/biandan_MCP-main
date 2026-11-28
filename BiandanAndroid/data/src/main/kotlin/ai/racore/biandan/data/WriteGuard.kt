@@ -54,4 +54,9 @@ class SwitchingDataSource(
     override suspend fun updateText(taskId: String, title: String, remark: String) = target().updateText(taskId, title, remark)
     override suspend fun addTask(input: CreateTaskInput, nowMillis: Long) = target().addTask(input, nowMillis)
     override suspend fun addFocus(input: FocusInput, today: LocalDate, endTime: String) = target().addFocus(input, today, endTime)
+    override suspend fun setSubtasks(taskId: String, titles: List<String>) = target().setSubtasks(taskId, titles)
+    override suspend fun setReminder(taskId: String, date: LocalDate?, clock: String?) = target().setReminder(taskId, date, clock)
+    override suspend fun deleteTask(taskId: String, scope: DeleteScope?, occurrenceId: String?, fromDate: LocalDate?, nowMillis: Long) =
+        target().deleteTask(taskId, scope, occurrenceId, fromDate, nowMillis)
+    override suspend fun createList(name: String, colorIndex: Int, nowMillis: Long): String = target().createList(name, colorIndex, nowMillis)
 }

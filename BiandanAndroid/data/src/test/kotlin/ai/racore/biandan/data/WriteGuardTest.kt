@@ -18,6 +18,10 @@ private class Recorder : DataSource {
     override suspend fun updateText(taskId: String, title: String, remark: String) { calls++ }
     override suspend fun addTask(input: CreateTaskInput, nowMillis: Long) { calls++ }
     override suspend fun addFocus(input: FocusInput, today: LocalDate, endTime: String) { calls++ }
+    override suspend fun setSubtasks(taskId: String, titles: List<String>) { calls++ }
+    override suspend fun setReminder(taskId: String, date: LocalDate?, clock: String?) { calls++ }
+    override suspend fun deleteTask(taskId: String, scope: DeleteScope?, occurrenceId: String?, fromDate: LocalDate?, nowMillis: Long) { calls++ }
+    override suspend fun createList(name: String, colorIndex: Int, nowMillis: Long): String { calls++; return "1" }
 }
 class WriteGuardTest {
     private var on = false
@@ -29,6 +33,21 @@ class WriteGuardTest {
         try { s.setCompleted("o", true, LocalDate.of(2026, 1, 1)!!); fail() } catch (_: ReadOnlyModeException) {}
         try { s.addFocus(FocusInput(0L, 25.0, "t", 0, 0, null), LocalDate.of(2026, 1, 1)!!, "10:00:00"); fail() } catch (_: ReadOnlyModeException) {}
         assertEquals(0, real.calls); assertEquals(0, demo.calls)
+    }
+    @Test fun newWriteOpsAreRefusedWhenFlagOffAndReachRealOnlyWhenOn() = runBlocking {
+        val real = Recorder()
+        val s = SwitchingDataSource(Recorder(), real, MutableStateFlow(true), flag)
+        val d = LocalDate.of(2026, 1, 1)!!
+        suspend fun all() {
+            s.setSubtasks("1", listOf("a")); s.setReminder("1", d, "09:00:00"); s.deleteTask("1", DeleteScope.SERIES, null, null, 0L); s.createList("x", 1, 0L)
+        }
+        try { all(); fail() } catch (_: ReadOnlyModeException) {}
+        try { s.createList("x", 1, 0L); fail() } catch (_: ReadOnlyModeException) {}
+        try { s.deleteTask("1", null, null, null, 0L); fail() } catch (_: ReadOnlyModeException) {}
+        assertEquals(0, real.calls)
+        on = true
+        all()
+        assertEquals(4, real.calls)
     }
     @Test fun realMirrorAllowsEditsWhenFlagOn() = runBlocking {
         on = true

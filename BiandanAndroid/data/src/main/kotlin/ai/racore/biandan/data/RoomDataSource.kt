@@ -1,6 +1,7 @@
 package ai.racore.biandan.data
 
 import ai.racore.biandan.core.*
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.json.*
@@ -128,6 +129,68 @@ class RoomDataSource(private val db: AppDatabase) : DataSource {
             put("minutes", input.minutes); put("log", FocusCodec.createLog(input.title, input.link, endTime))
         }
         db.tomatoes().upsert(listOf(RawRecord(RecordKind.TOMATO, "f$time", 1, attrs).toTomato(input.startedAtMillis)))
+    }
+
+    override suspend fun setSubtasks(taskId: String, titles: List<String>) {
+        val e = db.tasks().byId1(taskId) ?: return
+        val def = TaskDef(e.toRaw())
+        val hasProgress = db.showTasks().byTask(taskId).any { Occurrence(it.toRaw()).let { o -> o.completedCount > 0 || o.isFinish != 0 } }
+        patchTask(taskId, WritePlans.subtaskChanges(def.content.remark, def.content, def.goal, titles, hasProgress))
+    }
+
+    override suspend fun setReminder(taskId: String, date: LocalDate?, clock: String?) {
+        val e = db.tasks().byId1(taskId) ?: return
+        patchTask(taskId, WritePlans.reminderChanges(TaskDef(e.toRaw()).isRemind, date?.iso, clock))
+    }
+
+    private fun ShowTaskEntity.row(): OccurrenceRow {
+        val o = Occurrence(toRaw())
+        return OccurrenceRow(id2, startTime ?: "", o.validStartTime, o.isFinish != 0, o.completedCount)
+    }
+
+    override suspend fun deleteTask(taskId: String, scope: DeleteScope?, occurrenceId: String?, fromDate: LocalDate?, nowMillis: Long) {
+        db.withTransaction {
+            val task = db.tasks().byId1(taskId)
+            val instances = db.showTasks().byTask(taskId)
+            val repeating = task?.let { TaskDef(it.toRaw()).isRepeating } ?: false
+            val clock = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMillis), java.time.ZoneId.systemDefault())
+            val plan = WritePlans.planDelete(
+                repeating, scope, instances.map { it.row() }, occurrenceId, fromDate?.iso,
+                clock.toLocalDate().toString(), clock.toLocalTime().withNano(0).toString().let { if (it.length == 5) "$it:00" else it },
+            )
+            val doomed = instances.filter { it.id2 in plan.occurrenceIds }
+            // occurrences of a task whose create is still queued were never sent either (addTask queues only the task)
+            val parentLocal = task != null && db.outbox().forRecord(RecordKind.TASK.wire, task.cloudId).any { it.op == OutboxPayload.CREATE }
+            doomed.forEach { dropRecord(RecordKind.SHOW_TASK, it.cloudId, it.version, nowMillis, localOnly = parentLocal) }
+            db.showTasks().delete(doomed.map { it.cloudId })
+            if (task != null) {
+                if (plan.deleteTask) {
+                    dropRecord(RecordKind.TASK, task.cloudId, task.version, nowMillis)
+                    db.tasks().delete(listOf(task.cloudId))
+                } else if (doomed.isNotEmpty()) {
+                    val finished = if (WritePlans.summaryFinished(instances.filter { it.id2 !in plan.occurrenceIds }.map { it.row() })) 1 else 0
+                    if (finished != TaskDef(task.toRaw()).isFinish) patchTask(taskId, mapOf("isFinish" to i(finished)))
+                }
+            }
+        }
+    }
+
+    /** A record that only exists locally (queued create) is cancelled; a synced one gets a delete in the outbox. Pending edits to it are dropped either way. */
+    private suspend fun dropRecord(kind: RecordKind, cloudId: String, version: Int?, now: Long, localOnly: Boolean = false) {
+        val queued = db.outbox().forRecord(kind.wire, cloudId)
+        db.outbox().deleteForRecord(kind.wire, cloudId)
+        if (!localOnly && queued.none { it.op == OutboxPayload.CREATE }) db.outbox().add(OutboxPayload.delete(kind, cloudId, version, now))
+    }
+
+    override suspend fun createList(name: String, colorIndex: Int, nowMillis: Long): String {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) throw TaskInputException("请填写分类名称。")
+        val color = WritePlans.newListColor(db.favorites().list().map { it.toRaw().attributes?.int("favoritesColor") ?: 0 }, colorIndex)
+        val id3 = BusinessId.generate(nowMillis)
+        val attrs = buildJsonObject { put("id3", id3.toLong()); put("favoritesName", trimmed); put("favoritesColor", color) }
+        db.favorites().upsert(listOf(RawRecord(RecordKind.FAVORITES, "l$id3", 1, attrs).toFavorites(nowMillis)))
+        db.outbox().add(OutboxPayload.create(RecordKind.FAVORITES, "l$id3", attrs, nowMillis))
+        return id3
     }
 }
 

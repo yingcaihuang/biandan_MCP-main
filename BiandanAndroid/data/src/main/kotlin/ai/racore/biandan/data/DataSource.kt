@@ -19,4 +19,12 @@ interface DataSource {
     suspend fun updateText(taskId: String, title: String, remark: String)
     suspend fun addTask(input: CreateTaskInput, nowMillis: Long)
     suspend fun addFocus(input: FocusInput, today: LocalDate, endTime: String)
+    /** Replaces the subtask list (also sets the checklist goal); [titles] empty returns to a plain count goal. */
+    suspend fun setSubtasks(taskId: String, titles: List<String>)
+    /** Sets the time reminder, or clears it when [date] and [clock] ("HH:mm:ss") are both null. */
+    suspend fun setReminder(taskId: String, date: LocalDate?, clock: String?)
+    /** Deletes occurrences (and the task with its last one) according to [scope]. Local-only records just disappear. */
+    suspend fun deleteTask(taskId: String, scope: DeleteScope?, occurrenceId: String?, fromDate: LocalDate?, nowMillis: Long)
+    /** Creates a list and returns its id3. */
+    suspend fun createList(name: String, colorIndex: Int, nowMillis: Long): String
 }
