@@ -49,11 +49,20 @@ Native Kotlin + Compose + Material3; Room; AMap as interface only; fake login; n
 - Tests (`CloudTest.kt`): 10 new, all pass; PKCE golden 3/3 still in `GoldenPkceTest`.
 - Not tested against Swift: `ConflictMerge` uses JSON equality, Swift uses `AttributeMatch`.
 
+## M5 real login and read-only cloud sync: code done, real-account run pending
+- Commits on `feature/android`: core callbacks/renewal model, `:network` module, Room v2 + sync engine + DB isolation, outbox replay behind the write switch, then app login/sync/diagnostics, then these docs.
+- Login: WebView interception (main), browser + loopback, paste link/code; Keystore AES-GCM credential file in noBackupFilesDir; access token in memory only; `AuthController` consumes the pending request on first submit.
+- Sync: full pull into `biandan-real.db` (all-or-nothing), first-sync progress overlay, resume sync if older than 5 min, `SyncWorker` every 15 min (network required). Demo data lives in `biandan-demo.db`; a debug-only "演示模式（假登录）" button pulls from an in-process `FakeCloudApi` (no network).
+- Settings (tap the avatar): account, sync now, 诊断, sign out (keep cache / clear local data via `clearAllTables`). 诊断: sign-in state, nickname, version, last sync, re-login estimate, WorkManager state, per-kind cloud/local counts, pending outbox, last redacted error, `allowCloudWrites` switch (default off, confirm dialog), redacted log export via share sheet.
+- Safety: write path off by default; with it off the real mirror refuses edits with a toast; `OkHttpCloudApi` additionally refuses writes itself; tests use MockWebServer on loopback and fakes only.
+- Screenshots (emulator, fake data only): `android-screenshots/m5-login/` (login, synced list, settings, diagnostics). The first-sync overlay was not captured because the fake pull finishes instantly.
+- Not verified: real Huawei login in a WebView (page may be blank or blocked; use the browser or paste path), real data decoding, token renewal against the real service, outbox replay against the real cloud, WorkManager on a real device over hours. The phone install is documented in `REAL_DATA_TESTING.md`; nobody logged in on the phone.
+- Known gaps: no timeline/stat/import/settings pages beyond account and diagnostics; "你好，华为账号" greeting on the list is still static text; browser path needs the registered redirect to reach the loopback, which it does not by itself (the paste path covers it); process death while in the browser loses the pending request; edits in demo mode are overwritten by the next fake pull.
 ## Summary
 ### Done
 M0 scaffold, M1 theme/shell, M2 core + golden tests, M3 Room/demo data/screens, M4 research docs + fakes.
 ### Unfinished
-- Real login and sync (no HTTP client, Keystore storage, WorkManager, outbox replay); `RawRecord.normalize`, `AttributeMatch`, `RenewalStatus`.
+- Real login and sync: code complete (M5), awaiting a run with the real account.
 - From M3: timeline dots, quadrant progress card, 日程冲突, 时光轴 settings, repeat expansion on compose, reminders, pomodoro service/persistence, import_* tables, settings screens, smart-add ring menu, tablet polish, subtask/attachment editing, Room migration 1→2 test.
 - From M2: HabitStats, ScheduleConflict, timeline layouts, remote holiday years, QuickAddAI, solar terms.
 ### Known issues

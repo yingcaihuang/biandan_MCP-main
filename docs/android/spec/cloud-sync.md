@@ -1,6 +1,6 @@
 # Cloud sync spec (Android)
 
-Status: protocol documented; `CloudApi` interface, `FakeCloudApi`, `RetryPolicy`, `ConflictMerge` and `listAll` implemented in `core/.../Cloud.kt` with tests (`FakeCloudTest`, `RetryAndMergeTest`). No HTTP client exists and nothing calls Huawei hosts.
+Status (M5): read-only full pull implemented (`OkHttpCloudApi` in `:network`, `SyncEngine` in `:data`, resume sync after 5 min, WorkManager every 15 min). Outbox replay exists behind the `allowCloudWrites` flag (default off, confirm dialog) and is covered by fake/MockWebServer tests only; it has never been run against the real cloud. While the flag is off the real mirror refuses edits (只读模式，未修改任何数据).
 
 Swift sources: `Cloud/{SyncAPIClient,HTTPTransport,RetryPolicy}.swift`, `Sync/{SyncEngine,Outbox,ConflictMerge}.swift`; reference doc `docs/developers/cloud-access.md` section 3.
 

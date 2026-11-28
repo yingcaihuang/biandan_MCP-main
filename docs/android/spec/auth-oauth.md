@@ -1,6 +1,6 @@
 # Auth / OAuth spec (Android)
 
-Status: protocol documented, pure parts implemented and tested in `core/.../Cloud.kt`. No real login exists on Android yet.
+Status (M5): implemented. Pure parts in `core/.../Cloud.kt`; HTTP and renewal in `:network` (`OAuthTokenClient`, `TokenRenewer`, `RenewingAuthProvider`); Keystore store, WebView interception, loopback receiver and `AuthController` in `:app`. Verified only against MockWebServer and fakes. The real Huawei endpoints and the real WebView page have not been exercised by automated tests; see `REAL_DATA_TESTING.md`. The in-app WebView is the main path, a system-browser path (ACTION_VIEW + foreground 127.0.0.1:42681 listener) and paste of a callback link or code are alternatives.
 
 Swift sources (authority): `Auth/OAuthFlow.swift`, `Auth/TokenProvider.swift`, `Auth/RenewalStatus.swift`; Python reference described in `docs/developers/cloud-access.md` section 2.
 
