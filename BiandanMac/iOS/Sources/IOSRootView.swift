@@ -164,6 +164,7 @@ struct IOSTabView: View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 IOSBackground()
+                VStack(spacing: 0) {
                 Group {
                     switch tab {
                     case 0:
@@ -180,7 +181,8 @@ struct IOSTabView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
+                tabBar
+                }
                 if drawerOpen {
                     Color.black.opacity(0.3).ignoresSafeArea()
                         .onTapGesture { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = false } }

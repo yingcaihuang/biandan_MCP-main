@@ -16,17 +16,18 @@ struct IOSOccurrenceList: View {
     var body: some View {
         @Bindable var model = model
         let items = model.items(for: item)
+        let hideListID: String? = { if case .list(let id) = item { return id }; return nil }()
         Group {
             if items.isEmpty {
                 ContentUnavailableView("没有待办", systemImage: "checkmark.circle",
                                        description: Text(model.syncStatus.isSyncing ? "正在同步…" : "下拉刷新，或点右上角新建。"))
             } else if let selection {
                 List(items, selection: selection) { row in
-                    IOSOccurrenceRow(item: row).tag(row.id)
+                    IOSOccurrenceRow(item: row, hideListID: hideListID).tag(row.id)
                 }
             } else {
                 List(items) { row in
-                    IOSOccurrenceRow(item: row).iosOpensDetail(row)
+                    IOSOccurrenceRow(item: row, hideListID: hideListID).iosOpensDetail(row)
                 }
             }
         }
@@ -47,10 +48,12 @@ struct IOSOccurrenceList: View {
 struct IOSOccurrenceRow: View {
     @Environment(AppModel.self) private var model
     let item: OccurrenceItem
-
+    /// 当前正在看的清单 id；该清单内的待办不再重复显示分类标签。
+    var hideListID: String?
     var body: some View {
         IOSTodoCard(item: item, today: model.today,
                     color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange,
+                    category: IOSCategoryLabel.make(item, snapshot: model.snapshot, hideListID: hideListID),
                     showsActions: true) {
             Task { await model.toggleCompletion(item) }
         }

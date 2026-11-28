@@ -12,6 +12,7 @@ struct IOSListPage: View {
         @Bindable var model = model
         let selection = model.sidebarSelection ?? .all
         let items = model.items(for: selection)
+        let listID: String? = { if case .list(let id) = selection { return id }; return nil }()
         NavigationStack {
             VStack(spacing: 8) {
                 IOSHeaderBar(title: model.title(for: selection), onMenu: onMenu, onAI: onAI, onAvatar: onAvatar)
@@ -25,7 +26,7 @@ struct IOSListPage: View {
                             .listRowSeparator(.hidden)
                     }
                     ForEach(items) { item in
-                        IOSOccurrenceRow(item: item)
+                        IOSOccurrenceRow(item: item, hideListID: listID)
                             .iosOpensDetail(item)
                             .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                     }

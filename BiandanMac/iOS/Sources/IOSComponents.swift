@@ -87,6 +87,7 @@ struct IOSTodoCard: View {
     let item: OccurrenceItem
     let today: LocalDate
     let color: Color
+    var category: (name: String, color: Color)? = nil
     var showsActions = false
     var onToggle: () -> Void = {}
 
@@ -126,6 +127,7 @@ struct IOSTodoCard: View {
                         Text(IOSDateText.dateLine(item, today: today))
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.subtext)
+                        if let category { IOSCategoryTag(name: category.name, color: category.color) }
                     }
                     if !remark.isEmpty {
                         Text(remark).font(.system(size: 13)).foregroundStyle(Theme.subtext).lineLimit(2)

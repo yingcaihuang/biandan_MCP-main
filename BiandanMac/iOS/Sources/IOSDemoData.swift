@@ -95,6 +95,9 @@ enum IOSDemo {
             TaskSpec(id: "d10", title: "回复客户邮件", list: 2, start: d(-1), end: d(-1), urgent: true),
             TaskSpec(id: "d11", title: "买咖啡豆", list: 3, start: d(-1), end: d(-1), done: true),
             TaskSpec(id: "d12", title: "游泳", list: 5, start: d(3), end: d(3), from: "07:00:00", to: "08:00:00", collected: true),
+            TaskSpec(id: "d14", title: "给妈妈打电话", list: 3, start: d(1), end: d(1), from: "20:00:00", to: "20:30:00"),
+            TaskSpec(id: "d15", title: "更新项目周报", list: 2, start: d(2), end: d(2)),
+            TaskSpec(id: "d16", title: "整理本月账单", list: 6, start: d(3), end: d(3)),
             TaskSpec(id: "d13", title: "季度报税", list: 6, start: d(9), end: d(9), important: true),
         ]
         let pairs = specs.map(records)

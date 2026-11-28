@@ -96,6 +96,7 @@ struct IOSQuadrantPage: View {
     }
     private func row(_ item: OccurrenceItem, _ quadrant: Quadrant) -> some View {
         let done = item.status != .pending
+        let category = model.snapshot.list(item.task.id3).map { (name: $0.displayName, color: $0.swatch) }
         return HStack(spacing: 6) {
             Button { Task { await model.toggleCompletion(item) } } label: {
                 ZStack {
@@ -106,6 +107,7 @@ struct IOSQuadrantPage: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(done ? "恢复为待办" : "标记完成")
+            if let category { Circle().fill(category.color).frame(width: 7, height: 7) }
             Text(item.task.taskTitle).font(.system(size: 13)).strikethrough(done)
                 .foregroundStyle(done ? Theme.subtext : Theme.text).lineLimit(2)
             Spacer(minLength: 0)
@@ -114,5 +116,7 @@ struct IOSQuadrantPage: View {
         }
         .padding(8)
         .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(category.map { "\(item.task.taskTitle)，分类\($0.name)" } ?? item.task.taskTitle)
     }
 }
