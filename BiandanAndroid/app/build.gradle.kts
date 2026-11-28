@@ -31,8 +31,11 @@ kotlin { jvmToolchain(21) }
 dependencies {
     implementation(project(":core"))
     implementation(project(":data"))
+    implementation(project(":network"))
     implementation(project(":ui-theme"))
     implementation(libs.activity.compose)
+    implementation(libs.work.runtime.ktx)
+    implementation(libs.datastore.preferences)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
 }
