@@ -369,7 +369,15 @@ private struct IOSQuickActionsModifier: ViewModifier {
                     ForEach(IOSQuickActionRules.swipeTrailing(item), id: \.self) { swipeButton($0) }
                 }
         } else {
-            base.onLongPressGesture { showPanel = true }
+            // 系统拖动与 onLongPressGesture 都在约 0.5 秒触发，会互相抢；用 contextMenu 让系统裁决（按住=菜单，按住并移动=拖动）。
+            base.contextMenu {
+                Button { showPanel = true } label: { Label("更多操作…", systemImage: "ellipsis.circle") }
+                ForEach(IOSQuickActionRules.availableStatusActions(item), id: \.self) { action in
+                    Button { run(action) } label: { Label(title(action), systemImage: icon(action)) }
+                }
+                Button { run(.toggleStar) } label: { Label(title(.toggleStar), systemImage: icon(.toggleStar)) }
+                Button(role: .destructive) { run(.delete) } label: { Label("删除", systemImage: "trash") }
+            }
         }
     }
 

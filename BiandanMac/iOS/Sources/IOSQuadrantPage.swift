@@ -6,6 +6,8 @@ struct IOSQuadrantPage: View {
     var onAI: () -> Void = {}
     var onAvatar: () -> Void = {}
     var showsHeader = true
+    @State private var targeted: Quadrant?
+    @State private var moveCount = 0
     var body: some View {
         @Bindable var model = model
         let groups = model.quadrantItems()
@@ -55,10 +57,30 @@ struct IOSQuadrantPage: View {
                     .padding(.bottom, 16)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .sensoryFeedback(.impact, trigger: targeted)
+            .sensoryFeedback(.success, trigger: moveCount)
+            #if DEBUG
+            .task {
+                // 仅 Debug：BIANDAN_IOS_SHEET=quadrant-drop-hover 时高亮一个象限（截图用）。
+                if IOSLaunchSheet.current == "quadrant-drop-hover" { targeted = .importantNotUrgent }
+            }
+            #endif
         }
+    }
+
+    private func drop(_ payloads: [String], onto quadrant: Quadrant) -> Bool {
+        for payload in payloads {
+            if let id = IOSQuadrantDrop.resolve(payload: payload, target: quadrant, snapshot: model.snapshot) {
+                moveCount += 1
+                Task { await model.moveToQuadrant(occurrenceID: id, quadrant) }
+                return true
+            }
+        }
+        return false
     }
     private func panel(_ quadrant: Quadrant, _ groups: [Quadrant: [OccurrenceItem]]) -> some View {
         let items = groups[quadrant] ?? []
+        let isTarget = targeted == quadrant
         return VStack(spacing: 6) {
             HStack(spacing: 6) {
                 Text(quadrant.title).font(.system(size: 14, weight: .heavy)).foregroundStyle(quadrant.titleColor)
@@ -84,6 +106,7 @@ struct IOSQuadrantPage: View {
                     LazyVStack(spacing: 6) {
                         ForEach(items) { item in
                             row(item, quadrant).iosQuickActions(item, mode: .longPressOnly).iosOpensDetail(item)
+                                .draggable(IOSQuadrantDrop.payload(for: item)) { row(item, quadrant).frame(width: 180) }
                         }
                     }
                     .padding(.horizontal, 8).padding(.bottom, 8)
@@ -92,7 +115,16 @@ struct IOSQuadrantPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(quadrant.fill))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(quadrant.tint, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(quadrant.tint.opacity(isTarget ? 0.18 : 0)))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(quadrant.tint, lineWidth: isTarget ? 3.5 : 1.5))
+        .scaleEffect(isTarget ? 1.01 : 1)
+        .animation(.snappy(duration: 0.15), value: isTarget)
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .dropDestination(for: String.self) { payloads, _ in
+            drop(payloads, onto: quadrant)
+        } isTargeted: { inside in
+            if inside { targeted = quadrant } else if targeted == quadrant { targeted = nil }
+        }
     }
     private func row(_ item: OccurrenceItem, _ quadrant: Quadrant) -> some View {
         let done = item.status != .pending
