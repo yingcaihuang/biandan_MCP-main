@@ -150,6 +150,7 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
     val overdue = item.isOverdue(st.today)
     var menu by remember { mutableStateOf(false) }
     var dates by remember { mutableStateOf(false) }
+    var quads by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
@@ -223,6 +224,21 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
                 }
             }
             RoundIcon(if (item.task.collected) Icons.Filled.Star else Icons.Outlined.StarOutline, "收藏", if (item.task.collected) Color(0xFFF5A623) else InkSecondary) { st.toggleCollected(item) }
+            // 移到象限：图标用当前象限的颜色，点开选四个象限之一（与快捷操作面板同一个 setQuadrant，受写入开关约束）。
+            Box {
+                val current = item.task.quadrant
+                RoundIcon(Icons.Outlined.GridView, "移到象限：${current.title}", quadrantColor(current)) { quads = true }
+                DropdownMenu(quads, { quads = false }) {
+                    Quadrant.entries.forEach { q ->
+                        DropdownMenuItem(
+                            text = { Text(q.title, fontWeight = if (q == current) FontWeight.SemiBold else FontWeight.Normal) },
+                            leadingIcon = { Box(Modifier.size(14.dp).clip(CircleShape).background(quadrantColor(q))) },
+                            trailingIcon = { if (q == current) Icon(Icons.Filled.Check, null, tint = BiandanAccent) },
+                            onClick = { if (q != current) st.setQuadrant(item.task.id1, q); quads = false },
+                        )
+                    }
+                }
+            }
             RoundIcon(Icons.Filled.MoreHoriz, "更多", InkSecondary) { st.panelId = item.id }
         }
     }
