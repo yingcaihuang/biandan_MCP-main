@@ -92,3 +92,18 @@ macOS 版（`Sources/BiandanMac/Views`）不改；共享的 macOS 样式视图�
 - 详情的删除确认挂在根视图；iPhone 全屏详情会先收起再弹出确认。
 - 重复待办：改日期只影响本次，改重复规则从今天起生效，不能改回「仅一次」。
 - iPad 弹层为表单式（iOS 18+），iOS 17 为普通弹层。
+
+## 设置实现与截图（FEAT-003）
+
+截图：`screenshots/compose-edit-settings/{iphone17pro,ipad13}-settings.png`（设置主页）和 `-settings-ai.png`（AI 智能识别二级页），DEBUG 下用 `BIANDAN_IOS_DEMO=1 BIANDAN_IOS_SHEET=settings|settings-ai` 启动。
+
+结构：头像 + 昵称，右上角关闭按钮；分组卡片为「智能体 / 数据与同步 / 外观与显示 / 关于」。行表在 `IOSSettingsCatalog`，测试保证没有 VIP、头像框、小艺、语言、导入、MCP 入口，且每行对应一个 AppModel 能力。「账号与云同步」「本地备份与导出」「AI 智能识别」进入二级页；「联动系统日历」仅登录后显示，共享的固定 560×560 表单在 iOS 层按宽度等比缩放；「清除本机数据」二次确认。导出文件写入应用文档目录，已在 `project.yml` 打开 `UIFileSharingEnabled` 与 `LSSupportsOpeningDocumentsInPlace`，可在「文件」App 中看到。
+
+## 剩余差异（与参考图）
+
+- 没有便单 VIP、头像框、便单小助手（小艺）、语言设置：核心没有对应能力，未做。
+- 便单 MCP 只有一行灰字「MCP 仅 Mac 版提供」，不可点击（iOS 上 MCP 被排除）。
+- 「云备份和云同步」与「多设备协同」合并为「账号与云同步」；「本地备份和导入」改为「本地备份与导出」，没有恢复/导入接口。
+- 添加待办没有复制按钮、附件、图片；详见上一节。
+- 玻璃效果在 iOS 26 用 glassEffect，更低版本用 ultraThinMaterial，观感与参考图略有差别。
+- 系统日历表单是 macOS 版共享视图，iPhone 上等比缩小显示，字号偏小。

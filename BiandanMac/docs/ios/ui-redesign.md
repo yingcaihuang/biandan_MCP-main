@@ -42,3 +42,5 @@
 - 日历「今」按钮显示单字，年视图为月份列表而非年历网格。
 - iPad 在 BIANDAN_IOS_TAB 预选时侧栏列为单栏，右侧详情栏空白时为白底，不带暖色渐变；iPad 没有抽屉，`ipad-drawer.png` 为侧栏默认状态。
 - 其余已知差异见上文「与参考图的差异」。
+
+添加待办、待办详情、设置页的重做见 [ios-compose-edit-settings.md](ios-compose-edit-settings.md)。
