@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +27,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Saves a [LocalDate] across rotation as its epoch day. */
+internal val DaySaver = androidx.compose.runtime.saveable.Saver<LocalDate, Int>(
+    save = { it.daysSinceEpoch }, restore = { LocalDate.fromEpochDays(it) },
+)
 private enum class Scale(val label: String) { Week("周"), Month("月"), Year("年") }
 
 private fun eventsOn(items: List<OccurrenceItem>, day: LocalDate) = items.filter { it.occurrence.overlaps(day, day) }
@@ -42,10 +47,10 @@ private fun MakeupTag(text: String) {
 
 @Composable
 fun CalendarPage(st: AppState) {
-    var scale by remember { mutableStateOf(Scale.Month) }
-    var anchor by remember { mutableStateOf(st.today) }
-    var selected by remember { mutableStateOf(st.today) }
-    var panelOpen by remember { mutableStateOf(false) }
+    var scale by rememberSaveable { mutableStateOf(Scale.Month) }
+    var anchor by rememberSaveable(stateSaver = DaySaver) { mutableStateOf(st.today) }
+    var selected by rememberSaveable(stateSaver = DaySaver) { mutableStateOf(st.today) }
+    var panelOpen by rememberSaveable { mutableStateOf(false) }
     val all = remember(st.snapshot) { st.snapshot.items(OccurrenceQuery(status = QueryStatus.ALL)).filter { !it.task.undated } }
     val title = when (scale) {
         Scale.Year -> "${anchor.year}年"

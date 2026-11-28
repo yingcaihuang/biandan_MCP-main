@@ -55,7 +55,7 @@ fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
         val keyFocus = remember { androidx.compose.ui.focus.FocusRequester() }
         LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
         BoxWithConstraints(
-            Modifier.fillMaxSize().systemBarsPadding()
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
                 .onPreviewKeyEvent { e -> handleShortcut(e, st, session, keyScope) }
                 .focusRequester(keyFocus).focusable(),
         ) {
@@ -110,6 +110,18 @@ fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
     }
 }
 
+/** Pull down on a scrolling page to run the same sync as 设置 › 立即同步 (a no-op while signed out or already syncing). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SyncRefresh(session: ai.racore.biandan.session.Session, content: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = session.sync.running && !session.sync.first,
+        onRefresh = { scope.launch { session.syncNow() } },
+        modifier = Modifier.fillMaxSize(),
+        content = { content() },
+    )
+}
 /** Ctrl/Meta shortcuts for a hardware keyboard (tablets, foldables, ChromeOS); see [Shortcuts]. */
 private fun handleShortcut(e: KeyEvent, st: AppState, session: ai.racore.biandan.session.Session, scope: kotlinx.coroutines.CoroutineScope): Boolean {
     if (e.type != KeyEventType.KeyDown || !(e.isCtrlPressed || e.isMetaPressed)) return false
@@ -138,7 +150,7 @@ private fun ShellContent(
         TopBar(st, session, title, showMenu, onMenu)
         // Content ends above the floating bar, so nothing is visible beneath it when not scrolled.
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            TabContent(st, tab)
+            TabContent(st, session, tab)
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, BackgroundBottom))),
@@ -223,12 +235,12 @@ private fun FloatingTabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Mod
 }
 
 @Composable
-private fun TabContent(st: AppState, tab: Tab) {
+private fun TabContent(st: AppState, session: ai.racore.biandan.session.Session, tab: Tab) {
     when (tab) {
-        Tab.List -> ListPage(st)
+        Tab.List -> SyncRefresh(session) { ListPage(st) }
         Tab.Calendar -> CalendarPage(st)
         Tab.Quadrant -> QuadrantPage(st)
-        Tab.Habit -> HabitPage(st)
+        Tab.Habit -> SyncRefresh(session) { HabitPage(st) }
         Tab.Pomodoro -> PomodoroPage(st)
     }
     st.composing?.let { ComposeSheet(st, it) }

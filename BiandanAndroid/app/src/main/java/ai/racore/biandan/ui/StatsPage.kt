@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -35,8 +36,8 @@ private class Tile(val title: String, val value: String, val caption: String? = 
 /** 设置 › 数据 › 统计 (Swift IOSStatsView). Decision-model stats are not shown: the Android app has no decision model call to record. */
 @Composable
 fun StatsPage(st: AppState, session: Session) {
-    var subject by remember { mutableStateOf(Subject.Tasks) }
-    var range by remember { mutableStateOf(StatsRange.MONTH) }
+    var subject by rememberSaveable { mutableStateOf(Subject.Tasks) }
+    var range by rememberSaveable { mutableStateOf(StatsRange.MONTH) }
     val weekly = range.bucketDays == 7
     val per = if (weekly) "按周" else "按天"
     val ctx = LocalContext.current

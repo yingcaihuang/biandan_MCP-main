@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,8 +53,8 @@ fun PomodoroChip(st: AppState) {
 @Composable
 fun PomodoroPage(st: AppState) {
     val s = st.session
-    var minutes by remember { mutableIntStateOf(25) }
-    var title by remember { mutableStateOf("") }
+    var minutes by rememberSaveable { mutableIntStateOf(25) }
+    var title by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
             if (s == null) {

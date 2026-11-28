@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +34,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -43,14 +46,14 @@ import kotlin.math.roundToInt
 @Composable
 fun ListPage(st: AppState) {
     if (st.view == SidebarItem.Conflicts) { ConflictPage(st); return }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val items = remember(st.snapshot, st.view, query) {
         st.itemsFor(st.view).filter { query.isBlank() || it.task.matches(query) }
     }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(340.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -152,6 +155,7 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
             Box(
                 Modifier.padding(top = 2.dp).size(30.dp).clip(CircleShape)
                     .background(if (done) color else Color.Transparent)
+                    .semantics { contentDescription = if (done) "标记为未完成" else "标记为完成" }
                     .then(Modifier.clickable { if (item.progress.targetCount > 1 && !done) st.progress(item) else { st.toggleDone(item); if (!done) st.buzz() } }),
                 contentAlignment = Alignment.Center,
             ) {
@@ -172,8 +176,8 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
                 }
                 Spacer(Modifier.height(4.dp))
                 FlowRowCompat {
-                    if (item.task.important) Icon(Icons.Filled.PriorityHigh, null, tint = DangerRed, modifier = Modifier.size(18.dp))
-                    if (item.task.hasTimeReminder) Icon(Icons.Filled.Notifications, null, tint = InkSecondary, modifier = Modifier.size(16.dp))
+                    if (item.task.important) Icon(Icons.Filled.PriorityHigh, "重要", tint = DangerRed, modifier = Modifier.size(18.dp))
+                    if (item.task.hasTimeReminder) Icon(Icons.Filled.Notifications, "有提醒", tint = InkSecondary, modifier = Modifier.size(16.dp))
                     Text(scheduleText(item, st.today), color = InkSecondary, fontSize = 14.sp)
                     // category is always visible
                     CategoryTag(s.list(item.task.id3)?.displayName ?: "未分类", color)
