@@ -26,6 +26,7 @@ class AppState(
     private val source: DataSource, private val scope: CoroutineScope, private val settingsStore: SettingsStore? = null,
     private val focusStore: PomodoroStateStore? = null, var focusHooks: FocusHooks? = null,
     private val secrets: SecretStore? = null, private val aiRunner: AiRunner? = null,
+    private val aiUsageLog: AiUsageLog? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     val today: LocalDate = LocalDate.fromEpochDays(java.time.LocalDate.now().toEpochDay().toInt())
@@ -67,6 +68,9 @@ class AppState(
         settingsStore?.let { store -> scope.launch { store.settings.collect { settings = it } } }
     }
     fun updateSettings(change: (AppSettings) -> AppSettings) { settingsStore?.let { store -> scope.launch { store.update(change) } } }
+    /** Local AI call records for 统计 › AI 识别 (counts and timings only). */
+    fun aiUsageRecords(): List<AiUsageRecord> = aiUsageLog?.all() ?: emptyList()
+
     // ---- smart add / AI ----
     fun aiSettings(): AiExtractionSettings = AiConfig.resolve(settings, secrets?.get(SecretNames.AI_KEY))
     fun saveAiKey(key: String) {
