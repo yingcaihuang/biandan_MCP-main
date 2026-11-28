@@ -11,6 +11,7 @@ struct ImportSourceEditSheet: View {
     @State private var renameList = false
     @State private var moveTasks = true
     @State private var enabled: Bool
+    @State private var period: ImportSyncPeriod?
     @State private var address: String
     @State private var username = ""
     @State private var secret = ""
@@ -189,6 +190,8 @@ struct ImportSourceEditSheet: View {
 
     private var syncSection: some View {
         InspectorSection("同步") {
+            ImportPeriodPicker(period: Binding(get: { period ?? live.period ?? model.newSourcePeriod },
+                                               set: { period = $0 }))
             SettingRow("自动同步", caption: syncCaption) {
                 Toggle("", isOn: $enabled)
                     .toggleStyle(.switch).labelsHidden().controlSize(.mini)
@@ -209,11 +212,8 @@ struct ImportSourceEditSheet: View {
             if let error = current.lastError { text += "：\(error)" }
             return text
         }
-        return model.importSyncIntervalMinutes > 0
-            ? "按「导入日程」页设置的间隔同步（\(AppModel.importIntervalTitle(model.importSyncIntervalMinutes))）"
-            : "「导入日程」页设置的是「仅手动」，现在不会自动同步"
+        return ImportSchedule.periodText(current, defaultMinutes: model.importSyncIntervalMinutes)
     }
-
     // MARK: 最近同步记录
 
     private var history: some View {
@@ -261,7 +261,7 @@ struct ImportSourceEditSheet: View {
     private func save() {
         let edit = ImportSourceEdit(name: name, listID: listID, moveTasks: moveTasks,
                                     renameList: renameList && nameChanged && !listChanged, enabled: enabled,
-                                    address: address, username: username, password: secret)
+                                    address: address, username: username, password: secret, period: period)
         busy = true
         errorText = nil
         Task {

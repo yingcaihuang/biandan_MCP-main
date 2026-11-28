@@ -80,6 +80,9 @@ struct ImportPreviewSheet: View {
                     if !useNewList { ThemedListPicker(selection: $chosenList) }
                 }
             }
+            SettingRow("同步周期", caption: "文件导入是一次性的，需要更新时重新导入同一文件") {
+                Text("一次性").font(.system(size: 12)).foregroundStyle(Theme.subtext)
+            }
         }
     }
 

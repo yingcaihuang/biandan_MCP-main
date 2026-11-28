@@ -11,6 +11,7 @@ struct CalDAVConnectSheet: View {
     @State private var password = ""
     @State private var calendars: [CalDAVCalendar] = []
     @State private var selected: Set<String> = []
+    @State private var period: ImportSyncPeriod?
     @State private var busy = false
     @State private var errorText: String?
     @State private var connectedServer: URL?
@@ -34,7 +35,7 @@ struct CalDAVConnectSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if calendars.isEmpty { accountForm } else { calendarPicker }
                     if let errorText { errorRow(errorText) }
-                    Text("只读取日历，不会修改原来的日历。密码只保存在这台 Mac 的钥匙串里，导入后\(model.importSyncPhrase)，可以在「导入日程」页修改。")
+                    Text("只读取日历，不会修改原来的日历。密码只保存在这台 Mac 的钥匙串里，\(model.importSyncPhrase)，添加后可以在已导入的来源里「编辑」修改。")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.subtext)
                         .fixedSize(horizontal: false, vertical: true)
@@ -111,6 +112,14 @@ struct CalDAVConnectSheet: View {
     // MARK: 第 2 步：选日历
 
     private var calendarPicker: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            calendarList
+            InspectorSection("同步") {
+                ImportPeriodPicker(period: Binding(get: { period ?? model.newSourcePeriod }, set: { period = $0 }))
+            }
+        }
+    }
+    private var calendarList: some View {
         InspectorSection("找到 \(calendars.count) 个日历") {
             ForEach(calendars) { calendar in
                 let on = selected.contains(calendar.id)
@@ -222,9 +231,10 @@ struct CalDAVConnectSheet: View {
         let chosen = calendars.filter { selected.contains($0.id) }
         let account = accountLabel
         let login = credentials
+        let chosenPeriod = period ?? model.newSourcePeriod
         busy = true
         Task {
-            await model.addCalDAVSources(account: account, credentials: login, calendars: chosen)
+            await model.addCalDAVSources(account: account, credentials: login, calendars: chosen, period: chosenPeriod)
             busy = false
             dismiss()
         }

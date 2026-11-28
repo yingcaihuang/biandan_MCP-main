@@ -12,14 +12,15 @@ struct ImportSourceRow: View {
     private var detail: String {
         let list = model.snapshot.list(source.listID)
         let synced = source.lastSyncAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "还没同步"
-        return [source.kind.title, "分类「\(list?.displayName ?? "已删除")」", "\(source.lastCount) 条", synced]
+        return [source.kind.title, "分类「\(list?.displayName ?? "已删除")」", "\(source.lastCount) 条", synced,
+                ImportSchedule.periodText(source, defaultMinutes: model.importSyncIntervalMinutes)]
             .joined(separator: " · ")
     }
 
     private var problem: String? {
         guard let error = model.importSyncErrors[source.id] ?? source.lastError else { return nil }
         var text = source.failures > 1 ? "已连续失败 \(source.failures) 次：\(error)" : "上次同步失败：\(error)"
-        if source.enabled, let retry = source.retryAt, retry > Date() {
+        if source.enabled, source.failures >= ImportBackoff.slowDownAfter, let retry = source.retryAt, retry > Date() {
             text += "（自动同步已放慢，\(AppModel.importTimeText(retry)) 后再试）"
         }
         return text
@@ -49,6 +50,9 @@ struct ImportSourceRow: View {
                     Text(verbatim: source.name)
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(Theme.text)
+                    if source.kind.syncs, source.period == .once, source.completedAt != nil {
+                        ImportTag(text: "已完成", color: Theme.done)
+                    }
                     if source.kind.syncs && !source.enabled {
                         ImportTag(text: source.autoPaused ? "失败过多 · 已暂停" : "已暂停",
                                   color: source.autoPaused ? Theme.overdue : Theme.subtext)

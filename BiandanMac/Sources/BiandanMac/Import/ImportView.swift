@@ -45,8 +45,8 @@ struct ImportView: View {
                 }
                 optionGrid
                 sourcesSection
-                InspectorSection("自动同步") {
-                    ThemedRow("同步间隔") {
+                InspectorSection("同步") {
+                    ThemedRow("新来源默认周期") {
                         ThemedSegmented(selection: $model.importSyncIntervalMinutes,
                                         options: AppModel.importSyncChoices.map {
                                             ThemeOption(value: $0, title: AppModel.importIntervalTitle($0))
@@ -67,7 +67,7 @@ struct ImportView: View {
                     SettingFootnote(icon: "exclamationmark.arrow.triangle.2.circlepath",
                                     text: "连续失败 \(ImportBackoff.slowDownAfter) 次起自动同步逐步放慢（最长 12 小时），连续失败 \(ImportBackoff.pauseAfter) 次自动暂停并通知；点「立即同步」成功后恢复。"),
                     SettingFootnote(icon: "arrow.triangle.2.circlepath",
-                                    text: "CalDAV、URL 订阅和邮箱账户日历登录后\(model.importSyncPhrase)，可以在上方「自动同步」里修改；外部删除的日程标记为放弃，密码只存在这台 Mac 的钥匙串里。"),
+                                    text: "CalDAV、URL 订阅和邮箱账户日历按各自的同步周期自动同步（添加或编辑时设置，也可选「仅手动」「一次性」）；上方「新来源默认周期」只决定添加时预选的周期，以及没有设置过周期的旧来源；外部删除的日程标记为放弃，密码只存在这台 Mac 的钥匙串里。"),
                     SettingFootnote(icon: "calendar",
                                     text: "导入范围是过去 \(ICSImport.pastDays) 天到未来一年。简单的重复日程转成便单的重复任务，有次数、截止日期或例外日期的按次导入。"),
                     SettingFootnote(icon: "bell.slash",

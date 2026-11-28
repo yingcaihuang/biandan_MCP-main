@@ -7,6 +7,7 @@ struct URLSubscribeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @State private var name = ""
+    @State private var period: ImportSyncPeriod?
     @State private var checked: Checked?
     @State private var busy = false
     @State private var errorText: String?
@@ -26,7 +27,7 @@ struct URLSubscribeSheet: View {
                     form
                     if let checked { checkedRow(checked) }
                     if let errorText { errorRow(errorText) }
-                    Text("只读取订阅地址，不会修改原来的日历。订阅后\(model.importSyncPhrase)，可以在「导入日程」页修改。订阅地址里常带有访问凭证，请不要分享给别人。")
+                    Text("只读取订阅地址，不会修改原来的日历。\(model.importSyncPhrase)，添加后可以在已导入的来源里「编辑」修改。订阅地址里常带有访问凭证，请不要分享给别人。")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.subtext)
                         .fixedSize(horizontal: false, vertical: true)
@@ -88,6 +89,7 @@ struct URLSubscribeSheet: View {
                     .themedField()
                     .frame(width: 280)
             }
+            ImportPeriodPicker(period: Binding(get: { period ?? model.newSourcePeriod }, set: { period = $0 }))
         }
     }
 
@@ -171,8 +173,9 @@ struct URLSubscribeSheet: View {
         guard let checked else { return }
         busy = true
         let finalName = name
+        let chosenPeriod = period ?? model.newSourcePeriod
         Task {
-            await model.addURLSource(address: checked.address, name: finalName)
+            await model.addURLSource(address: checked.address, name: finalName, period: chosenPeriod)
             busy = false
             dismiss()
         }

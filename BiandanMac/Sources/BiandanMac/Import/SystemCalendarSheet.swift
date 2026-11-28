@@ -11,6 +11,7 @@ struct SystemCalendarSheet: View {
     @State private var access: SystemCalendarAccess = .notDetermined
     @State private var calendars: [SystemCalendarInfo] = []
     @State private var selected: Set<String> = []
+    @State private var period: ImportSyncPeriod?
     @State private var busy = false
 
     private static let privacyURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
@@ -32,7 +33,7 @@ struct SystemCalendarSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     content
-                    Text("只读取日历，不会修改原来的日历。导入后\(model.importSyncPhrase)，可以在「导入日程」页修改。已经用 CalDAV 导入过的账户，不要在这里再选它的日历，否则会重复。")
+                    Text("只读取日历，不会修改原来的日历。\(model.importSyncPhrase)，添加后可以在已导入的来源里「编辑」修改。已经用 CalDAV 导入过的账户，不要在这里再选它的日历，否则会重复。")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.subtext)
                         .fixedSize(horizontal: false, vertical: true)
@@ -156,7 +157,16 @@ struct SystemCalendarSheet: View {
     private var footer: some View {
         let signedIn = model.authState == .signedIn
         let count = pending.count
+        let current = period ?? model.newSourcePeriod
         return HStack(spacing: 10) {
+            Picker("同步周期", selection: Binding(get: { current }, set: { period = $0 })) {
+                ForEach(ImportSyncPeriod.choices, id: \.self) { choice in
+                    Text(verbatim: choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.menu)
+            .fixedSize()
+            .help(current.caption)
             Button("刷新") { reload(refresh: true) }
                 .buttonStyle(.themed)
                 .disabled(busy)
@@ -206,9 +216,10 @@ struct SystemCalendarSheet: View {
 
     private func add() {
         let chosen = pending
+        let chosenPeriod = period ?? model.newSourcePeriod
         busy = true
         Task {
-            await model.addSystemSources(chosen)
+            await model.addSystemSources(chosen, period: chosenPeriod)
             busy = false
             dismiss()
         }
