@@ -48,19 +48,26 @@ import kotlin.math.roundToInt
 @Composable
 fun QuadrantPage(st: AppState) {
     // Same scope as Swift quadrantItems (全部待办): overdue occurrences live in 逾期, so past pending repeats do not pile up here.
-    val items = remember(st.snapshot) { OverdueFilter.apply(st.snapshot.items(OccurrenceQuery(includeUndated = true)), SidebarItem.All, st.today) }
+    var scope by remember { mutableStateOf<ProgressRange?>(null) }
+    val items = remember(st.snapshot, scope) {
+        val query = scope?.bounds(st.today)?.let { (a, b) -> OccurrenceQuery(a, b) } ?: OccurrenceQuery(includeUndated = true)
+        OverdueFilter.apply(st.snapshot.items(query), SidebarItem.All, st.today)
+    }
     val bounds = remember { mutableStateMapOf<Quadrant, Rect>() }
     var pageOrigin by remember { mutableStateOf(Offset.Zero) }
     var dragItem by remember { mutableStateOf<OccurrenceItem?>(null) }
     var pointer by remember { mutableStateOf(Offset.Zero) }
     val hover = if (dragItem == null) null else bounds.entries.firstOrNull { it.value.contains(pointer) }?.key
     val haptic = LocalHapticFeedback.current
+    LaunchedEffect(hover) { if (hover != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val order = listOf(
         listOf(Quadrant.IMPORTANT_URGENT, Quadrant.IMPORTANT_NOT_URGENT),
         listOf(Quadrant.NOT_IMPORTANT_URGENT, Quadrant.NEITHER),
     )
     Box(Modifier.fillMaxSize().onGloballyPositioned { pageOrigin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TimelineCard(st, TimelinePrefs.Page.QUADRANT)
+            ScopeMenu(scope) { scope = it }
             order.forEach { row ->
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { q ->
@@ -99,6 +106,18 @@ fun QuadrantPage(st: AppState) {
     }
 }
 
+/** Scope of the quadrants: all pending, or only what is scheduled today / in 7 days / this month. */
+@Composable
+private fun ScopeMenu(scope: ProgressRange?, onPick: (ProgressRange?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Chip("范围：" + (scope?.title ?: "全部待办"), selected = scope != null, onClick = { open = true })
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(text = { Text("全部待办") }, onClick = { onPick(null); open = false })
+            ProgressRange.entries.forEach { r -> DropdownMenuItem(text = { Text(r.title) }, onClick = { onPick(r); open = false }) }
+        }
+    }
+}
 @Composable
 private fun QuadrantCell(
     st: AppState, q: Quadrant, list: List<OccurrenceItem>, hovered: Boolean, draggingId: String?,
