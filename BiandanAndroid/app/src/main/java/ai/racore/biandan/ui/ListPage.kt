@@ -50,9 +50,11 @@ fun ListPage(st: AppState) {
     val items = remember(st.snapshot, st.view, query) {
         st.itemsFor(st.view).filter { query.isBlank() || it.task.matches(query) }
     }
+    // 一行一张卡片（用户偏好，平板也不用多列网格）；宽屏下居中并限制最大宽度，避免卡片过宽。
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(340.dp),
-        modifier = Modifier.fillMaxSize(),
+        columns = GridCells.Fixed(1),
+        modifier = Modifier.fillMaxHeight().widthIn(max = ListMaxWidth).fillMaxWidth(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -74,6 +76,7 @@ fun ListPage(st: AppState) {
         }
         items(items, key = { it.id }) { ItemCard(st, it) }
     }
+    }
 }
 
 @Composable
@@ -92,6 +95,8 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
     }
 }
 
+/** 单列列表在宽屏上的最大宽度（与 iPad 单列一致的思路）。 */
+internal val ListMaxWidth = 820.dp
 private val ActionWidth = 64.dp
 private const val LeftActionCount = 3 // revealed by swiping left: 删除 / 收藏 / 更多
 @Composable

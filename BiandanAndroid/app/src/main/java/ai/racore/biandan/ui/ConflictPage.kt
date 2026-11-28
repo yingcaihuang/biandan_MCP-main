@@ -23,8 +23,11 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun ConflictPage(st: AppState) {
     val groups = st.conflicts
+    // 一行一张卡片（用户偏好，平板也不用多列网格）；宽屏下居中并限制最大宽度，避免卡片过宽。
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(340.dp), modifier = Modifier.fillMaxSize(),
+        columns = GridCells.Fixed(1),
+        modifier = Modifier.fillMaxHeight().widthIn(max = ListMaxWidth).fillMaxWidth(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -35,6 +38,7 @@ fun ConflictPage(st: AppState) {
             )
         }
         items(groups, key = { it.id }) { g -> ConflictCard(st, g) }
+    }
     }
 }
 @Composable
