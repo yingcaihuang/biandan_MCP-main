@@ -97,3 +97,10 @@ See "Decisions needed from the user" in `research/login-sync.md` (login option, 
 - 修复：新建分类 id 超出 Int 导致往里加任务失败。
 - 截图：`android-screenshots/m6-import/`、`m6-stats/`（模拟器，演示数据）。详见 `spec/import-stats.md`。
 - 未做 / 未验证：AI 决策统计；真实服务与真机系统日历；写入真实云端的导入。
+## M6 / FEAT-008 平板自适应壳与今日待办小组件
+- 布局三档（`shell/AdaptiveLayout.kt`，按窗口宽度，对应 Swift IOSLayoutMode）：<600dp 手机（抽屉，不变）；600–1000dp 平板收起（顶栏菜单按钮 + 抽屉，底部标签栏限宽 520dp）；≥1000dp 平板常驻侧栏（300dp）。清单页 `GridCells.Adaptive(340.dp)` 卡片网格，日历/四象限随可用空间伸展。
+- 新建 / 详情 / 智能添加在 ≥600dp 用居中对话框（最大 640dp 宽），手机仍是底部弹层；设置类二级页内容限宽 720dp 居中。
+- 硬件键盘（Ctrl/Meta）：N 新建、Shift+N 智能添加、F 回到清单、, 设置、R 同步、1–5 切标签（`Shortcuts`，有单测）。
+- 小组件「今日待办」（Glance 1.1.1，`widget/`）：只读当前 Session 所选库（演示库 / 真实镜像）的今日未完成事项，全天在前再按时间；点按打开 MainActivity；快照变化（含同步后）自动刷新；未登录显示提示。不写入，不联网。
+- 未做：悬停高亮、Tab 焦点环、拖拽到分屏窗口；搜索快捷键只切到清单页，不聚焦搜索框；小组件内不能直接勾选完成；折叠屏铰链姿态未适配。
+- 验证：tablet 模拟器 2560×1600（1280×800dp）与手机模拟器；截图 `android-screenshots/m6-tablet/`、`m6-widget/`（演示数据）。

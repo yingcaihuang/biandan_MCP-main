@@ -32,7 +32,11 @@ class BiandanApp : Application() {
         // Re-arm the next reminder whenever the data changes (edits, sync).
         val reminders = ai.racore.biandan.notify.ReminderScheduler(ai.racore.biandan.notify.AndroidAlarmGateway(this))
         scope.launch(Dispatchers.Default) {
-            session.source.snapshot.collect { snap -> reminders.reschedule(snap.items(ai.racore.biandan.core.OccurrenceQuery(includeUndated = true)), System.currentTimeMillis()) }
+            session.source.snapshot.collect { snap ->
+                reminders.reschedule(snap.items(ai.racore.biandan.core.OccurrenceQuery(includeUndated = true)), System.currentTimeMillis())
+                // Placed 今日待办 widgets follow the same data (sync and local edits); no-op when none is placed.
+                runCatching { ai.racore.biandan.widget.TodayWidget.refreshAll(this@BiandanApp) }
+            }
         }
     }
 }
