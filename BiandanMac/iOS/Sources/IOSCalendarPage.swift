@@ -13,8 +13,10 @@ struct IOSCalendarPage: View {
     @State private var selected: LocalDate = .today()
     @State private var status: StatusFilter = .all
     @State private var importantOnly = false
-    @State private var panelExpanded = false
+    @State private var panelOverride: Bool?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// 日面板是否展开：宽屏默认展开，用户点过之后以用户为准。
+    private var panelExpanded: Bool { panelOverride ?? layoutMode.isPad }
     private var filterActive: Bool { status != .all || importantOnly }
     /// 与 IOSCalendarView 相同的重叠判断：开始日 ≤ 当天 ≤ 结束日。
     static func covers(_ item: OccurrenceItem, _ day: LocalDate) -> Bool {
@@ -36,7 +38,7 @@ struct IOSCalendarPage: View {
                     dayList(dayItems)
                 } else {
                     GeometryReader { geo in
-                        let expandedHeight = (geo.size.height * 0.42).rounded()
+                        let expandedHeight = (geo.size.height * (layoutMode.isPad ? 0.38 : 0.42)).rounded()
                         let panelHeight = panelExpanded ? expandedHeight : Self.stripHeight
                         VStack(spacing: 0) {
                             Group {
@@ -63,7 +65,7 @@ struct IOSCalendarPage: View {
             .onAppear {
                 guard IOSDemo.isEnabled else { return }
                 if let s = IOSDemo.calendarScale { scale = s == "year" ? .year : (s == "month" ? .month : .week) }
-                if IOSDemo.calendarPanelExpanded { panelExpanded = true }
+                if IOSDemo.calendarPanelExpanded { panelOverride = true }
             }
             #endif
         }
@@ -76,10 +78,29 @@ struct IOSCalendarPage: View {
     private var isRegular: Bool { sizeClass == .regular }
     private func selectDay(_ day: LocalDate) {
         selected = day
-        panelExpanded = true
+        panelOverride = true
     }
     // MARK: 当天待办列表
-    private func dayList(_ dayItems: [OccurrenceItem]) -> some View {
+    @ViewBuilder private func dayList(_ dayItems: [OccurrenceItem]) -> some View {
+        if layoutMode.isPad {
+            IOSCardGrid { columns in
+                if dayItems.isEmpty {
+                    Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext)
+                        .frame(maxWidth: .infinity).padding(.top, 30)
+                } else {
+                    LazyVGrid(columns: columns, spacing: IOSGridLayout.spacing) {
+                        ForEach(dayItems) { item in
+                            IOSOccurrenceRow(item: item).iosOpensDetail(item)
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+            }
+        } else {
+            phoneDayList(dayItems)
+        }
+    }
+    private func phoneDayList(_ dayItems: [OccurrenceItem]) -> some View {
         List {
             if dayItems.isEmpty {
                 Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext)
@@ -100,7 +121,7 @@ struct IOSCalendarPage: View {
     // MARK: 日面板（月/年视图）
     private func dayPanel(_ dayItems: [OccurrenceItem]) -> some View {
         VStack(spacing: 0) {
-            Button { panelExpanded.toggle() } label: {
+            Button { panelOverride = !panelExpanded } label: {
                 HStack(spacing: 6) {
                     Text("\(selected.month)/\(selected.day) \(LocalDate.weekdayNames[selected.weekday]) · \(dayItems.count) 条")
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)

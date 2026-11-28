@@ -329,6 +329,13 @@ enum IOSQuickActionMode {
     case full
     /// 只有长按打开面板（四象限里的窄行）。
     case longPressOnly
+    /// 宽屏卡片网格：行内图标 + 长按菜单 + 面板，没有左右滑（滑动只在 List 里生效）。
+    case noSwipe
+
+    /// 是否挂 swipeActions。
+    var usesSwipeActions: Bool { self == .full }
+    /// 是否挂长按菜单（contextMenu）。
+    var usesContextMenu: Bool { self != .full }
 }
 
 extension View {
@@ -354,13 +361,13 @@ private struct IOSQuickActionsModifier: ViewModifier {
             .task {
                 #if DEBUG
                 // 仅 Debug：BIANDAN_IOS_SHEET=quick-panel 时，第一个出现的行自动打开快捷操作面板（截图用）。
-                if mode == .full, IOSLaunchSheet.current == "quick-panel", IOSQuickPanelPreset.claim(item.id) {
+                if mode != .longPressOnly, IOSLaunchSheet.current == "quick-panel", IOSQuickPanelPreset.claim(item.id) {
                     try? await Task.sleep(for: .seconds(1))
                     showPanel = true
                 }
                 #endif
             }
-        if mode == .full {
+        if mode.usesSwipeActions {
             base
                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
                     ForEach(IOSQuickActionRules.swipeLeading(item), id: \.self) { swipeButton($0) }

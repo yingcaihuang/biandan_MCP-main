@@ -56,31 +56,38 @@ struct IOSPadShell: View {
     }
 }
 
-/// 清单页（暂用列表；多列卡片网格见后续提交）。
+/// 清单页：多列卡片网格（竖屏约 2 列、横屏约 3 列），时光轴放在网格上方整行。
 struct IOSPadListPage: View {
     @Environment(AppModel.self) private var model
     let item: SidebarItem
-
     var body: some View {
         @Bindable var model = model
         let hideListID: String? = { if case .list(let id) = item { return id }; return nil }()
-        VStack(spacing: 0) {
+        Group {
             if item == .conflicts {
-                IOSTimelineSlot(page: .list, item: item).padding(.vertical, 6)
-                IOSConflictList()
+                VStack(spacing: 0) {
+                    IOSTimelineSlot(page: .list, item: item).padding(.vertical, 6)
+                    IOSConflictList()
+                }
             } else {
                 let items = model.items(for: item)
-                IOSTimelineSlot(page: .list, item: item).padding(.vertical, 6)
-                if items.isEmpty {
-                    ContentUnavailableView("没有待办", systemImage: "checkmark.circle",
-                                           description: Text(model.syncStatus.isSyncing ? "正在同步…" : "下拉刷新，或点右上角新建。"))
-                } else {
-                    List(items) { row in
-                        IOSOccurrenceRow(item: row, hideListID: hideListID)
-                            .iosOpensDetail(row)
+                IOSCardGrid { columns in
+                    VStack(spacing: 12) {
+                        IOSTimelineSlot(page: .list, item: item)
+                        if items.isEmpty {
+                            ContentUnavailableView("没有待办", systemImage: "checkmark.circle",
+                                                   description: Text(model.syncStatus.isSyncing ? "正在同步…" : "下拉刷新，或点右上角新建。"))
+                                .padding(.top, 40)
+                        } else {
+                            LazyVGrid(columns: columns, spacing: IOSGridLayout.spacing) {
+                                ForEach(items) { row in
+                                    IOSOccurrenceRow(item: row, hideListID: hideListID)
+                                        .iosOpensDetail(row)
+                                }
+                            }
+                        }
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
+                    .padding(.top, 6)
                 }
             }
         }

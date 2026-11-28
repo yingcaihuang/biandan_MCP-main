@@ -40,6 +40,7 @@ struct IOSFocusPage: View {
                 .padding(.bottom, 16)
             }
         }
+        .iosPadReadingWidth()
         .sheet(isPresented: $showPicker) { picker }
         .sheet(isPresented: $showRecords) { records }
         .onChange(of: keepAwake) { _, on in UIApplication.shared.isIdleTimerDisabled = on }

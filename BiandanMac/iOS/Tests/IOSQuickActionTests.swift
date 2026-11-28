@@ -161,5 +161,14 @@ final class IOSQuickActionTests: XCTestCase {
         await DemoQuickActionRunner(model: model).perform(.delete, on: target)
         XCTAssertEqual(model.deleteRequest?.id, target.id)
     }
+
+    func testQuickActionModeRules() {
+        XCTAssertTrue(IOSQuickActionMode.full.usesSwipeActions)
+        XCTAssertFalse(IOSQuickActionMode.full.usesContextMenu)
+        XCTAssertFalse(IOSQuickActionMode.noSwipe.usesSwipeActions)
+        XCTAssertTrue(IOSQuickActionMode.noSwipe.usesContextMenu)
+        XCTAssertFalse(IOSQuickActionMode.longPressOnly.usesSwipeActions)
+        XCTAssertTrue(IOSQuickActionMode.longPressOnly.usesContextMenu)
+    }
 }
 #endif

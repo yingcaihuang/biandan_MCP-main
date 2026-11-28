@@ -7,6 +7,8 @@ struct IOSQuadrantPage: View {
     var onAI: () -> Void = {}
     var onAvatar: () -> Void = {}
     var showsHeader = true
+    /// 宽屏下字号与内边距放大。
+    private var k: CGFloat { layoutMode.isPad ? 1.3 : 1 }
     @State private var targeted: Quadrant?
     @State private var moveCount = 0
     var body: some View {
@@ -87,33 +89,33 @@ struct IOSQuadrantPage: View {
         let isTarget = targeted == quadrant
         return VStack(spacing: 6) {
             HStack(spacing: 6) {
-                Text(quadrant.title).font(.system(size: 14, weight: .heavy)).foregroundStyle(quadrant.titleColor)
+                Text(quadrant.title).font(.system(size: 14 * k, weight: .heavy)).foregroundStyle(quadrant.titleColor)
                 if !items.isEmpty {
-                    Text("\(items.count)").font(.system(size: 11, weight: .semibold)).foregroundStyle(quadrant.titleColor.opacity(0.8))
+                    Text("\(items.count)").font(.system(size: 11 * k, weight: .semibold)).foregroundStyle(quadrant.titleColor.opacity(0.8))
                 }
                 Spacer(minLength: 0)
                 Button {
                     model.newTaskPreset = NewTaskPreset(important: quadrant.isImportant, urgent: quadrant.isUrgent, date: model.today)
                 } label: {
-                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(quadrant.tint)
-                        .frame(width: 24, height: 24)
+                    Image(systemName: "plus").font(.system(size: 12 * k, weight: .bold)).foregroundStyle(quadrant.tint)
+                        .frame(width: 24 * k, height: 24 * k)
                 }
                 .accessibilityLabel("在「\(quadrant.title)」新建")
             }
-            .padding(.top, 8).padding(.horizontal, 10)
+            .padding(.top, 8 * k).padding(.horizontal, 10 * k)
             if items.isEmpty {
                 Spacer()
-                Text("暂无待办").font(.system(size: 12)).foregroundStyle(quadrant.titleColor.opacity(0.45))
+                Text("暂无待办").font(.system(size: 12 * k)).foregroundStyle(quadrant.titleColor.opacity(0.45))
                 Spacer()
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 6) {
+                    LazyVStack(spacing: 6 * k) {
                         ForEach(items) { item in
                             row(item, quadrant).iosQuickActions(item, mode: .longPressOnly).iosOpensDetail(item)
                                 .draggable(IOSQuadrantDragItem(text: IOSQuadrantDrop.payload(for: item))) { row(item, quadrant).frame(width: 180) }
                         }
                     }
-                    .padding(.horizontal, 8).padding(.bottom, 8)
+                    .padding(.horizontal, 8 * k).padding(.bottom, 8 * k)
                 }
             }
         }
@@ -139,18 +141,18 @@ struct IOSQuadrantPage: View {
                     Circle().strokeBorder(quadrant.tint, lineWidth: 1.5)
                     if done { Circle().fill(quadrant.tint).padding(3) }
                 }
-                .frame(width: 18, height: 18)
+                .frame(width: 18 * k, height: 18 * k)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(done ? "恢复为待办" : "标记完成")
-            if let category { Circle().fill(category.color).frame(width: 7, height: 7) }
-            Text(item.task.taskTitle).font(.system(size: 13)).strikethrough(done)
+            if let category { Circle().fill(category.color).frame(width: 7 * k, height: 7 * k) }
+            Text(item.task.taskTitle).font(.system(size: 13 * k)).strikethrough(done)
                 .foregroundStyle(done ? Theme.subtext : Theme.text).lineLimit(2)
             Spacer(minLength: 0)
-            if item.task.collected { Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(IOSColors.selectedOrange) }
-            if item.task.hasTimeReminder { Image(systemName: "bell.fill").font(.system(size: 10)).foregroundStyle(Theme.subtext) }
+            if item.task.collected { Image(systemName: "pin.fill").font(.system(size: 10 * k)).foregroundStyle(IOSColors.selectedOrange) }
+            if item.task.hasTimeReminder { Image(systemName: "bell.fill").font(.system(size: 10 * k)).foregroundStyle(Theme.subtext) }
         }
-        .padding(8)
+        .padding(8 * k)
         .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(category.map { "\(item.task.taskTitle)，分类\($0.name)" } ?? item.task.taskTitle)

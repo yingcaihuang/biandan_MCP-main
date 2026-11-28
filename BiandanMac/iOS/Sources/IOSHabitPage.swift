@@ -26,6 +26,7 @@ struct IOSHabitPage: View {
                 }
             }
         }
+        .iosPadReadingWidth()
     }
     private func card(_ habit: HabitSummary, today: LocalDate) -> some View {
         let tint = model.snapshot.lists.first { String($0.id) == habit.task.id3 }?.swatch ?? IOSColors.selectedOrange
