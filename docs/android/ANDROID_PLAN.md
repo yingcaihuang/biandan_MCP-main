@@ -474,4 +474,4 @@ iOS 26 用 `glassEffect`，更低版本用 `.ultraThinMaterial`。Android 没有
 
 **待我后续核对的事项（不需要你回答）**
 
-- iOS 导入与统计迁移完成后，补 `ui-reference/15-import`、`16-stats` 与 `ANDROID_PLAN.md` 2.3 节对应行。
+- `ui-reference/15-import`、`16-stats` 已补截图；`ANDROID_PLAN.md` 2.3 节对应行还要按 `ios-import-and-stats.md` 的最终形态核对。

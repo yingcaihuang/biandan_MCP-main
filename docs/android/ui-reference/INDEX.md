@@ -153,9 +153,30 @@
 | [ipad13-list-narrow-w500.png](14-ipad-tablet/ipad13-list-narrow-w500.png) | iPad 窄窗口 | 宽 < 640 回退到 iPhone 外壳（悬浮底栏 + 抽屉） | `ios/screenshots/ipad-redesign/ipad13-w500-list.png` | `BiandanMac/iOS/Sources/IOSLayoutMode.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | WindowSizeClass Compact 回退手机布局（折叠屏外屏同理） | 分辨率较低 |
 
 
-## 15-import、16-stats（待补）
+## 15-import、16-stats
+来源 `BiandanMac/docs/ios/screenshots/ios-import-stats/`，文档 [ios-import-and-stats.md](../../../BiandanMac/docs/ios/ios-import-and-stats.md)。iOS 源码文件名以仓库实际为准（该文档“代码”一节）。
 
-目录已建，只放了 README。macOS 的导入日程（每来源同步周期）与统计功能正由另一个工作流迁移到 iOS / iPadOS，完成后会新增 `BiandanMac/docs/ios/ios-import-and-stats.md` 及其截图（本次写文档时该文件还不存在）。到时按下文约定复制进这两个目录并补充本索引。
+### 15-import
+| 文件 | 页面 / 状态 | iOS 源码 | Android 提示 |
+|---|---|---|---|
+| [iphone-import-settings-entry.png](15-import/iphone-import-settings-entry.png) | 设置里的「导入日程」入口 | `IOSSettingsView.swift` | 设置列表项 → 二级页（`IOSSettingsRows.swift`） |
+| [iphone-import-list.png](15-import/iphone-import-list.png) | 已导入列表：每项显示自己的同步周期、分类、上次同步 | `BiandanMac/iOS/Sources/IOSImportHubView.swift` | LazyColumn + 卡片，右侧 DropdownMenu |
+| [iphone-import-add-period.png](15-import/iphone-import-add-period.png) | 添加向导最后一步：选同步周期 | `IOSImportAddSheet.swift`（IOSImportPeriodList） | ModalBottomSheet + 单选列表 |
+| [iphone-import-log.png](15-import/iphone-import-log.png) | 同步日志 | `IOSImportEditSheet.swift`（日志） | LazyColumn |
+| [ipad-import-settings-entry.png](15-import/ipad-import-settings-entry.png) | iPad 设置入口 | 同上 | 大屏表单 sheet |
+| [ipad-import-list.png](15-import/ipad-import-list.png) | iPad 已导入列表 | 同上 | 大屏卡片网格 |
+| [ipad-import-add-period.png](15-import/ipad-import-add-period.png) | iPad 添加向导选周期 | `IOSImportAddSheet.swift`（IOSImportPeriodList） | Dialog 表单 |
+| [ipad-import-log.png](15-import/ipad-import-log.png) | iPad 同步日志 | 同上 | 大屏列表 |
+
+### 16-stats
+| 文件 | 页面 / 状态 | iOS 源码 | Android 提示 |
+|---|---|---|---|
+| [iphone-stats.png](16-stats/iphone-stats.png) | 统计：任务页 | `IOSStatsView.swift`、`IOSStatsCards.swift` | Compose Canvas / Vico 图表 |
+| [iphone-stats-ai.png](16-stats/iphone-stats-ai.png) | 统计：AI 识别页 | 同上 | 分段控件 + 图表 |
+| [ipad-stats.png](16-stats/ipad-stats.png) | iPad 统计：任务页 | 同上 | 大屏双列 |
+| [ipad-stats-ai.png](16-stats/ipad-stats-ai.png) | iPad 统计：AI 识别页 | 同上 | 大屏双列 |
+
+统计只截了任务和 AI 识别两页；AI 决策、导入同步等统计页没有截图。
 
 ## 舍弃的截图及理由
 
