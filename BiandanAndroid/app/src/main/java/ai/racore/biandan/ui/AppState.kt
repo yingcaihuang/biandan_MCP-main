@@ -5,13 +5,18 @@ import ai.racore.biandan.data.AppSettings
 import ai.racore.biandan.data.DataSource
 import ai.racore.biandan.data.DeleteScope
 import ai.racore.biandan.data.PomodoroStateStore
+import ai.racore.biandan.data.SecretNames
+import ai.racore.biandan.data.SecretStore
 import ai.racore.biandan.data.SettingsStore
+import ai.racore.biandan.smartadd.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import ai.racore.biandan.shell.Tab
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-enum class Page { None, Settings, Diagnostics, Notifications }
+enum class Page { None, Settings, Diagnostics, Notifications, AiSettings, ImportHub, Stats }
 /** Platform callbacks for a running pomodoro (service, notification, vibration). Absent in unit tests. */
 interface FocusHooks {
     fun changed(session: PomodoroSession)
@@ -20,6 +25,7 @@ interface FocusHooks {
 class AppState(
     private val source: DataSource, private val scope: CoroutineScope, private val settingsStore: SettingsStore? = null,
     private val focusStore: PomodoroStateStore? = null, var focusHooks: FocusHooks? = null,
+    private val secrets: SecretStore? = null, private val aiRunner: AiRunner? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     val today: LocalDate = LocalDate.fromEpochDays(java.time.LocalDate.now().toEpochDay().toInt())
@@ -50,9 +56,65 @@ class AppState(
     val conflicts: List<ScheduleConflictGroup> by derivedStateOf { ScheduleConflicts.upcoming(snapshot, today, nowMinute) }
     /** Dot timeline expanded state (Swift IOSTimelinePrefs.expanded); null until the user toggles it. */
     var timelineExpanded by mutableStateOf<Boolean?>(null)
+    /** Smart add screen open. */
+    var smartAdding by mutableStateOf(false)
+    /** True when an AI key is stored in the Keystore (the key itself is never held in UI state). */
+    var aiKeySet by mutableStateOf(false)
+        private set
     init {
+        aiKeySet = secrets?.get(SecretNames.AI_KEY).isNullOrEmpty().not()
         scope.launch { source.snapshot.collect { snapshot = it } }
         settingsStore?.let { store -> scope.launch { store.settings.collect { settings = it } } }
+    }
+    fun updateSettings(change: (AppSettings) -> AppSettings) { settingsStore?.let { store -> scope.launch { store.update(change) } } }
+    // ---- smart add / AI ----
+    fun aiSettings(): AiExtractionSettings = AiConfig.resolve(settings, secrets?.get(SecretNames.AI_KEY))
+    fun saveAiKey(key: String) {
+        val k = key.trim()
+        if (k.isEmpty()) return
+        secrets?.put(SecretNames.AI_KEY, k)
+        aiKeySet = true
+    }
+    fun clearAiKey() { secrets?.remove(SecretNames.AI_KEY); aiKeySet = false }
+    suspend fun recognize(text: String): SmartAddResult {
+        val ai = aiSettings()
+        val lists = snapshot.lists.map { ListRef(it.id3, it.displayName) }
+        return withContext(Dispatchers.IO) { SmartAddEngine.run(text, today, settings.weekStart, lists, ai, aiRunner) }
+    }
+    /** Settings "test connection": a user-readable line, never the key or the response body. */
+    suspend fun testAi(): String {
+        val ai = aiSettings()
+        val runner = aiRunner ?: return "AI 不可用"
+        if (ai.apiKey.isNullOrEmpty()) return "还没有填写 API Key"
+        return withContext(Dispatchers.IO) {
+            try { runner.test(ai, today) } catch (e: AiExtractionException) { e.message ?: "连接失败" }
+        }
+    }
+    /** Creates the missing lists (reusing same-named ones), then the ticked tasks. Calls [onDone] with how many were added. */
+    fun commitSmartAdd(candidates: List<ScheduleCandidate>, onDone: (Int) -> Unit) {
+        scope.launch {
+            var added = 0
+            try {
+                val plan = SmartAddEngine.commitPlan(candidates)
+                val made = HashMap<String, String>()
+                for ((name, color) in plan.newLists) {
+                    val existing = snapshot.lists.firstOrNull { it.displayName == name && !it.isDefault }?.id3
+                    made[name] = existing ?: source.createList(name, color, System.currentTimeMillis())
+                }
+                for (t in plan.tasks) {
+                    val c = t.candidate.category
+                    val listId = when (c) { is CandidateCategory.Existing -> c.id; is CandidateCategory.New -> made[t.newListName] ?: TodoList.DEFAULT_ID }
+                    val input = t.candidate.toInput(listId) ?: continue
+                    input.weekStart = settings.weekStart
+                    source.addTask(input, System.currentTimeMillis())
+                    added++
+                }
+            } catch (e: ai.racore.biandan.data.ReadOnlyModeException) { toast = e.message }
+            catch (e: TaskInputException) { toast = e.message }
+            catch (e: RecurrenceError) { toast = e.message }
+            if (added > 0) { toast = "已添加 $added 条"; buzz() }
+            onDone(added)
+        }
     }
     fun createList(name: String, colorIndex: Int) = run { source.createList(name.trim(), colorIndex, System.currentTimeMillis()) }
     fun timelineEnabled(page: TimelinePrefs.Page): Boolean = when (page) {

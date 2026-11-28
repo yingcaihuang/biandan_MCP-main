@@ -1,5 +1,7 @@
 package ai.racore.biandan.shell
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import ai.racore.biandan.core.NewTaskPreset
 import ai.racore.biandan.core.SidebarItem
 import ai.racore.biandan.core.DrawerModel
@@ -77,6 +79,9 @@ fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
                 Page.Settings -> SettingsPage(st, session)
                 Page.Diagnostics -> DiagnosticsPage(st, session)
                 Page.Notifications -> NotificationsPage(st)
+                Page.AiSettings -> AiSettingsPage(st)
+                Page.ImportHub -> ComingSoonPage(st, "导入日程")
+                Page.Stats -> ComingSoonPage(st, "统计")
                 Page.None -> {}
             }
             val sync = session.sync
@@ -143,7 +148,7 @@ private fun TopBar(st: AppState, session: ai.racore.biandan.session.Session, tit
         Text(title, style = MaterialTheme.typography.headlineLarge, maxLines = 1, modifier = Modifier.weight(1f))
         PomodoroChip(st)
         Spacer(Modifier.width(8.dp))
-        RainbowRing(Modifier.size(36.dp))
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable { st.smartAdding = true }.semantics { contentDescription = "智能添加" }, contentAlignment = Alignment.Center) { RainbowRing(Modifier.size(36.dp)) }
         Spacer(Modifier.width(12.dp))
         Box(
             Modifier.size(44.dp).clip(CircleShape).clickable { st.page = Page.Settings }
@@ -201,6 +206,7 @@ private fun TabContent(st: AppState, tab: Tab) {
     st.detailId?.let { ItemSheet(st, it) }
     st.panelId?.let { QuickActionPanel(st, it) }
     if (st.panelOpen) PomodoroPanel(st)
+    if (st.smartAdding) SmartAddSheet(st)
 }
 
 @Composable
