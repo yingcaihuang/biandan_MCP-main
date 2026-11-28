@@ -37,9 +37,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.*
 import kotlinx.coroutines.launch
 
-private val TabletBreakpoint = 600.dp
 
 @Composable
 fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
@@ -49,9 +51,17 @@ fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
     LaunchedEffect(st.toast) { if (st.toast != null) { kotlinx.coroutines.delay(2500); st.toast = null } }
     val title = if (tab == Tab.List) st.viewTitle() else tab.label
     WarmBackground(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
-            if (maxWidth >= TabletBreakpoint) {
-                // Tablet: permanent sidebar + full-width content, no detail pane.
+        val keyScope = rememberCoroutineScope()
+        val keyFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
+        BoxWithConstraints(
+            Modifier.fillMaxSize().systemBarsPadding()
+                .onPreviewKeyEvent { e -> handleShortcut(e, st, session, keyScope) }
+                .focusRequester(keyFocus).focusable(),
+        ) {
+            val mode = LayoutMode.resolve(maxWidth.value)
+            if (mode == LayoutMode.Pinned) {
+                // Wide tablet: permanent sidebar + full-width content, no detail pane.
                 Row(Modifier.fillMaxSize()) {
                     Box(Modifier.width(300.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.35f))) {
                         DrawerContent(st) { st.select(it) }
@@ -72,7 +82,7 @@ fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
                         }
                     },
                 ) {
-                    ShellContent(st, session, title, tab, { st.tab = it }, showMenu = true, onMenu = { scope.launch { drawer.open() } }, barMaxWidth = Dp.Unspecified)
+                    ShellContent(st, session, title, tab, { st.tab = it }, showMenu = true, onMenu = { scope.launch { drawer.open() } }, barMaxWidth = if (mode.isTablet) 520.dp else Dp.Unspecified)
                 }
             }
             when (st.page) {
@@ -100,6 +110,25 @@ fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
     }
 }
 
+/** Ctrl/Meta shortcuts for a hardware keyboard (tablets, foldables, ChromeOS); see [Shortcuts]. */
+private fun handleShortcut(e: KeyEvent, st: AppState, session: ai.racore.biandan.session.Session, scope: kotlinx.coroutines.CoroutineScope): Boolean {
+    if (e.type != KeyEventType.KeyDown || !(e.isCtrlPressed || e.isMetaPressed)) return false
+    val ch = when (e.key) {
+        Key.Comma -> ','
+        Key.One -> '1'; Key.Two -> '2'; Key.Three -> '3'; Key.Four -> '4'; Key.Five -> '5'
+        Key.N -> 'n'; Key.F -> 'f'; Key.R -> 'r'
+        else -> return false
+    }
+    when (val a = Shortcuts.resolve(ch, e.isShiftPressed) ?: return false) {
+        ShortcutAction.NewTask -> st.composing = NewTaskPreset(date = st.today)
+        ShortcutAction.SmartAdd -> st.smartAdding = true
+        ShortcutAction.Search -> st.tab = Tab.List
+        ShortcutAction.Settings -> st.page = Page.Settings
+        ShortcutAction.Sync -> scope.launch { session.syncNow() }
+        is ShortcutAction.Goto -> st.tab = a.tab
+    }
+    return true
+}
 @Composable
 private fun ShellContent(
     st: AppState, session: ai.racore.biandan.session.Session, title: String, tab: Tab, onTab: (Tab) -> Unit,
