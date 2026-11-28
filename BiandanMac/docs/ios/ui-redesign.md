@@ -5,7 +5,7 @@
 
 ## 结构
 - iPhone：悬浮胶囊底栏 5 个标签（清单 / 日历 / 四象限 / 打卡 / 番茄钟），选中为橙色；左侧抽屉（宽约 80%）；头部为菜单按钮、大标题、AI 彩环、头像。
-- iPad：`IOSSplitView`，侧栏新增 四象限 / 打卡 / 番茄钟 条目，内容栏复用同样的页面（不显示头部）。
+- iPad：当时为 `IOSSplitView` 三栏（已废弃，见 `ios-ipad-redesign.md`；现为侧栏 + 全宽内容两栏，无详情栏）。
 - iOS 26 使用 `glassEffect`（`#available(iOS 26, *)`），其余系统退回 `.ultraThinMaterial`。
 
 ## 开放问题的决定

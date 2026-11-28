@@ -1,0 +1,80 @@
+# iPadOS 交互重设计：去掉右侧详情栏
+分支 `feature/ios-ipados`。核心（`Sources/BiandanMac`）、macOS 界面与 BiandanAPI 均未改动（`git diff 599a27c -- BiandanMac/Sources BiandanMac/Tests BiandanAPI` 为空）。截图在 `screenshots/ipad-redesign/`，全部来自演示数据（`BIANDAN_IOS_DEMO=1`）。
+用户反馈：iPad 最右侧（第三栏）空间利用很差，不是 macOS，这种交互别扭，请重新考虑 iPad 交互。
+
+## 1. 原来的结构和问题
+`IOSSplitView` 是三栏 `NavigationSplitView`：侧栏 + 320–480pt 内容栏 + 详情栏。
+- 内容栏被限宽，日历月视图和四象限被压进约 400pt；其余空间给了常空的详情栏，没选中时整块空白。
+- 要先选中再看右栏，iPad 与 iPhone 的点击语义不同（选中 vs 进详情）。
+- 只看 `horizontalSizeClass`，Split View 1/2、Stage Manager 小窗口仍是三栏。
+- 设置、智能添加、详情的弹层分别挂在两个壳里，缩放换壳时被收掉。
+- 选中写入共用核心的 `AppModel.selectedOccurrenceID`，macOS 与番茄钟也读它。
+
+## 2. 新设计
+两种壳。紧凑（iPhone、窄窗口）完全沿用 iPhone；宽屏 iPad 是两栏：侧栏 + 全宽内容，没有常驻详情栏。
+### 2.1 布局模式（`IOSLayoutMode`，纯逻辑）
+由根视图 `GeometryReader` 的窗口宽度和 size class 决定，不判设备型号：
+| 条件 | 模式 | 说明 |
+|---|---|---|
+| compact 或宽 < 640 | `.compact` | iPhone 壳（悬浮胶囊 + 抽屉）。含 Split View 1/3、Slide Over |
+| 640 ≤ 宽 < 1100 | `.padCollapsed` | iPad 竖屏（13" 竖屏 1032、11" 竖屏 834）、Split View 1/2。侧栏默认收起，系统按钮拉出覆盖式侧栏，选中后自动收起 |
+| 宽 ≥ 1100 | `.padPinned` | 横屏全屏，侧栏常驻 |
+只用宽度是因为 Stage Manager 下窗口宽度连续变化，宽度能同时处理 11" 与 13"。DEBUG 下 `BIANDAN_IOS_WIDTH` 覆盖宽度，用来验证窄宽度回退。
+### 2.2 导航
+`NavigationSplitView(columnVisibility:)` 两栏，可见性由 `IOSSidebarPolicy` 决定。侧栏（`IOSPadSidebar`）保留视图、打卡/番茄钟、分类、角标与告警色、底部设置，并在分类末尾加了「添加待办单」。页面顶部用系统导航栏：左侧栏开关，右侧搜索（清单）、智能添加彩环、「+」、头像（设置）。iPad 不画自绘页头和悬浮 FAB。
+没有采用 iPadOS 18 的 `TabView(.sidebarAdaptable)`：部署目标是 iOS 17.0，且侧栏要带数量角标、分类分组、红色告警，Tab 模型表达不了。也没有在 iPad 用底部胶囊：宽屏下手够不到，且与侧栏重复。
+### 2.3 详情：居中表单 sheet，不用 popover 或覆盖面板
+点卡片弹 `.sheet` + `presentationSizing(.form)`（`iosFormSheetSizing()`）。
+- 详情是长表单（标题、清单、象限、提醒、子任务、时间/重复、地点、备注），里面还会弹 popover 和日期选择；popover 套 popover 在 iPad 上会互相顶掉，锚点在网格卡片上，旋转缩放时易错位。
+- 与新建、设置、智能添加一致，只有一种「编辑弹层」心智。
+- 有未保存修改时 `interactiveDismissDisabled`，仍走「放弃修改」确认。
+- 自绘覆盖面板要自己处理键盘避让、手势冲突、无障碍，不值得。
+快捷操作面板保持 popover（锚在行上、内容短）。iPhone 保持全屏。详情状态存在 `IOSPresentationState`，不再写 `AppModel.selectedOccurrenceID`。
+### 2.4 弹层上提到根
+设置、智能添加、详情的状态由 `IOSSignedInRoot` 持有，页面通过环境回调（`iosOpenDetail`、`iosOpenRepeat`、`iosShowSettings`、`iosShowAI`）触发。紧凑与宽屏互换时设置/智能添加不会收掉。
+### 2.5 页面布局（仅 pad 模式）
+- 清单：`LazyVGrid`，`adaptive(minimum: 340, maximum: 560)`，`IOSGridLayout.columnCount(width:)`。竖屏 2 列，横屏预计 3 列。不用单列宽卡片：1000pt 下行过长、卡片稀疏。网格里没有 `swipeActions`（只在 `List` 生效），所以用 `IOSQuickActionMode.noSwipe`：行内小按钮 + 长按菜单 + 快捷操作 popover。时光轴整行跨列。
+- 日历：不在右侧放日程栏（那就回到被否定的形态）。月/年视图当天面板默认展开，高度约 38%，里面是卡片网格；周视图的日列表也是网格。
+- 四象限：2×2 充满，字号和内边距放大 1.3 倍，拖放、各象限「+」保留。
+- 打卡、番茄钟：内容限宽 720 居中。
+- 设置、智能添加、新建：仍是 sheet。
+### 2.6 键盘与指针
+- 快捷键（`IOSShortcut` 映射表，`IOSPadShell` 里的隐藏按钮绑定 `.keyboardShortcut`）：⌘N 新建、⇧⌘N 智能添加、⌘F 搜索、⌘, 设置、⌘R 同步、⌘1–5 清单/日历/四象限/打卡/番茄钟。⌘F 在非清单页会先回到「全部待办」再聚焦搜索。快捷键只在 iPad 壳生效，iPhone 不变。
+- 悬停：清单卡片、日历日卡片、侧栏行、四象限格用 `hoverEffect(.highlight)`（四象限仅 pad 模式启用）。
+- 没做：方向键在网格里逐卡移动（`LazyVGrid` 无原生焦点环）；卡片拖到侧栏分类（需要新的拖放载荷，且模拟器无法验证）；`.commands` 系统菜单栏（需把导航状态上移到 App 层）。
+
+## 3. 保留 / 重写 / 删除
+| 项 | 处置 |
+|---|---|
+| `IOSSplitView`（三栏） | 删除，由 `IOSPadShell` 取代 |
+| `IOSOccurrenceList`（`List(selection:)`） | 删除，由 `IOSPadListPage` + `IOSCardGrid` 取代；`IOSOccurrenceRow`、`IOSConflictList` 保留 |
+| `IOSTaskDetailView(inline:)` | 重写参数为 `presentation: .fullScreen/.sheet`；表单主体不动。注意：sheet 下保存后会关闭（原 iPad 内嵌保存后留在原处）；删除统一先关闭再延迟 450ms 弹确认 |
+| `model.selectedOccurrenceID` 作 iOS 详情路由 | 停用，不改核心（演示后端 `IOSTaskWriter` 仍会设置它，因为它模拟核心 createTask） |
+| `IOSTabView`、`IOSDrawer`、`IOSHeaderBar`、`IOSFab`、`IOSListPage` | 保留，仅 `.compact` |
+| `IOSDrawerModel` | 保留，iPad 侧栏复用 |
+| 快捷操作 popover | 保留 |
+| 新增 | `IOSLayoutMode`、`IOSPresentationState`、`IOSGridLayout`、`IOSShortcut`、`IOSPadShell`、`IOSPadSidebar`、`IOSPadChrome`、`IOSCardGrid`、`IOSSignedInRoot` |
+
+## 4. 截图
+`screenshots/ipad-redesign/`：
+| 文件 | 内容 |
+|---|---|
+| `ipad13-p-list` / `-cal-week` / `-cal-month` / `-cal-year` / `-quadrant` / `-habit` / `-focus` | iPad 13 竖屏各页 |
+| `ipad13-p-detail` / `-sidebar` / `-settings` / `-smart-add` | 详情 sheet、侧栏展开、设置、智能添加 |
+| `ipad13-w800-list` / `-w500-list` | `BIANDAN_IOS_WIDTH=800`（collapsed）与 `=500`（回退 iPhone 壳） |
+| `ipad11-p-list` / `-quadrant` | iPad 11 竖屏 |
+| `iphone-list` / `-cal-month` / `-quadrant` / `-detail` | iPhone 17 Pro 对照，无回归 |
+截图看过：无右侧栏，无裁切，详情为居中 sheet，侧栏为覆盖式。打卡页内容少，所以下方空白是数据少，不是布局问题。`ipad13-w800-list` 因真实窗口仍是 1032，与竖屏全宽截图相同。
+
+## 5. 验证结果
+- iOS `xcodebuild test`：iPhone 17 Pro（`3AC77839-…`）与 iPad 13（`6E62D45B-…`）各 446 个测试，1 跳过，0 失败（基线 422；新增纯逻辑测试 23、快捷操作规则 1）。
+- macOS `swift build` 通过，`swift test` 424 个测试，1 跳过，0 失败。
+- `git diff 599a27c -- BiandanMac/Sources BiandanMac/Tests BiandanAPI` 为空。
+
+## 6. 模拟器无法验证的项
+- 横屏：`BIANDAN_IOS_ORIENTATION=landscape` 在 iPad 模拟器没有转屏，simctl 不能旋转，也没有 Simulator 应用可用 AppleScript 操作。横屏常驻侧栏与 3 列网格只由 `IOSLayoutModeTests`、`IOSGridLayoutTests` 覆盖，无截图。
+- 手势：左滑（iPhone）、长按菜单、四象限拖放。
+- 硬件键盘快捷键与指针悬停效果。
+- Stage Manager / Split View 的真实缩放；缩放换壳时详情 sheet 会重建，未保存草稿丢失，日历的 `scale/selected` 页面状态也会重置。
+- iOS 17 系统上 sheet 的 `.form` 尺寸（iOS 17 退回普通页面 sheet）。
+- 模拟器的通知授权框会遮挡截图，需重启模拟器清掉后再用不带 `BIANDAN_IOS_REMINDERS` 的参数启动。

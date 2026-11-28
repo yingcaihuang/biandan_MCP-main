@@ -10,7 +10,7 @@
 | 视图 | iOS 行为 | 数据来源 |
 |---|---|---|
 | 逾期 / 今天 / 近 7 天 / 全部待办 / 重要待办 / 无日期 / 收藏 / 已完成 / 已放弃 | 切到清单页并设置 `model.sidebarSelection` | `model.items(for:)`；角标 `counts.*` |
-| 四象限 | 切换到四象限标签（iPad 为内容列） | 无角标 |
+| 四象限 | 切换到四象限标签（iPad 为侧栏项） | 无角标 |
 | 日历 | 切换到日历标签 | 无角标 |
 | 日程冲突 | 清单页显示共享 `ConflictListView` | `model.scheduleConflicts`；角标为冲突数，红色 |
 | 分类 | 清单页按分类筛选 | `counts.activeList(list.id3)` |

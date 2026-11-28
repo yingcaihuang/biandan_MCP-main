@@ -26,7 +26,7 @@ macOS 版（`Sources/BiandanMac/Views`）不改；共享的 macOS 样式视图�
 | 地点 | `location`、经纬度、`LocationPickerSheet` | 真实 | 名称输入 + 「在地图上选点」+ 地点提醒开关；没有地点显示「无地点」 |
 | 备注 | remark | 真实 | 右下角展开 = 多行行数切换 |
 | 添加附件 / 添加图片（3 个胶囊） | 无上传 API | 去掉 | 核心只存文件名字符串；详情里已有附件名只读显示 |
-| 待办详情全屏、保存 | 各编辑 API | 真实 | iPhone `fullScreenCover`；iPad 详情栏内联。保存按变化分组调用，登记为一步撤销 |
+| 待办详情全屏、保存 | 各编辑 API | 真实 | iPhone `fullScreenCover`；iPad 居中表单 sheet（原三栏内联详情已取消，见 `ios-ipad-redesign.md`）。保存按变化分组调用，登记为一步撤销 |
 | 「碰一碰，抓一抓，分享待办」 | 无 | 去掉 | 无对应能力 |
 | 更多（四点） | `toggleCompletion/abandon/deleteRequest` | 真实 | 标记完成/恢复、放弃本次、删除…（弹出 `DeleteTaskSheet`） |
 | 设置：头像 + 昵称 | `profile.displayName`、`AccountAvatar` | 真实 | |
@@ -44,7 +44,7 @@ macOS 版（`Sources/BiandanMac/Views`）不改；共享的 macOS 样式视图�
 ## 交互流程
 
 - **添加**：任意 FAB → `model.newTaskPreset` → 半屏 sheet。顶部输入框边打边解析，预览一行摘要；工具条 = 清单、四象限、收藏、提醒、日期；下方可展开：时间/重复、子任务、地点、备注。发送 → `IOSTaskWriter.create`。
-- **详情/编辑**：点任务 → iPhone 全屏、iPad 详情栏。表单与添加共用同一套组件。点「保存」才写入：`IOSEditPlan` 只列出有变化的分组，按固定顺序调用核心（基本信息 → 清单 → 日程 → 重复 → 目标 → 地点 → 提醒最后，因为改期会平移提醒），合并为一步撤销。
+- **详情/编辑**：点任务 → iPhone 全屏、iPad 居中表单 sheet。表单与添加共用同一套组件。点「保存」才写入：`IOSEditPlan` 只列出有变化的分组，按固定顺序调用核心（基本信息 → 清单 → 日程 → 重复 → 目标 → 地点 → 提醒最后，因为改期会平移提醒），合并为一步撤销。
 - **设置**：分组卡片，每行对应一个真实属性或页面。
 
 ## 已知取舍
@@ -59,7 +59,7 @@ macOS 版（`Sources/BiandanMac/Views`）不改；共享的 macOS 样式视图�
 | | iPhone | iPad |
 |---|---|---|
 | 添加 | 底部 sheet，medium/large 两档 | 居中 form 尺寸 sheet |
-| 详情 | `fullScreenCover` | 三栏的详情栏内联 |
+| 详情 | `fullScreenCover` | 居中表单 sheet（原三栏详情栏已取消） |
 | 设置 | 全屏 sheet + 导航栏「完成」 | form sheet |
 | 弹出的清单/象限气泡 | `popover`（iPhone 上自动为小气泡） | 同左 |
 
