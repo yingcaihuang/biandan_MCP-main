@@ -104,6 +104,10 @@ extension AppModel {
         source.failures = 0
         source.lastError = nil
         source.retryAt = nil
+        // 一次性来源：第一次成功导入后标记完成，之后不再自动同步（手动同步仍可用）。
+        if source.period == .once, source.completedAt == nil {
+            source.completedAt = Date()
+        }
         if resumed {
             source.autoPaused = false
             source.enabled = true
@@ -143,10 +147,17 @@ extension AppModel {
             source.retryAt = nil
             paused = true
             notes.append("连续失败 \(source.failures) 次，已暂停自动同步")
-        } else if let minutes = ImportBackoff.delayMinutes(failures: source.failures, interval: importSyncIntervalMinutes) {
-            let retry = Date().addingTimeInterval(Double(minutes) * 60)
-            source.retryAt = retry
-            notes.append("连续失败 \(source.failures) 次，自动同步放慢到 \(Self.importTimeText(retry)) 后再试")
+        } else {
+            // 退避按这个来源自己的周期计算，不受其他来源影响。
+            let interval = ImportSchedule.retryInterval(source, defaultMinutes: importSyncIntervalMinutes)
+            if let minutes = ImportBackoff.delayMinutes(failures: source.failures, interval: interval) {
+                let retry = Date().addingTimeInterval(Double(minutes) * 60)
+                source.retryAt = retry
+                notes.append("连续失败 \(source.failures) 次，自动同步放慢到 \(Self.importTimeText(retry)) 后再试")
+            } else if trigger != .manual {
+                // 前两次失败：按周期（至少 5 分钟）后重试，避免每分钟都重试。
+                source.retryAt = Date().addingTimeInterval(Double(max(interval, 5)) * 60)
+            }
         }
         try? store.saveImportSource(source)
         reloadImportSources()

@@ -4,7 +4,7 @@ import Foundation
 
 extension AppModel {
     /// 为选中的每个系统日历建一个来源（各自一个分类），并立即同步一次。已添加过的只再同步。
-    func addSystemSources(_ calendars: [SystemCalendarInfo]) async {
+    func addSystemSources(_ calendars: [SystemCalendarInfo], period: ImportSyncPeriod? = nil) async {
         guard authState == .signedIn else {
             importNotice = "请先在便单主窗口登录华为账号"
             return
@@ -26,7 +26,8 @@ extension AppModel {
                 continue
             }
             let source = ImportSource(id: UUID().uuidString, kind: .system, name: name, listID: listID,
-                                      address: info.id, createdAt: Date(), lastSyncAt: nil, lastCount: 0, enabled: true)
+                                      address: info.id, createdAt: Date(), lastSyncAt: nil, lastCount: 0, enabled: true,
+                                      period: period ?? newSourcePeriod)
             do {
                 try store.saveImportSource(source)
             } catch {

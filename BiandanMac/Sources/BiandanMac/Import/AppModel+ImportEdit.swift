@@ -15,6 +15,8 @@ struct ImportSourceEdit: Sendable {
     var username: String
     /// 空表示不改。
     var password: String
+    /// 新的同步周期；nil 表示没改（旧来源不会因为打开编辑页就被转换）。
+    var period: ImportSyncPeriod? = nil
 }
 
 extension AppModel {
@@ -88,6 +90,10 @@ extension AppModel {
             source.autoPaused = false
             source.enabled = edit.enabled
             changes.append(edit.enabled ? "开启自动同步" : "暂停自动同步")
+        }
+        if source.kind.syncs, let period = edit.period, period != source.period {
+            ImportSchedule.apply(period, to: &source)
+            changes.append("同步周期改为「\(period.title)」")
         }
         if connectionChanged {
             // 换了账户或地址：重新计数。

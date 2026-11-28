@@ -87,24 +87,22 @@ struct ImportProgress: Equatable, Sendable {
 // MARK: - 导入日程
 
 extension AppModel {
-    /// 订阅类来源（CalDAV）自动同步间隔的默认值和可选项（分钟；0 表示只手动同步）。
+    /// 「新来源默认周期」的默认值和可选项（分钟；0 表示仅手动）。
+    /// 每个来源有自己的同步周期；这个值只是添加时预选的周期，以及没有周期的旧来源的回退值。
     nonisolated static let defaultImportSyncMinutes = 30
-    nonisolated static let importSyncChoices = [5, 15, 30, 60, 180, 0]
-
-    /// 「仅手动」「15 分钟」「1 小时」
+    nonisolated static let importSyncChoices = [0, 15, 30, 60, 180, 360, 1440]
+    /// 「仅手动」「15 分钟」「1 小时」「每天」
     nonisolated static func importIntervalTitle(_ minutes: Int) -> String {
-        if minutes <= 0 { return "仅手动" }
-        if minutes % 60 == 0 { return "\(minutes / 60) 小时" }
-        return "\(minutes) 分钟"
+        minutes <= 0 ? "仅手动" : ImportSyncPeriod.minutesTitle(minutes)
     }
-
-    /// 「每 30 分钟自动同步一次」或「只在点「立即同步」时同步」。
+    /// 添加来源时预选的周期。
+    var newSourcePeriod: ImportSyncPeriod {
+        importSyncIntervalMinutes > 0 ? .every(importSyncIntervalMinutes) : .manual
+    }
+    /// 添加页底部的说明。
     var importSyncPhrase: String {
-        importSyncIntervalMinutes > 0
-            ? "每 \(Self.importIntervalTitle(importSyncIntervalMinutes))自动同步一次"
-            : "只在点「立即同步」时同步"
+        "每个来源可单独设置同步周期，默认「\(Self.importIntervalTitle(importSyncIntervalMinutes))」"
     }
-
     /// CalDAV 日历对应的来源 / 分类名称：「飞书·我的日历」。
     nonisolated static func caldavSourceName(account: String, calendar: String) -> String {
         let account = account.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -215,7 +213,8 @@ extension AppModel {
     // MARK: CalDAV
 
     /// 为选中的每个日历建一个来源（各自一个分类），保存密码，并立即同步一次。
-    func addCalDAVSources(account: String, credentials: CalDAVCredentials, calendars: [CalDAVCalendar]) async {
+    func addCalDAVSources(account: String, credentials: CalDAVCredentials, calendars: [CalDAVCalendar],
+                          period: ImportSyncPeriod? = nil) async {
         guard authState == .signedIn else {
             importNotice = "请先在便单主窗口登录华为账号"
             return
@@ -243,7 +242,8 @@ extension AppModel {
                 continue
             }
             let source = ImportSource(id: UUID().uuidString, kind: .caldav, name: name, listID: listID,
-                                      address: address, createdAt: Date(), lastSyncAt: nil, lastCount: 0, enabled: true)
+                                      address: address, createdAt: Date(), lastSyncAt: nil, lastCount: 0, enabled: true,
+                                      period: period ?? newSourcePeriod)
             do {
                 try CalDAVKeychain.save(credentials, for: source.id)
             } catch {
@@ -264,7 +264,7 @@ extension AppModel {
     }
 
     /// 添加 URL 订阅：按名称建分类，立即同步一次。同一地址已订阅过时只同步。
-    func addURLSource(address: String, name: String) async {
+    func addURLSource(address: String, name: String, period: ImportSyncPeriod? = nil) async {
         guard authState == .signedIn else {
             importNotice = "请先在便单主窗口登录华为账号"
             return
@@ -284,7 +284,8 @@ extension AppModel {
             return
         }
         let source = ImportSource(id: UUID().uuidString, kind: .url, name: sourceName, listID: listID,
-                                  address: address, createdAt: Date(), lastSyncAt: nil, lastCount: 0, enabled: true)
+                                  address: address, createdAt: Date(), lastSyncAt: nil, lastCount: 0, enabled: true,
+                                  period: period ?? newSourcePeriod)
         try? store.saveImportSource(source)
         reloadImportSources()
         // 写日程放进后台队列，订阅窗口不用等。
@@ -292,33 +293,30 @@ extension AppModel {
         importNotice = "已订阅「\(sourceName)」，正在后台导入，完成后会通知你"
     }
 
-    func syncAllImportSources() async {
+    /// 同步所有到期的来源：每个来源按自己的周期、重试时间判断（见 ImportSchedule.isDue）。
+    func syncDueImportSources(now: Date = Date()) async {
         reloadImportSources()
-        for source in importSources where source.kind.syncs && source.enabled {
+        for source in importSources
+        where ImportSchedule.isDue(source, now: now, defaultMinutes: importSyncIntervalMinutes) {
             guard !Task.isCancelled, authState == .signedIn else { return }
             await syncImportSource(source, manual: false)
         }
     }
-
     /// 登录后启动；退出登录或授权失效时停止（见 AppModel 的 startAutoSync / stopImportAutoSync 调用处）。
+    /// 每分钟检查一次哪些来源到期，不再用一个全局间隔。
     func startImportAutoSync() {
         importSyncTask?.cancel()
-        importSyncTask = nil
-        let minutes = importSyncIntervalMinutes
-        // 「仅手动」：不启动定时同步。
-        guard minutes > 0 else { return }
         importSyncTask = Task { [weak self] in
-            // 启动后（或改了间隔后）稍等，先让便单自己的同步跑完。
+            // 启动后稍等，先让便单自己的同步跑完。
             var delay: Double = 20
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(delay))
                 guard !Task.isCancelled, let self else { return }
-                await self.syncAllImportSources()
-                delay = Double(minutes) * 60
+                await self.syncDueImportSources()
+                delay = 60
             }
         }
     }
-
     func stopImportAutoSync() {
         importSyncTask?.cancel()
         importSyncTask = nil

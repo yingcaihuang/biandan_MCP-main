@@ -451,13 +451,12 @@ final class AppModel {
     var importNotifyFailures: Bool = UserDefaults.standard.object(forKey: DefaultsKey.importNotify) as? Bool ?? true {
         didSet { UserDefaults.standard.set(importNotifyFailures, forKey: DefaultsKey.importNotify) }
     }
-    /// 订阅类来源（CalDAV）的自动同步间隔（分钟）；0 表示只手动同步。改动后立即按新间隔重新计时。
+    /// 新来源默认周期（分钟；0 表示仅手动）：添加时预选，也是没有周期的旧来源的回退值，不影响已有周期的来源。
     var importSyncIntervalMinutes: Int = UserDefaults.standard.object(forKey: DefaultsKey.importSyncInterval) as? Int
         ?? AppModel.defaultImportSyncMinutes {
         didSet {
             guard importSyncIntervalMinutes != oldValue else { return }
             UserDefaults.standard.set(importSyncIntervalMinutes, forKey: DefaultsKey.importSyncInterval)
-            if authState == .signedIn { startImportAutoSync() }
         }
     }
     @ObservationIgnored var importSyncTask: Task<Void, Never>?
