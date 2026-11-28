@@ -3,6 +3,7 @@ import ai.racore.biandan.core.CreateTaskInput
 import ai.racore.biandan.core.DataSnapshot
 import ai.racore.biandan.core.FocusInput
 import ai.racore.biandan.core.LocalDate
+import ai.racore.biandan.core.RepeatRule
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -59,4 +60,9 @@ class SwitchingDataSource(
     override suspend fun deleteTask(taskId: String, scope: DeleteScope?, occurrenceId: String?, fromDate: LocalDate?, nowMillis: Long) =
         target().deleteTask(taskId, scope, occurrenceId, fromDate, nowMillis)
     override suspend fun createList(name: String, colorIndex: Int, nowMillis: Long): String = target().createList(name, colorIndex, nowMillis)
+    override suspend fun rescheduleOccurrence(occurrenceId: String, date: LocalDate) = target().rescheduleOccurrence(occurrenceId, date)
+    override suspend fun clearSchedule(taskId: String) = target().clearSchedule(taskId)
+    override suspend fun setLocation(taskId: String, name: String?, latitude: Double?, longitude: Double?) = target().setLocation(taskId, name, latitude, longitude)
+    override suspend fun setRepeat(taskId: String, rule: RepeatRule?, endDate: LocalDate?, weekStart: Int, chinaMakeup: Boolean, today: LocalDate, nowMillis: Long) =
+        target().setRepeat(taskId, rule, endDate, weekStart, chinaMakeup, today, nowMillis)
 }

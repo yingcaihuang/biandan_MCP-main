@@ -4,6 +4,7 @@ import ai.racore.biandan.core.CreateTaskInput
 import ai.racore.biandan.core.DataSnapshot
 import ai.racore.biandan.core.FocusInput
 import ai.racore.biandan.core.LocalDate
+import ai.racore.biandan.core.RepeatRule
 import kotlinx.coroutines.flow.Flow
 
 /** Swappable data boundary: Room today, a cloud-synced source later. */
@@ -27,4 +28,12 @@ interface DataSource {
     suspend fun deleteTask(taskId: String, scope: DeleteScope?, occurrenceId: String?, fromDate: LocalDate?, nowMillis: Long)
     /** Creates a list and returns its id3. */
     suspend fun createList(name: String, colorIndex: Int, nowMillis: Long): String
+    /** Moves one occurrence to [date], keeping its length (repeating tasks: only this time). */
+    suspend fun rescheduleOccurrence(occurrenceId: String, date: LocalDate)
+    /** Makes a non-repeating task undated. */
+    suspend fun clearSchedule(taskId: String)
+    /** Sets the place; [name] blank and [latitude] null clears it. Throws TaskInputException on bad input. */
+    suspend fun setLocation(taskId: String, name: String?, latitude: Double?, longitude: Double?)
+    /** Sets, changes or (rule null) removes the repeat rule, re-planning the open occurrences with core diffRecurrence. */
+    suspend fun setRepeat(taskId: String, rule: RepeatRule?, endDate: LocalDate?, weekStart: Int, chinaMakeup: Boolean, today: LocalDate, nowMillis: Long)
 }

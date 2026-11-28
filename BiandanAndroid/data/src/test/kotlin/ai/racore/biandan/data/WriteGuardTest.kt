@@ -22,8 +22,26 @@ private class Recorder : DataSource {
     override suspend fun setReminder(taskId: String, date: LocalDate?, clock: String?) { calls++ }
     override suspend fun deleteTask(taskId: String, scope: DeleteScope?, occurrenceId: String?, fromDate: LocalDate?, nowMillis: Long) { calls++ }
     override suspend fun createList(name: String, colorIndex: Int, nowMillis: Long): String { calls++; return "1" }
+    override suspend fun rescheduleOccurrence(occurrenceId: String, date: LocalDate) { calls++ }
+    override suspend fun clearSchedule(taskId: String) { calls++ }
+    override suspend fun setLocation(taskId: String, name: String?, latitude: Double?, longitude: Double?) { calls++ }
+    override suspend fun setRepeat(taskId: String, rule: RepeatRule?, endDate: LocalDate?, weekStart: Int, chinaMakeup: Boolean, today: LocalDate, nowMillis: Long) { calls++ }
 }
 class WriteGuardTest {
+    @Test fun composeAndQuickActionWritesAreRefusedWhenFlagOff() = runBlocking {
+        val real = Recorder()
+        val s = SwitchingDataSource(Recorder(), real, MutableStateFlow(true), flag)
+        val d = LocalDate.of(2026, 1, 1)!!
+        val rule = RepeatRule(LoopSet.DAILY)
+        listOf<suspend () -> Unit>(
+            { s.rescheduleOccurrence("o", d) }, { s.clearSchedule("1") }, { s.setLocation("1", "x", 1.0, 2.0) },
+            { s.setRepeat("1", rule, null, 0, false, d, 0L) }, { s.addTask(CreateTaskInput(title = "x"), 0L) },
+        ).forEach { call -> try { call(); fail() } catch (_: ReadOnlyModeException) {} }
+        assertEquals(0, real.calls)
+        on = true
+        s.setRepeat("1", rule, null, 0, false, d, 0L); s.clearSchedule("1")
+        assertEquals(2, real.calls)
+    }
     private var on = false
     private val flag = object : WriteSwitch { override suspend fun isOn() = on }
     @Test fun realMirrorRefusesEditsWhenFlagOff() = runBlocking {

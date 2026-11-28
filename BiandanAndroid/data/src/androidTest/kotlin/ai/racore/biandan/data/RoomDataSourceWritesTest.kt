@@ -103,7 +103,7 @@ class RoomDataSourceWritesTest {
 
     @Test fun deletingALocalOnlyTaskCancelsItsQueuedCreateAndSendsNothing() = runBlocking {
         ds.addTask(CreateTaskInput(title = "demo", startDate = d), 1_700_000_000_000L)
-        assertEquals(1, db.outbox().count())
+        assertEquals(2, db.outbox().count()) // task create + its occurrence create
         val id1 = db.tasks().list().single().id1
         ds.deleteTask(id1, null, null, null, 1_700_000_001_000L)
         assertEquals(0, db.tasks().count()); assertEquals(0, db.showTasks().count()); assertEquals(0, db.outbox().count())
@@ -131,5 +131,51 @@ class RoomDataSourceWritesTest {
         assertEquals(1, dao.logs("s1", 10).size)
         dao.markSynced("s1", 9L); assertEquals(9L, dao.source("s1")!!.lastSyncAt)
         dao.deleteSource("s1"); assertNull(dao.source("s1"))
+    }
+    @Test fun addRepeatingTaskMatchesCoreExpansionAndQueuesCreates() = runBlocking {
+        val rule = RepeatRule(LoopSet.DAILY)
+        val input = CreateTaskInput(title = "demo", startDate = d, endDate = d.plusDays(4), repeatRule = rule)
+        val expected = TaskPlanner.plan(input, "1000000000000", 1).occurrences.mapNotNull { it.string("startTime") }.sorted()
+        ds.addTask(input, 1_700_000_000_000L)
+        assertEquals(5, expected.size)
+        assertEquals(expected, db.showTasks().list().mapNotNull { it.startTime }.sorted())
+        val rows = db.outbox().pending()
+        assertEquals(1 + 5, rows.size); assertEquals("Task", rows.first().kind); assertTrue(rows.all { it.op == OutboxPayload.CREATE })
+    }
+    @Test fun setRepeatReplansOpenOccurrencesAndKeepsFinishedOnes() = runBlocking {
+        seedSeries() // o1 finished (03-01), o2 03-02, o3 03-03; task 03-01..03-03
+        ds.setRepeat("100", RepeatRule(LoopSet.DAILY), d.plusDays(4), 0, false, d, 5L)
+        val days = db.showTasks().list().mapNotNull { it.startTime }.sorted()
+        assertEquals(listOf("2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06"), days)
+        assertEquals(1, db.outbox().pending().count { it.kind == "Task" && it.op == OutboxPayload.UPDATE })
+        assertEquals(3, db.outbox().pending().count { it.kind == "showTask" && it.op == OutboxPayload.CREATE })
+    }
+    @Test fun setRepeatNullKeepsOneOpenOccurrence() = runBlocking {
+        seedSeries()
+        ds.setRepeat("100", null, null, 0, false, d, 5L)
+        assertEquals(listOf("o1", "o2"), db.showTasks().list().map { it.id2 }.sorted())
+        assertEquals(0, TaskDef(db.tasks().byId1("100")!!.toRaw()).isLoop)
+    }
+    @Test fun rescheduleOccurrenceMovesOnlyThatOne() = runBlocking {
+        seedSeries()
+        ds.rescheduleOccurrence("o2", LocalDate.of(2026, 3, 9)!!)
+        assertEquals("2026-03-09", db.showTasks().byId2("o2")!!.startTime); assertEquals("2026-03-03", db.showTasks().byId2("o3")!!.startTime)
+        assertEquals(listOf("showTask"), db.outbox().pending().map { it.kind })
+    }
+    @Test fun clearScheduleMakesTheTaskUndatedAndRejectsRepeats() = runBlocking {
+        ds.seed(listOf(task("200", loop = 0), occ("200", "p1", "2026-03-02")), 1L)
+        ds.clearSchedule("200")
+        val def = TaskDef(db.tasks().byId1("200")!!.toRaw())
+        assertTrue(def.undated); assertEquals(LocalDate.undatedStart.iso, def.startTime)
+        seedSeries()
+        try { ds.clearSchedule("100"); fail() } catch (_: TaskInputException) {}
+    }
+    @Test fun setLocationValidatesAndPatches() = runBlocking {
+        ds.seed(listOf(task("300", loop = 0)), 1L)
+        ds.setLocation("300", "公司", 31.2, 121.5)
+        assertEquals("公司", db.tasks().byId1("300")!!.toRaw().attributes!!.string("location"))
+        try { ds.setLocation("300", "x", 99.0, 0.0); fail() } catch (_: TaskInputException) {}
+        ds.setLocation("300", null, null, null)
+        assertEquals("", db.tasks().byId1("300")!!.toRaw().attributes!!.string("location"))
     }
 }

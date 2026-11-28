@@ -97,31 +97,20 @@ class RoomDataSource(private val db: AppDatabase) : DataSource {
 
     override suspend fun addTask(input: CreateTaskInput, nowMillis: Long) {
         val id1 = BusinessId.generate(nowMillis)
-        val start = input.startDate
-        val end = input.endDate ?: start
-        val from = input.startTime?.text ?: "00:00:00"
-        val to = input.endTime?.text ?: "23:59:00"
-        val content = if (input.remark.isEmpty()) "" else TaskContent(remark = input.remark).encoded()
-        val task = buildJsonObject {
-            put("id1", id1); put("taskTitle", input.title); put("taskContent", content); put("id3", input.listId)
-            put("isImportant", if (input.important) 1 else 0); put("isUrgency", if (input.urgent) 1 else 0)
-            put("isCollectible", 0); put("startTime", (start ?: LocalDate.undatedStart).iso); put("endTime", (end ?: LocalDate.undatedStart).iso)
-            put("haveNoTime", if (start == null) 1 else 0); put("unitTimeNumber", 1)
-            put("validStartTime", from); put("validEndTime", to)
-            put("isRemind", if (input.reminderDate != null) 1 else 0); put("isFinish", 0)
-            put("isLoop", if (input.habit) 2 else 0)
+        val listValue = input.listId.toIntOrNull() ?: throw TaskInputException("分类无效。")
+        val plan = TaskPlanner.plan(input, id1, listValue)
+        db.withTransaction {
+            db.tasks().upsert(listOf(RawRecord(RecordKind.TASK, "t$id1", 1, plan.task).toTask(nowMillis)))
+            db.outbox().add(OutboxPayload.create(RecordKind.TASK, "t$id1", plan.task, nowMillis))
+            plan.occurrences.forEach { insertOccurrence(it, nowMillis) }
         }
-        db.tasks().upsert(listOf(RawRecord(RecordKind.TASK, "t$id1", 1, task).toTask(nowMillis)))
-        val id2 = BusinessId.occurrenceId(id1, (start ?: LocalDate.undatedStart).iso)
-        val occ = buildJsonObject {
-            put("id1", id1); put("id2", id2)
-            put("startTime", (start ?: LocalDate.undatedStart).iso); put("endTime", (end ?: LocalDate.undatedStart).iso)
-            put("validStartTime", from); put("validEndTime", to); put("completedCount", 0); put("isFinish", 0); put("recentFinishedTime", "")
-        }
-        db.showTasks().upsert(listOf(RawRecord(RecordKind.SHOW_TASK, "o$id1", 1, occ).toShowTask(nowMillis)))
-        db.outbox().add(OutboxPayload.create(RecordKind.TASK, "t$id1", task, nowMillis))
     }
-
+    /** Stores a new occurrence locally and queues its create (ordered after the task create). */
+    private suspend fun insertOccurrence(attrs: JsonObject, now: Long) {
+        val id2 = attrs.identifier("id2") ?: return
+        db.showTasks().upsert(listOf(RawRecord(RecordKind.SHOW_TASK, "o$id2", 1, attrs).toShowTask(now)))
+        db.outbox().add(OutboxPayload.create(RecordKind.SHOW_TASK, "o$id2", attrs, now))
+    }
     override suspend fun addFocus(input: FocusInput, today: LocalDate, endTime: String) {
         val time = FocusCodec.identifier(input.startedAtMillis)
         val attrs = buildJsonObject {
@@ -182,6 +171,69 @@ class RoomDataSource(private val db: AppDatabase) : DataSource {
         if (!localOnly && queued.none { it.op == OutboxPayload.CREATE }) db.outbox().add(OutboxPayload.delete(kind, cloudId, version, now))
     }
 
+    override suspend fun rescheduleOccurrence(occurrenceId: String, date: LocalDate) {
+        val e = db.showTasks().byId2(occurrenceId) ?: return
+        val o = Occurrence(e.toRaw())
+        val span = o.startDate?.daysTo(o.endDate ?: o.startDate!!) ?: 0
+        patchOccurrence(occurrenceId, mapOf("startTime" to s(date.iso), "endTime" to s(date.plusDays(span).iso)))
+    }
+    override suspend fun clearSchedule(taskId: String) {
+        val e = db.tasks().byId1(taskId) ?: return
+        val def = TaskDef(e.toRaw())
+        if (def.isRepeating) throw TaskInputException("重复待办不能清除日期。")
+        val window = mapOf(
+            "startTime" to s(LocalDate.undatedStart.iso), "endTime" to s(LocalDate.maxSupported.iso),
+            "validStartTime" to s("00:00:00"), "validEndTime" to s("23:59:00"),
+        )
+        patchTask(taskId, window + mapOf("haveNoTime" to i(1), "isRemind" to i(def.isRemind and 1.inv())))
+        db.showTasks().byTask(taskId).forEach { patchOccurrence(it.id2, window) }
+    }
+    override suspend fun setLocation(taskId: String, name: String?, latitude: Double?, longitude: Double?) {
+        val e = db.tasks().byId1(taskId) ?: return
+        val row = e.toRaw().attributes ?: JsonObject(emptyMap())
+        val changes = if (name.isNullOrBlank() && latitude == null) TaskPlanner.locationChanges(row, null, null, null, null, clear = true)
+        else TaskPlanner.locationChanges(row, name?.trim()?.ifEmpty { null }, latitude, longitude, null, clear = false)
+        patchTask(taskId, changes)
+    }
+    override suspend fun setRepeat(taskId: String, rule: RepeatRule?, endDate: LocalDate?, weekStart: Int, chinaMakeup: Boolean, today: LocalDate, nowMillis: Long) {
+        db.withTransaction {
+            val e = db.tasks().byId1(taskId) ?: return@withTransaction
+            val def = TaskDef(e.toRaw())
+            val start = def.startDate
+            if (def.undated || start == null) throw TaskInputException("无日期的待办不能设置重复，请先设置日期。")
+            if (rule == null && !def.isRepeating) return@withTransaction
+            val instances = db.showTasks().byTask(taskId)
+            val parentLocal = db.outbox().forRecord(RecordKind.TASK.wire, e.cloudId).any { it.op == OutboxPayload.CREATE }
+            val raws = instances.map { it.toRaw() }
+            if (rule == null) {
+                // back to a single occurrence: keep the earliest unfinished one, drop the other open ones
+                val open = instances.filter { o -> Occurrence(o.toRaw()).let { it.isFinish == 0 && it.completedCount == 0 } }
+                    .sortedBy { it.startTime ?: "" }
+                val doomed = open.drop(1)
+                doomed.forEach { dropRecord(RecordKind.SHOW_TASK, it.cloudId, it.version, nowMillis, localOnly = parentLocal) }
+                db.showTasks().delete(doomed.map { it.cloudId })
+                patchTask(taskId, mapOf("isLoop" to i(0), "loopSet" to i(0), "loopBaseNumber" to i(1), "loopUnit" to i(0), "loopDate" to s(""), "duration" to i(0)))
+                return@withTransaction
+            }
+            val end = endDate ?: QuickAddParser.seriesEnd(start, rule)
+            if (end < start) throw TaskInputException("结束日期不能早于开始日期。")
+            val encoded = rule.encode()
+            val windows = Recurrence.windows(
+                RecurrenceInput(start, end, def.validStartTime, def.validEndTime, encoded), weekStart = weekStart, chinaMakeup = chinaMakeup,
+            ).map(TaskPlanner::windowAttributes)
+            val target = windows.associateBy { it.string("startTime") ?: "" }
+            val diff = TaskPlanner.diffRecurrence(taskId, raws, target, today, undated = false)
+            diff.insert.forEach { insertOccurrence(it, nowMillis) }
+            diff.patches.forEach { (rec, slot) -> rec.businessId?.let { patchOccurrence(it, slot) } }
+            val doomed = instances.filter { o -> diff.prune.any { it.cloudId == o.cloudId } }
+            doomed.forEach { dropRecord(RecordKind.SHOW_TASK, it.cloudId, it.version, nowMillis, localOnly = parentLocal) }
+            db.showTasks().delete(doomed.map { it.cloudId })
+            val changes = LinkedHashMap<String, JsonElement>(TaskPlanner.ruleAttributes(encoded))
+            changes["isLoop"] = i(if (def.isHabit) 2 else 1)
+            changes["endTime"] = s(end.iso)
+            patchTask(taskId, changes)
+        }
+    }
     override suspend fun createList(name: String, colorIndex: Int, nowMillis: Long): String {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) throw TaskInputException("请填写分类名称。")
