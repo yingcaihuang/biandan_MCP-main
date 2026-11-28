@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-003",
+  "type": "docs",
+  "description": "Demo presets, screenshots, documentation, macOS regression check.",
+  "status": "pending",
+  "steps": [
+    "Read plan.md item 5. IOSDemoData.swift: BIANDAN_IOS_POMODORO=running|paused and BIANDAN_IOS_SHEET=pomodoro-panel handled in installDemoData/launch sheet code.",
+    "Capture screenshots on both simulators (each tab chip running/paused, control panel, calendar linked row, quadrant linked row, launch toast) into BiandanMac/docs/ios/screenshots.",
+    "Write BiandanMac/docs/ios/ios-pomodoro-global.md: root cause, macOS reference placement, single state source, thresholds, haptic/toast/notification decisions, Live Activity not done and why, what simulator cannot verify (haptics, real background timing, notification delivery).",
+    "Run macOS swift build && swift test in BiandanMac."
+  ],
+  "acceptance_criteria": [
+    "Doc exists with all open points decided",
+    "Screenshots committed for both devices",
+    "macOS tests still 424 passing"
+  ],
+  "verification": [
+    "cd /Users/betty/Downloads/biandan_MCP-main/BiandanMac/iOS && xcodegen generate && xcodebuild test -project Biandan.xcodeproj -scheme BiandanIOS -destination 'id=3AC77839-0072-4EF3-B323-375F3892B625'",
+    "cd /Users/betty/Downloads/biandan_MCP-main/BiandanMac && swift build && swift test"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

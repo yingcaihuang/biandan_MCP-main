@@ -1,0 +1,30 @@
+{
+  "project_type": "SwiftUI iOS/iPadOS app (XcodeGen) compiling shared core ../Sources/BiandanMac; macOS SwiftPM app",
+  "language": "Swift",
+  "build_system": "cd BiandanMac/iOS && xcodegen generate (xcodeproj not committed); macOS: swift build in BiandanMac",
+  "test_framework": "XCTest; iOS tests in BiandanMac/iOS/Tests with @testable import BiandanMac; macOS swift test (424 pass baseline)",
+  "build_command": "cd /Users/betty/Downloads/biandan_MCP-main/BiandanMac/iOS && xcodegen generate && xcodebuild build -project Biandan.xcodeproj -scheme BiandanIOS -destination 'id=3AC77839-0072-4EF3-B323-375F3892B625' (confirm scheme name; iPad id 6E62D45B-8A54-4DDF-9615-E9038E2E94FD)",
+  "test_command": "xcodebuild test (same project/scheme, iPhone 17 Pro id 3AC77839-0072-4EF3-B323-375F3892B625); then cd BiandanMac && swift build && swift test",
+  "verification_instructions": "iOS tests on iPhone 17 Pro, iPad 13 build, macOS swift build/test, demo screenshots via BIANDAN_IOS_DEMO=1 (+BIANDAN_IOS_POMODORO=running|paused) with xcrun simctl",
+  "snapshot_or_generated_files": "Screenshots in BiandanMac/docs/ios/screenshots; Biandan.xcodeproj regenerated, do not commit if ignored",
+  "environment_constraints": "Do not touch main, no force push, no real accounts (demo mode only), do not change BiandanAPI or macOS UI behavior; core changes minimal (plan expects none)",
+  "contribution_requirements": "Conventional commits in Chinese style like repo history; multiple logical commits on feature/ios-ipados; docs in BiandanMac/docs/ios/ios-pomodoro-global.md",
+  "key_patterns": "AppModel @Observable single state: model.pomodoro: PomodoroSession?; iosQuickActionRunner environment; env keys iosShowSettings/iosShowAI/iosOpenDetail injected in IOSSignedInRoot; IOSDemo env presets in IOSDemoData.swift (#if DEBUG); pure-logic enums with tests (IOSQuickActionRules); macOS CardPomodoroBadge/PomodoroToolbarButton in Views/PomodoroDial.swift & PomodoroPanel.swift as reference",
+  "relevant_files": [
+    "BiandanMac/Sources/BiandanMac/App/PomodoroTimer.swift",
+    "BiandanMac/Sources/BiandanMac/Views/PomodoroDial.swift",
+    "BiandanMac/Sources/BiandanMac/Views/PomodoroPanel.swift",
+    "BiandanMac/Sources/BiandanMac/Views/OccurrenceCard.swift",
+    "BiandanMac/iOS/Sources/IOSComponents.swift",
+    "BiandanMac/iOS/Sources/IOSPadChrome.swift",
+    "BiandanMac/iOS/Sources/IOSQuickActionViews.swift",
+    "BiandanMac/iOS/Sources/IOSQuickActions.swift",
+    "BiandanMac/iOS/Sources/IOSRootView.swift",
+    "BiandanMac/iOS/Sources/IOSOccurrenceViews.swift",
+    "BiandanMac/iOS/Sources/IOSQuadrantPage.swift",
+    "BiandanMac/iOS/Sources/IOSFocusPage.swift",
+    "BiandanMac/iOS/Sources/IOSDemoData.swift",
+    "BiandanMac/iOS/Tests/IOSQuickActionTests.swift"
+  ],
+  "directory_structure": "BiandanMac/Sources/BiandanMac (shared core+macOS views), BiandanMac/iOS/Sources + Tests, BiandanMac/docs/ios; full plan with decisions: .agents/tasks/ios-pomodoro-global/plan.md (read it)"
+}
