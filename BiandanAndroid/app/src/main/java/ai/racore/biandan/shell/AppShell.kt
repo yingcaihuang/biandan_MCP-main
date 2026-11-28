@@ -43,6 +43,8 @@ private val TabletBreakpoint = 600.dp
 fun AppShell(st: AppState, session: ai.racore.biandan.session.Session) {
     val tab = st.tab
     LaunchedEffect(st.session != null) { while (st.session != null) { kotlinx.coroutines.delay(1000); st.tick() } }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(st.hapticTick) { if (st.hapticTick > 0) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm) }
     LaunchedEffect(st.toast) { if (st.toast != null) { kotlinx.coroutines.delay(2500); st.toast = null } }
     val title = if (tab == Tab.List) st.viewTitle() else tab.label
     WarmBackground(Modifier.fillMaxSize()) {
@@ -197,6 +199,7 @@ private fun TabContent(st: AppState, tab: Tab) {
     }
     st.composing?.let { ComposeSheet(st, it) }
     st.detailId?.let { ItemSheet(st, it) }
+    st.panelId?.let { QuickActionPanel(st, it) }
     if (st.panelOpen) PomodoroPanel(st)
 }
 
@@ -244,7 +247,7 @@ private fun DrawerContent(st: AppState, onSelect: (SidebarItem) -> Unit) {
     if (newList) NewListDialog(onDismiss = { newList = false }) { name, color -> st.createList(name, color); newList = false }
 }
 @Composable
-private fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) {
+fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) {
     var name by remember { mutableStateOf("") }
     var color by remember { mutableIntStateOf(0) }
     AlertDialog(

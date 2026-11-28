@@ -3,6 +3,7 @@ package ai.racore.biandan.ui
 import ai.racore.biandan.core.*
 import ai.racore.biandan.data.AppSettings
 import ai.racore.biandan.data.DataSource
+import ai.racore.biandan.data.DeleteScope
 import ai.racore.biandan.data.SettingsStore
 import ai.racore.biandan.shell.Tab
 import androidx.compose.runtime.*
@@ -17,10 +18,15 @@ class AppState(private val source: DataSource, private val scope: CoroutineScope
     var tab by mutableStateOf(Tab.List)
     var view: SidebarItem by mutableStateOf(SidebarItem.All)
     var detailId by mutableStateOf<String?>(null)
+    /** Occurrence whose quick-action panel is open. */
+    var panelId by mutableStateOf<String?>(null)
     var composing by mutableStateOf<NewTaskPreset?>(null)
     var panelOpen by mutableStateOf(false)
     var session by mutableStateOf<PomodoroSession?>(null)
         private set
+    /** Bumped when an action should buzz (complete, delete); the shell turns it into haptic feedback. */
+    var hapticTick by mutableIntStateOf(0)
+    fun buzz() { hapticTick++ }
     var now by mutableLongStateOf(System.currentTimeMillis())
     var toast by mutableStateOf<String?>(null)
     var page by mutableStateOf(Page.None)
@@ -81,7 +87,10 @@ class AppState(private val source: DataSource, private val scope: CoroutineScope
     // ---- mutations ----
     private fun run(block: suspend () -> Unit) {
         scope.launch {
-            try { block() } catch (e: ai.racore.biandan.data.ReadOnlyModeException) { toast = e.message }
+            try { block() }
+            catch (e: ai.racore.biandan.data.ReadOnlyModeException) { toast = e.message }
+            catch (e: TaskInputException) { toast = e.message }
+            catch (e: RecurrenceError) { toast = e.message }
         }
     }
     fun toggleDone(i: OccurrenceItem) = run { source.setCompleted(i.id, i.status != OccurrenceStatus.COMPLETED, today) }
@@ -93,6 +102,35 @@ class AppState(private val source: DataSource, private val scope: CoroutineScope
     fun reschedule(taskId: String, date: LocalDate) = run { source.reschedule(taskId, date) }
     fun updateText(taskId: String, title: String, remark: String) = run { source.updateText(taskId, title, remark) }
     fun addTask(input: CreateTaskInput) = run { source.addTask(input, System.currentTimeMillis()) }
+    /** Moves just this occurrence of a repeating task, or the whole task when it does not repeat. */
+    fun rescheduleItem(i: OccurrenceItem, date: LocalDate) = run {
+        if (i.task.isRepeating) source.rescheduleOccurrence(i.id, date) else source.reschedule(i.task.id1, date)
+    }
+    fun clearSchedule(taskId: String) = run { source.clearSchedule(taskId) }
+    fun delete(i: OccurrenceItem, scope: DeleteScope?) = run {
+        source.deleteTask(i.task.id1, scope, i.id, i.occurrence.startDate, System.currentTimeMillis())
+    }
+    /** Creates a list and then runs [after] with its id (used by 新建分类 in the move-to-list menus). */
+    fun createListThen(name: String, colorIndex: Int, after: (String) -> Unit) = run { after(source.createList(name.trim(), colorIndex, System.currentTimeMillis())) }
+    /** Applies the edit sheet's changes in order; stops at the first refusal (the toast shows why). */
+    fun applyEdit(i: OccurrenceItem, ops: List<EditOp>, onDone: () -> Unit) {
+        val id = i.task.id1
+        run {
+            for (op in ops) when (op) {
+                is EditOp.Text -> source.updateText(id, op.title, op.remark)
+                is EditOp.SetQuadrant -> source.setQuadrant(id, op.important, op.urgent)
+                is EditOp.SetList -> source.setList(id, op.listId)
+                is EditOp.SetCollected -> source.setCollected(id, op.collected)
+                is EditOp.Subtasks -> source.setSubtasks(id, op.titles)
+                is EditOp.Reminder -> source.setReminder(id, op.date, op.clock)
+                is EditOp.Repeat -> source.setRepeat(id, op.rule, op.endDate, settings.weekStart, settings.chinaMakeup, today, System.currentTimeMillis())
+                is EditOp.Location -> source.setLocation(id, op.place.name, op.place.latitude, op.place.longitude)
+            }
+            onDone()
+        }
+    }
+    fun weekStart(): Int = settings.weekStart
+    fun chinaMakeup(): Boolean = settings.chinaMakeup
 
     // ---- pomodoro ----
     fun startFocus(minutes: Int, title: String, item: OccurrenceItem?) {

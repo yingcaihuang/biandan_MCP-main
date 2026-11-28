@@ -1,6 +1,6 @@
 package ai.racore.biandan.ui
-
 import ai.racore.biandan.core.*
+import ai.racore.biandan.data.DeleteScope
 import ai.racore.biandan.theme.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,38 +9,77 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** A bottom sheet that refuses to close while [dirty]; closing then asks 放弃修改？ first. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GuardedSheet(dirty: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    val isDirty by rememberUpdatedState(dirty)
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { target ->
+        if (target == SheetValue.Hidden && isDirty) { asking = true; false } else true
+    })
+    ModalBottomSheet(onDismissRequest = { if (isDirty) asking = true else onClose() }, sheetState = state, containerColor = BackgroundTop, content = content)
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text("放弃修改？") },
+        text = { Text("已填写的内容不会保存。") },
+        confirmButton = { TextButton({ asking = false; onClose() }) { Text("放弃", color = DangerRed) } },
+        dismissButton = { TextButton({ asking = false }) { Text("继续编辑") } },
+    )
+}
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ComposeSheet(st: AppState, preset: NewTaskPreset) {
     var text by remember { mutableStateOf("") }
     var listId by remember { mutableStateOf(preset.listId) }
     var important by remember { mutableStateOf(preset.important) }
     var urgent by remember { mutableStateOf(preset.urgent) }
+    var extras by remember { mutableStateOf(ComposeExtras()) }
+    var pickDate by remember { mutableStateOf(false) }
     val lists = st.snapshot.lists
-    val draft = remember(text, lists) { QuickAddParser.parse(text, st.today, 0, lists.map { ListRef(it.id3, it.displayName) }) }
-    ModalBottomSheet(onDismissRequest = { st.composing = null }, containerColor = BackgroundTop) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).navigationBarsPadding().imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val draft = remember(text, lists) { QuickAddParser.parse(text, st.today, st.weekStart(), lists.map { ListRef(it.id3, it.displayName) }) }
+    val base = NewTaskPreset(listId, important, urgent, preset.date)
+    val input = remember(draft, base, extras) {
+        ComposeLogic.build(draft, base, extras, st.today, st.weekStart(), st.chinaMakeup())?.also {
+            // chips override the parsed values, so they are applied on top of the quick-add result
+            if (draft.listId == null) it.listId = listId
+            if (draft.important == null) it.important = important
+            if (draft.urgent == null) it.urgent = urgent
+        }
+    }
+    val problem = input?.let { ComposeLogic.problem(it) }
+    val dirty = ComposeLogic.isDirty(text, extras, preset, important, urgent, listId)
+    GuardedSheet(dirty, onClose = { st.composing = null }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp).navigationBarsPadding().imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("新建待办", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             OutlinedTextField(
                 text, { text = it }, Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text("例如：明天下午3点开会 重要 工作") },
             )
-            // live QuickAdd preview
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (draft.title.isNotEmpty()) Chip("标题：${draft.title}", selected = true)
                 if (draft.dateSet) Chip(draft.date?.shortTitle ?: "无日期", selected = true)
                 draft.startTime?.let { Chip(it.shortText + (draft.endTime?.let { e -> "-" + e.shortText } ?: ""), selected = true) }
                 draft.repeatText?.let { Chip(it, selected = true) }
                 if (draft.habit) Chip("打卡", selected = true)
-                if (draft.important == true) Chip("重要", selected = true, color = DangerRed)
-                if (draft.urgent == true) Chip("紧急", selected = true, color = DangerRed)
-                draft.listId?.let { id -> Chip(st.snapshot.list(id)?.displayName ?: id, selected = true) }
             }
-            Text("分类", color = InkSecondary, fontSize = 13.sp)
+            SectionLabel("日期")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickDates.Choice.entries.forEach { c ->
+                    val d = QuickDates.date(c, st.today)
+                    val on = if (c == QuickDates.Choice.NONE) extras.undated else d != null && extras.date == d
+                    Chip(c.title, selected = on, onClick = {
+                        extras = if (on) extras.copy(date = null, undated = false) else extras.copy(date = d, undated = d == null)
+                    })
+                }
+                Chip(extras.date?.takeIf { d -> QuickDates.Choice.entries.none { QuickDates.date(it, st.today) == d } }?.iso ?: "选择日期…", selected = false, onClick = { pickDate = true })
+            }
+            SectionLabel("分类")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 lists.forEach { Chip(it.displayName, selected = (draft.listId ?: listId) == it.id3, onClick = { listId = it.id3 }) }
             }
@@ -48,55 +87,98 @@ fun ComposeSheet(st: AppState, preset: NewTaskPreset) {
                 Chip("重要", selected = draft.important ?: important, onClick = { important = !important }, color = DangerRed)
                 Chip("紧急", selected = draft.urgent ?: urgent, onClick = { urgent = !urgent }, color = DangerRed)
             }
+            val start = input?.startDate
+            RepeatEditor(extras.repeat, start) { extras = extras.copy(repeat = it) }
+            ReminderEditor(extras.reminder, start, { extras = extras.copy(reminder = it) }, autoLabel = "默认")
+            SubtaskEditor(extras.subtasks, null) { extras = extras.copy(subtasks = it) }
+            PlaceEditor(extras.place) { extras = extras.copy(place = it) }
+            problem?.let { Text(it, color = DangerRed, fontSize = 13.sp) }
             Button(
-                onClick = {
-                    QuickAddParser.input(draft, NewTaskPreset(listId, important, urgent, preset.date))?.let { st.addTask(it); st.composing = null }
-                },
-                enabled = draft.title.isNotEmpty(), modifier = Modifier.fillMaxWidth().height(52.dp),
+                onClick = { input?.let { st.addTask(it); st.composing = null } },
+                enabled = input != null && problem == null, modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent),
             ) { Text("添加", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         }
     }
+    if (pickDate) DatePickerSheet(extras.date ?: st.today, { pickDate = false; extras = extras.copy(date = it, undated = false) }, { pickDate = false })
 }
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ItemSheet(st: AppState, id: String) {
     val item = st.snapshot.item(id)
     if (item == null) { st.detailId = null; return }
-    var title by remember(id) { mutableStateOf(item.task.taskTitle) }
-    var remark by remember(id) { mutableStateOf(item.task.content.remark) }
+    val task = item.task
+    val initial = remember(id) { EditDraft.of(task) }
+    var d by remember(id) { mutableStateOf(initial) }
+    var deleting by remember { mutableStateOf(false) }
+    var newList by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
     val done = item.status == OccurrenceStatus.COMPLETED
-    ModalBottomSheet(onDismissRequest = { st.detailId = null }, containerColor = BackgroundTop) {
+    val startClock = task.startClock?.takeUnless { it.hour == 0 && it.minute == 0 && task.endClock?.hour == 23 }
+    val dirty = EditLogic.isDirty(initial, d)
+    GuardedSheet(dirty, onClose = { st.detailId = null }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp).navigationBarsPadding().imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("标题") }, singleLine = true)
-            OutlinedTextField(remark, { remark = it }, Modifier.fillMaxWidth(), label = { Text("备注") })
-            Text(scheduleText(item, st.today), color = InkSecondary)
-            Text("象限", color = InkSecondary, fontSize = 13.sp)
+            OutlinedTextField(d.title, { d = d.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("标题") }, singleLine = true)
+            OutlinedTextField(d.remark, { d = d.copy(remark = it) }, Modifier.fillMaxWidth(), label = { Text("备注") })
+            Text(scheduleText(item, st.today) + (if (task.isRepeating) "  ·  " + RuleSummary.describe(task) else ""), color = InkSecondary)
+            SectionLabel("象限")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Quadrant.entries.forEach { q -> Chip(q.title, selected = item.task.quadrant == q, color = quadrantColor(q), onClick = { st.setQuadrant(item.task.id1, q) }) }
+                Quadrant.entries.forEach { q -> Chip(q.title, selected = d.quadrant == q, color = quadrantColor(q), onClick = { d = d.copy(important = q.isImportant, urgent = q.isUrgent) }) }
             }
-            Text("分类", color = InkSecondary, fontSize = 13.sp)
+            SectionLabel("分类")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                st.snapshot.lists.forEach { l -> Chip(l.displayName, selected = item.task.id3 == l.id3, onClick = { st.setList(item.task.id1, l.id3) }) }
+                st.snapshot.lists.forEach { l -> Chip(l.displayName, selected = d.listId == l.id3, onClick = { d = d.copy(listId = l.id3) }) }
+                Chip("＋ 新建分类", onClick = { newList = true })
             }
-            Text("快捷操作", color = InkSecondary, fontSize = 13.sp)
+            RepeatEditor(d.repeat, task.startDate.takeUnless { task.undated }) { d = d.copy(repeat = it) }
+            ReminderEditor(d.reminder, task.startDate.takeUnless { task.undated }, { d = d.copy(reminder = it ?: ReminderChoice.None) })
+            SubtaskEditor(d.subtasks, item.progress.takeIf { d.subtasks.isNotEmpty() }?.let { it.completedCount to it.targetCount }) { d = d.copy(subtasks = it) }
+            PlaceEditor(d.place) { d = d.copy(place = it) }
+            AttachmentList(task.content.attachments)
+            SectionLabel("快捷操作")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(if (done) "恢复为待完成" else "完成", onClick = { st.toggleDone(item) })
-                Chip(if (item.task.collected) "取消收藏" else "收藏", onClick = { st.toggleCollected(item) })
-                Chip("改到明天", onClick = { st.reschedule(item.task.id1, st.today.plusDays(1)) })
-                Chip("改到今天", onClick = { st.reschedule(item.task.id1, st.today) })
+                Chip(if (done) "恢复为待完成" else "完成", onClick = { st.toggleDone(item); st.buzz() })
+                Chip(if (d.collected) "取消收藏" else "收藏", selected = d.collected, onClick = { d = d.copy(collected = !d.collected) })
                 if (item.status == OccurrenceStatus.PENDING) Chip("放弃", color = DangerRed, onClick = { st.abandon(item); st.detailId = null })
                 Chip("专注 25 分钟", onClick = { st.startFocus(25, "", item); st.detailId = null })
+                Chip("复制标题", onClick = { clipboard.setText(AnnotatedString(task.taskTitle)); st.toast = "已复制标题" })
+                Chip("删除", color = DangerRed, onClick = { deleting = true })
             }
             Button(
-                onClick = { st.updateText(item.task.id1, title.trim().ifEmpty { item.task.taskTitle }, remark); st.detailId = null },
+                onClick = {
+                    val ops = EditLogic.diff(initial, d, task.startDate.takeUnless { task.undated }, startClock)
+                    if (ops.isEmpty()) st.detailId = null else st.applyEdit(item, ops) { st.detailId = null }
+                },
                 modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent),
             ) { Text("保存", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         }
     }
+    if (deleting) DeleteDialog(st, item, onDismiss = { deleting = false }, onDeleted = { st.detailId = null })
+    if (newList) ai.racore.biandan.shell.NewListDialog({ newList = false }) { name, color -> newList = false; st.createListThen(name, color) { d = d.copy(listId = it) } }
 }
-
+/** Delete confirmation. Repeating tasks ask for the scope first (this / this and later / all). */
+@Composable
+fun DeleteDialog(st: AppState, item: OccurrenceItem, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+    fun go(scope: DeleteScope?) { st.delete(item, scope); st.buzz(); onDismiss(); onDeleted() }
+    if (item.task.isRepeating) AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("删除重复待办") },
+        text = {
+            Column {
+                TextButton({ go(DeleteScope.OCCURRENCE) }) { Text("只删除这一次", color = DangerRed) }
+                TextButton({ go(DeleteScope.FUTURE_PENDING) }) { Text("删除这一次及以后未完成的", color = DangerRed) }
+                TextButton({ go(DeleteScope.SERIES) }) { Text("删除整个系列", color = DangerRed) }
+            }
+        },
+        confirmButton = {}, dismissButton = { TextButton(onDismiss) { Text("取消") } },
+    ) else AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("删除待办？") },
+        text = { Text("删除后无法恢复。") },
+        confirmButton = { TextButton({ go(null) }) { Text("删除", color = DangerRed) } },
+        dismissButton = { TextButton(onDismiss) { Text("取消") } },
+    )
+}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PomodoroPanel(st: AppState) {
