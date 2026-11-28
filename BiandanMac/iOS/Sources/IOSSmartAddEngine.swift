@@ -79,6 +79,7 @@ enum IOSSmartAddEngine {
     static func commit(_ candidates: [ScheduleCandidate], model: AppModel) async -> Int {
         let plan = commitPlan(candidates)
         var created: [String: String] = [:]
+        var madeHere: Set<String> = []   // 本次新建的清单（复用已有的不算）
         for entry in plan.newLists {
             let existing = reusableListID(named: entry.name,
                                           lists: model.snapshot.lists.map { (id: $0.id3, name: $0.displayName) })
@@ -86,9 +87,11 @@ enum IOSSmartAddEngine {
                 created[entry.name] = existing
             } else if let id = await model.createList(name: entry.name, colorIndex: entry.colorIndex, select: false) {
                 created[entry.name] = id
+                madeHere.insert(id)
             }
         }
         var added = 0
+        var usedLists: Set<String> = []
         for task in plan.tasks {
             var listID = TodoList.defaultID
             switch task.candidate.category {
@@ -96,7 +99,11 @@ enum IOSSmartAddEngine {
             case .new: if let name = task.newListName, let id = created[name] { listID = id }
             }
             guard let input = task.candidate.input(listID: listID) else { continue }
-            if await model.createTask(input) { added += 1 }
+            if await model.createTask(input) { added += 1; usedLists.insert(listID) }
+        }
+        // 清理：本次新建、但一条待办都没建成的空清单，不留下垃圾。
+        for id in madeHere.subtracting(usedLists) {
+            _ = await model.deleteList(id, deleteTasks: false)
         }
         return added
     }

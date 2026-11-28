@@ -98,7 +98,8 @@ struct IOSSmartAddView: View {
         } else {
             parts.append("当前只用本机规则识别，不联网。")
         }
-        if model.decisionEnabled {
+        // 决策门只在 AI 识别可用时才会被调用；规则识别时文字不会发出。
+        if model.decisionEnabled, ai.isReady {
             parts.append("已开启 AI 决策：调用 AI 前会先把文字发送到阿里云 DashScope 判断有没有日程。")
         }
         return parts.joined()

@@ -1,4 +1,18 @@
+import CoreTransferable
 import Foundation
+import UniformTypeIdentifiers
+
+/// 拖动载荷：只用通用二进制类型，应用内可放到象限面板，拖到备忘录、信息等其他应用时不会落下文字。
+struct IOSQuadrantDragItem: Transferable {
+    var text: String
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(contentType: .data) { item in
+            Data(item.text.utf8)
+        } importing: { data in
+            IOSQuadrantDragItem(text: String(decoding: data, as: UTF8.self))
+        }
+    }
+}
 
 /// 四象限拖放：拖动载荷的编码与解析（纯逻辑，便于测试）。
 enum IOSQuadrantDrop {

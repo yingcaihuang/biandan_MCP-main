@@ -57,7 +57,7 @@ struct IOSQuadrantPage: View {
                     .padding(.bottom, 16)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .sensoryFeedback(.impact, trigger: targeted)
+            .sensoryFeedback(.impact, trigger: targeted) { _, new in new != nil }
             .sensoryFeedback(.success, trigger: moveCount)
             #if DEBUG
             .task {
@@ -106,7 +106,7 @@ struct IOSQuadrantPage: View {
                     LazyVStack(spacing: 6) {
                         ForEach(items) { item in
                             row(item, quadrant).iosQuickActions(item, mode: .longPressOnly).iosOpensDetail(item)
-                                .draggable(IOSQuadrantDrop.payload(for: item)) { row(item, quadrant).frame(width: 180) }
+                                .draggable(IOSQuadrantDragItem(text: IOSQuadrantDrop.payload(for: item))) { row(item, quadrant).frame(width: 180) }
                         }
                     }
                     .padding(.horizontal, 8).padding(.bottom, 8)
@@ -120,8 +120,8 @@ struct IOSQuadrantPage: View {
         .scaleEffect(isTarget ? 1.01 : 1)
         .animation(.snappy(duration: 0.15), value: isTarget)
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .dropDestination(for: String.self) { payloads, _ in
-            drop(payloads, onto: quadrant)
+        .dropDestination(for: IOSQuadrantDragItem.self) { items, _ in
+            drop(items.map(\.text), onto: quadrant)
         } isTargeted: { inside in
             if inside { targeted = quadrant } else if targeted == quadrant { targeted = nil }
         }

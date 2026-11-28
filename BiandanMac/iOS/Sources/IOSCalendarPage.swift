@@ -342,6 +342,8 @@ struct IOSCalendarPage: View {
                         }
                     }
                     .padding(.horizontal, 12)
+                    // 给右下角 + 按钮留出空间，12 月那一行可以滚到按钮上方。
+                    .padding(.bottom, 88)
                 }
             }
         }
