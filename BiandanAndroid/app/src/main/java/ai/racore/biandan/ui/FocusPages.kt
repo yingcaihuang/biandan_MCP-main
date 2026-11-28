@@ -4,6 +4,7 @@ import ai.racore.biandan.core.*
 import ai.racore.biandan.theme.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -93,12 +94,17 @@ fun HabitPage(st: AppState) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(h.task.taskTitle, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                        Text("连续 ${h.streak} ${h.unit}", color = InkSecondary)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("${h.streakTitle} ${h.streak}", color = InkSecondary, fontSize = 14.sp)
+                            Text("最长 ${h.best} · 共 ${h.total} 次", color = InkSecondary, fontSize = 12.sp)
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (i in 13 downTo 0) {
-                            val day = st.today.plusDays(-i)
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(if (day in h.checkedDays) color else OutlineColor))
+                        h.recentDots(st.today, HabitSummary.DOT_DAYS).forEach { dot ->
+                            Box(
+                                Modifier.size(14.dp).clip(CircleShape).background(if (dot.checked) color else OutlineColor)
+                                    .then(if (dot.isToday) Modifier.border(2.dp, BiandanAccent, CircleShape) else Modifier),
+                            )
                         }
                     }
                     val cur = h.current
