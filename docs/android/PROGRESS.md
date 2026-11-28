@@ -43,3 +43,26 @@ Native Kotlin + Compose + Material3; Room; AMap as interface only; fake login; n
 - Quadrant shows all pending items, not month-filtered. Calendar day panel is a simple bar, not BottomSheetScaffold.
 - import_* tables, settings, login screens (M4), smart-add ring menu, tablet-specific iPad layout polish, subtask/attachment editing.
 - Photos on phone only for most pages; tablet only for list.
+## M4 login/sync research and fakes (FEAT-005): done
+- Docs: `spec/auth-oauth.md`, `spec/cloud-sync.md`, `research/login-sync.md` (protocol, PKCE, state prefix, WebView interception design (untested), risks, user decisions).
+- Code (`core/.../Cloud.kt`, pure Kotlin): `OAuthConfig`, `OAuthRequest` (auth URL, token form, callback parsing), `AuthProvider`/`FakeAuthProvider`, `CloudApi`/`FakeCloudApi` (versioning, 409, pagination, one-shot failure injection), `listAll`, `RetryPolicy`, `ConflictMerge`. No HTTP client; no code path opens a socket (a test scans core sources for socket/URL/OkHttp use and for Huawei hosts outside Cloud.kt).
+- Tests (`CloudTest.kt`): 10 new, all pass; PKCE golden 3/3 still in `GoldenPkceTest`.
+- Not tested against Swift: `ConflictMerge` uses JSON equality, Swift uses `AttributeMatch`.
+
+## Summary
+### Done
+M0 scaffold, M1 theme/shell, M2 core + golden tests, M3 Room/demo data/screens, M4 research docs + fakes.
+### Unfinished
+- Real login and sync (no HTTP client, Keystore storage, WorkManager, outbox replay); `RawRecord.normalize`, `AttributeMatch`, `RenewalStatus`.
+- From M3: timeline dots, quadrant progress card, 日程冲突, 时光轴 settings, repeat expansion on compose, reminders, pomodoro service/persistence, import_* tables, settings screens, smart-add ring menu, tablet polish, subtask/attachment editing, Room migration 1→2 test.
+- From M2: HabitStats, ScheduleConflict, timeline layouts, remote holiday years, QuickAddAI, solar terms.
+### Known issues
+- Counts/overdue/drawer test expectations derived by reading Swift, not run against it.
+- `material-icons-extended` bloats the APK.
+- Screenshots are phone-only except the list on tablet.
+### Differences from iOS
+- Accent #FF8A1F (iOS selectedOrange) used; macOS #F5B800 only secondary. Glass uses blur on API 31+, translucent fallback below. No dark mode. No import/stats/settings migration yet.
+### Default assumptions (overridable)
+Native Kotlin + Compose + Material3; Room; hand-written DI; AMap interface only; fake login; no HMS; no dark mode; no MCP; package `ai.racore.biandan`; minSdk 26.
+### Questions for the user
+See "Decisions needed from the user" in `research/login-sync.md` (login option, redirect registration, test account, HMS, conflict policy, read-only first release).
