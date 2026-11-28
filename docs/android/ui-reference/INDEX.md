@@ -1,0 +1,236 @@
+# UI 参考截图索引
+
+本目录是从 iOS / iPadOS 版复制来的 UI 参考图，供 Android 版对照实现。**只复制，没有移动或改动原文件**。所有截图来自 DEBUG 演示数据（`BIANDAN_IOS_DEMO=1`），不含真实账号。
+
+## 使用说明
+
+- 命名：`<设备>-<页面>-<状态>.png`。设备为 `iphone`（iPhone 17 Pro，1206×2622）、`ipad13`（iPad 13 竖屏，2064×2752）、`ipad11`（iPad 11 竖屏）。
+- 来源路径列相对 `BiandanMac/docs/`。文档列相对 `BiandanMac/docs/ios/`。iOS 源码列相对仓库根目录。
+- 「Android 实现提示」是建议，不是已确定的设计；组件名对应 Jetpack Compose / Material 3。
+- **分辨率提示**：来自 `ios/screenshots/ipad-redesign/` 的图被缩小过（iPad 825×1100，iPhone 506×1100），细节不如其他目录的原始截图。以后补拍时建议统一重拍原始分辨率。
+- 状态列带「旧布局」的图：背景仍是 iPad 改版前的“侧栏 + 内容 + 右侧空白详情栏”，只用于参考其中的弹层或高亮效果，不要参考外壳布局。
+
+
+
+## 01-login（登录）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-login-default.png](01-login/iphone-login-default.png) | 登录页 | 未登录默认 | `ios/screenshots/iphone-login.png` | `BiandanMac/iOS/Sources/IOSLoginView.swift` | [macos-only-features.md](../../../BiandanMac/docs/ios/macos-only-features.md) | 登录屏：Logo + 说明 + 华为红色胶囊按钮；登录中展开粘贴回调框（Android 若用 WebView 拦截回调可省略） | - |
+| [ipad13-login-default.png](01-login/ipad13-login-default.png) | 登录页 | 未登录默认（iPad 13 竖屏） | `ios/screenshots/ipad-login.png` | `BiandanMac/iOS/Sources/IOSLoginView.swift` | [macos-only-features.md](../../../BiandanMac/docs/ios/macos-only-features.md) | 平板同一屏居中，内容限宽 520dp | - |
+
+## 02-list（清单）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-list-default.png](02-list/iphone-list-default.png) | 清单（全部待办） | 默认：时光轴折叠 | `ios/screenshots/ios-sidebar-timeline-notify/iphone-list-collapsed.png` | `BiandanMac/iOS/Sources/IOSListPage.swift`<br>`BiandanMac/iOS/Sources/IOSOccurrenceViews.swift`<br>`BiandanMac/iOS/Sources/IOSTimelineCard.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | LazyColumn + 卡片 Row；顶部进度卡为可折叠 Card；行内 4 个图标 + SwipeToDismissBox | 与 13-timeline/iphone-timeline-collapsed 是同一张图（同一状态按功能各放一份） |
+| [ipad13-list-default.png](02-list/ipad13-list-default.png) | 清单（全部待办） | iPad 13 竖屏：2 列卡片网格 | `ios/screenshots/ipad-redesign/ipad13-p-list.png` | `BiandanMac/iOS/Sources/IOSPadShell.swift`<br>`BiandanMac/iOS/Sources/IOSCardGrid.swift`<br>`BiandanMac/iOS/Sources/IOSGridLayout.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | LazyVerticalGrid(GridCells.Adaptive(340.dp))；Medium/Expanded 宽度使用 | 分辨率较低（825×1100） |
+
+## 03-calendar（日历）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-cal-week-default.png](03-calendar/iphone-cal-week-default.png) | 日历 | 周视图 + 时光轴 | `ios/screenshots/ios-sidebar-timeline-notify/iphone-cal-week.png` | `BiandanMac/iOS/Sources/IOSCalendarPage.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | 周条带 + 当日列表 | - |
+| [iphone-cal-month-timeline.png](03-calendar/iphone-cal-month-timeline.png) | 日历 | 月视图 + 时光轴开启 | `ios/screenshots/ios-sidebar-timeline-notify/iphone-cal-month.png` | `BiandanMac/iOS/Sources/IOSCalendarPage.swift`<br>`BiandanMac/iOS/Sources/IOSCalendarAggregate.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | 月网格：每格日期 + 最多 N 条彩色标题条 +k；Canvas 或 Grid 自绘 | 月网格最后一周被日面板条遮住一部分（iOS 已知问题，Android 避免） |
+| [iphone-cal-month-panel-collapsed.png](03-calendar/iphone-cal-month-panel-collapsed.png) | 日历 | 月视图：日面板收起（无时光轴） | `ios/screenshots/ios-fixes/iphone-cal-month-collapsed.png` | `BiandanMac/iOS/Sources/IOSCalendarPage.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | 底部 44dp 条「M/D 周X · n 条」，BottomSheetScaffold peekHeight | - |
+| [iphone-cal-month-panel-expanded.png](03-calendar/iphone-cal-month-panel-expanded.png) | 日历 | 月视图：日面板展开（约 42% 高） | `ios/screenshots/ios-fixes/iphone-cal-month-expanded.png` | `BiandanMac/iOS/Sources/IOSCalendarPage.swift`<br>`BiandanMac/iOS/Sources/IOSOccurrenceViews.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | BottomSheetScaffold 展开态，列表可继续操作 | - |
+| [iphone-cal-year-default.png](03-calendar/iphone-cal-year-default.png) | 日历 | 年视图：12 个迷你月，日期按热度着色 | `ios/screenshots/ios-fixes/iphone-cal-year.png` | `BiandanMac/iOS/Sources/IOSCalendarPage.swift`<br>`BiandanMac/iOS/Sources/IOSCalendarAggregate.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | 3 列迷你月网格，四档热度色 | 12 月行会被悬浮按钮盖住一部分（iOS 已知问题） |
+| [ipad13-cal-week-default.png](03-calendar/ipad13-cal-week-default.png) | 日历 | iPad 13 周视图 | `ios/screenshots/ipad-redesign/ipad13-p-cal-week.png` | `BiandanMac/iOS/Sources/IOSPadShell.swift`<br>`BiandanMac/iOS/Sources/IOSCalendarPage.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | - | 分辨率较低 |
+| [ipad13-cal-month-default.png](03-calendar/ipad13-cal-month-default.png) | 日历 | iPad 13 月视图 + 底部日面板 | `ios/screenshots/ipad-redesign/ipad13-p-cal-month.png` | `BiandanMac/iOS/Sources/IOSCalendarPage.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | 日面板内为卡片网格 | 分辨率较低 |
+| [ipad13-cal-year-default.png](03-calendar/ipad13-cal-year-default.png) | 日历 | iPad 13 年视图（4 列） | `ios/screenshots/ipad-redesign/ipad13-p-cal-year.png` | `BiandanMac/iOS/Sources/IOSCalendarPage.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | - | 分辨率较低 |
+
+## 04-quadrant（四象限）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-quadrant-default.png](04-quadrant/iphone-quadrant-default.png) | 四象限 | 默认 + 时光轴 | `ios/screenshots/ios-sidebar-timeline-notify/iphone-quadrant.png` | `BiandanMac/iOS/Sources/IOSQuadrantPage.swift`<br>`BiandanMac/iOS/Sources/IOSQuadrantDrop.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | 2×2 Grid，四色边框/底色；行可 dragAndDropSource | - |
+| [iphone-quadrant-drop-hover.png](04-quadrant/iphone-quadrant-drop-hover.png) | 四象限 | 拖动悬停在「重要但不紧急」象限（描边加粗、填充 18%、放大） | `ios/screenshots/ios-fixes/iphone-quadrant-drop-hover.png` | `BiandanMac/iOS/Sources/IOSQuadrantDrop.swift`<br>`BiandanMac/iOS/Sources/IOSQuadrantPage.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | Modifier.dragAndDropTarget + 高亮动画 + HapticFeedback | 此图为预置状态，非真实拖动 |
+| [ipad13-quadrant-default.png](04-quadrant/ipad13-quadrant-default.png) | 四象限 | iPad 13 竖屏 2×2 充满 | `ios/screenshots/ipad-redesign/ipad13-p-quadrant.png` | `BiandanMac/iOS/Sources/IOSQuadrantPage.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | - | 分辨率较低 |
+| [ipad13-quadrant-drop-hover.png](04-quadrant/ipad13-quadrant-drop-hover.png) | 四象限 | iPad 拖动悬停 | `ios/screenshots/ios-fixes/ipad-quadrant-drop-hover.png` | `BiandanMac/iOS/Sources/IOSQuadrantDrop.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | - | 背景为旧版 iPad 布局（含右侧空白详情栏），只参考悬停高亮效果 |
+
+## 05-habit（打卡）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-habit-default.png](05-habit/iphone-habit-default.png) | 打卡 | 默认（示例数据无历史，连续天数为 0） | `ios/screenshots/ios-fixes/iphone-tab3-habit.png` | `BiandanMac/iOS/Sources/IOSHabitPage.swift` | [ui-redesign.md](../../../BiandanMac/docs/ios/ui-redesign.md) | 卡片：标题 + 连续天数 + 近 14 天圆点 + 今日打卡按钮 | - |
+| [ipad13-habit-default.png](05-habit/ipad13-habit-default.png) | 打卡 | iPad 13 内容限宽 720 居中 | `ios/screenshots/ipad-redesign/ipad13-p-habit.png` | `BiandanMac/iOS/Sources/IOSHabitPage.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | - | 分辨率较低 |
+
+## 06-pomodoro（番茄钟）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-focus-idle.png](06-pomodoro/iphone-focus-idle.png) | 番茄钟 | 空闲：时长选择 | `ios/screenshots/ios-fixes/iphone-tab4-focus.png` | `BiandanMac/iOS/Sources/IOSFocusPage.swift` | [ui-redesign.md](../../../BiandanMac/docs/ios/ui-redesign.md) | Tab 页：圆环 + 时长 chips + 关联事项选择 | - |
+| [iphone-focus-running.png](06-pomodoro/iphone-focus-running.png) | 番茄钟 | 进行中 | `ios/screenshots/ios-pomodoro-global/iphone-tab4-running.png` | `BiandanMac/iOS/Sources/IOSFocusPage.swift`<br>`BiandanMac/iOS/Sources/IOSPomodoroViews.swift`<br>`BiandanMac/iOS/Sources/IOSPomodoroState.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | 前台服务 + 常驻通知（ongoing）展示同一倒计时 | - |
+| [iphone-list-pomodoro-running.png](06-pomodoro/iphone-list-pomodoro-running.png) | 番茄钟 · 全局 chip | 清单页头部倒计时 chip（运行） | `ios/screenshots/ios-pomodoro-global/iphone-tab0-running.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift`<br>`BiandanMac/iOS/Sources/IOSPomodoroState.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | TopAppBar actions 中的 chip（圆环 + mm:ss），点开 ModalBottomSheet | - |
+| [iphone-list-pomodoro-paused.png](06-pomodoro/iphone-list-pomodoro-paused.png) | 番茄钟 · 全局 chip | 暂停（灰圈 + 暂停符号） | `ios/screenshots/ios-pomodoro-global/iphone-tab0-paused.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+| [iphone-calendar-pomodoro-running.png](06-pomodoro/iphone-calendar-pomodoro-running.png) | 番茄钟 · 全局 chip | 日历页：页头 chip + 关联行 badge | `ios/screenshots/ios-pomodoro-global/iphone-tab1-running.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift`<br>`BiandanMac/iOS/Sources/IOSCalendarPage.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+| [iphone-quadrant-pomodoro-running.png](06-pomodoro/iphone-quadrant-pomodoro-running.png) | 番茄钟 · 全局 chip | 四象限：运行（半宽行只显示圆环） | `ios/screenshots/ios-pomodoro-global/iphone-tab2-running.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift`<br>`BiandanMac/iOS/Sources/IOSQuadrantPage.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+| [iphone-quadrant-pomodoro-paused.png](06-pomodoro/iphone-quadrant-pomodoro-paused.png) | 番茄钟 · 全局 chip | 四象限：暂停 | `ios/screenshots/ios-pomodoro-global/iphone-tab2-paused.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+| [iphone-habit-pomodoro-running.png](06-pomodoro/iphone-habit-pomodoro-running.png) | 番茄钟 · 全局 chip | 打卡页头部 chip | `ios/screenshots/ios-pomodoro-global/iphone-tab3-running.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+| [iphone-pomodoro-panel.png](06-pomodoro/iphone-pomodoro-panel.png) | 番茄钟 · 控制面板 | 半高 sheet：暂停/继续、结束、打开番茄钟页 | `ios/screenshots/ios-pomodoro-global/iphone-panel.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | ModalBottomSheet；结束需确认对话框（提前结束并记录 / 放弃 / 取消） | - |
+| [iphone-pomodoro-toast.png](06-pomodoro/iphone-pomodoro-toast.png) | 番茄钟 · 启动反馈 | 顶部 toast「已开始 N 分钟专注」2.5 秒 | `ios/screenshots/ios-pomodoro-global/iphone-toast.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift`<br>`BiandanMac/iOS/Sources/IOSFeedback.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | Snackbar/自定义顶部 toast + HapticFeedback | - |
+| [ipad13-focus-idle.png](06-pomodoro/ipad13-focus-idle.png) | 番茄钟 | iPad 空闲 | `ios/screenshots/ipad-redesign/ipad13-p-focus.png` | `BiandanMac/iOS/Sources/IOSFocusPage.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | - | 分辨率较低 |
+| [ipad13-focus-running.png](06-pomodoro/ipad13-focus-running.png) | 番茄钟 | iPad 进行中 | `ios/screenshots/ios-pomodoro-global/ipad-focus-running.png` | `BiandanMac/iOS/Sources/IOSFocusPage.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+| [ipad13-quadrant-pomodoro-running.png](06-pomodoro/ipad13-quadrant-pomodoro-running.png) | 番茄钟 · 全局 chip | iPad 四象限页：工具栏 chip 运行 + 关联行 mm:ss | `ios/screenshots/ios-pomodoro-global/ipad-running.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift`<br>`BiandanMac/iOS/Sources/IOSPadChrome.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | 原名 ipad-running.png；与 ipad-quadrant-running.png 画面相近，后者作为重复舍弃 |
+| [ipad13-quadrant-pomodoro-paused.png](06-pomodoro/ipad13-quadrant-pomodoro-paused.png) | 番茄钟 · 全局 chip | iPad 暂停（画面为四象限页，未逐像素确认） | `ios/screenshots/ios-pomodoro-global/ipad-paused.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+| [ipad13-calendar-pomodoro-running.png](06-pomodoro/ipad13-calendar-pomodoro-running.png) | 番茄钟 · 全局 chip | iPad 日历运行中 | `ios/screenshots/ios-pomodoro-global/ipad-calendar-running.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+| [ipad13-habit-pomodoro-running.png](06-pomodoro/ipad13-habit-pomodoro-running.png) | 番茄钟 · 全局 chip | iPad 打卡页运行中 | `ios/screenshots/ios-pomodoro-global/ipad-checkin-running.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+| [ipad13-pomodoro-panel.png](06-pomodoro/ipad13-pomodoro-panel.png) | 番茄钟 · 控制面板 | iPad popover | `ios/screenshots/ios-pomodoro-global/ipad-panel.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | 大屏用 Popup/DropdownMenu 锚定 | - |
+| [ipad13-pomodoro-toast.png](06-pomodoro/ipad13-pomodoro-toast.png) | 番茄钟 · 启动反馈 | iPad toast | `ios/screenshots/ios-pomodoro-global/ipad-toast.png` | `BiandanMac/iOS/Sources/IOSPomodoroViews.swift` | [ios-pomodoro-global.md](../../../BiandanMac/docs/ios/ios-pomodoro-global.md) | - | - |
+
+## 07-compose（添加待办）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-compose-half.png](07-compose/iphone-compose-half.png) | 添加待办 | 半屏（medium） | `ios/screenshots/compose-edit-settings/iphone17pro-compose.png` | `BiandanMac/iOS/Sources/IOSComposeSheet.swift`<br>`BiandanMac/iOS/Sources/IOSFormParts.swift`<br>`BiandanMac/iOS/Sources/IOSTaskDraft.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | ModalBottomSheet（partially expanded）+ 工具条：清单/象限/收藏/提醒/日期 | - |
+| [iphone-compose-full.png](07-compose/iphone-compose-full.png) | 添加待办 | 展开（large）：时间/重复/子任务/地点/备注 | `ios/screenshots/compose-edit-settings/iphone17pro-compose-full.png` | `BiandanMac/iOS/Sources/IOSComposeSheet.swift`<br>`BiandanMac/iOS/Sources/IOSFormParts.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | 同一 sheet 展开态 | - |
+| [iphone-compose-list-popover.png](07-compose/iphone-compose-list-popover.png) | 添加待办 · 清单选择 | 清单浮层 | `ios/screenshots/compose-edit-settings/iphone17pro-list-popover.png` | `BiandanMac/iOS/Sources/IOSComposeSheet.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | DropdownMenu / 小 Popup | - |
+| [iphone-compose-quadrant-popover.png](07-compose/iphone-compose-quadrant-popover.png) | 添加待办 · 象限选择 | 象限气泡（2×2 圆点） | `ios/screenshots/compose-edit-settings/iphone17pro-quadrant-popover.png` | `BiandanMac/iOS/Sources/IOSComposeSheet.swift`<br>`BiandanMac/iOS/Sources/IOSFormParts.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | - | - |
+| [ipad13-compose-half.png](07-compose/ipad13-compose-half.png) | 添加待办 | iPad 居中 form sheet | `ios/screenshots/compose-edit-settings/ipad13-compose.png` | `BiandanMac/iOS/Sources/IOSComposeSheet.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | 大屏用 Dialog（固定宽 ~540dp） | 弹层不受旧版布局影响 |
+| [ipad13-compose-full.png](07-compose/ipad13-compose-full.png) | 添加待办 | iPad 展开 | `ios/screenshots/compose-edit-settings/ipad13-compose-full.png` | `BiandanMac/iOS/Sources/IOSComposeSheet.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | - | - |
+| [ipad13-compose-list-popover.png](07-compose/ipad13-compose-list-popover.png) | 添加待办 · 清单选择 | iPad popover | `ios/screenshots/compose-edit-settings/ipad13-list-popover.png` | `BiandanMac/iOS/Sources/IOSComposeSheet.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | - | - |
+| [ipad13-compose-quadrant-popover.png](07-compose/ipad13-compose-quadrant-popover.png) | 添加待办 · 象限选择 | iPad popover | `ios/screenshots/compose-edit-settings/ipad13-quadrant-popover.png` | `BiandanMac/iOS/Sources/IOSComposeSheet.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | - | - |
+
+## 08-detail-edit（详情与编辑）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-detail-default.png](08-detail-edit/iphone-detail-default.png) | 待办详情/编辑 | iPhone 全屏 | `ios/screenshots/compose-edit-settings/iphone17pro-detail.png` | `BiandanMac/iOS/Sources/IOSTaskDetail.swift`<br>`BiandanMac/iOS/Sources/IOSFormParts.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | 全屏 Activity/Navigation 目的地；保存按变化分组写入 | - |
+| [ipad13-detail-default.png](08-detail-edit/ipad13-detail-default.png) | 待办详情/编辑 | iPad 居中表单 sheet（替代旧三栏内嵌详情） | `ios/screenshots/ipad-redesign/ipad13-p-detail.png` | `BiandanMac/iOS/Sources/IOSTaskDetail.swift`<br>`BiandanMac/iOS/Sources/IOSPresentationState.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | Dialog / 大屏 Sheet | 分辨率较低 |
+
+## 09-quick-actions（快捷操作）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-rows-default.png](09-quick-actions/iphone-rows-default.png) | 快捷操作 · 行内图标 | 每行底部 4 图标：改期/分类/收藏/更多 | `ios/screenshots/quick-actions/iphone17pro-rows.png` | `BiandanMac/iOS/Sources/IOSQuickActionViews.swift`<br>`BiandanMac/iOS/Sources/IOSQuickActions.swift` | [ios-quick-actions.md](../../../BiandanMac/docs/ios/ios-quick-actions.md) | Row 内 4 个 IconButton（可见 28dp，触控区 48dp） | - |
+| [iphone-panel-default.png](09-quick-actions/iphone-panel-default.png) | 快捷操作 · 面板 | 半屏 sheet（重复任务显示「只改这一次」） | `ios/screenshots/quick-actions/iphone17pro-panel.png` | `BiandanMac/iOS/Sources/IOSQuickActionViews.swift` | [ios-quick-actions.md](../../../BiandanMac/docs/ios/ios-quick-actions.md) | ModalBottomSheet | - |
+| [ipad13-panel-default.png](09-quick-actions/ipad13-panel-default.png) | 快捷操作 · 面板 | iPad popover（含番茄钟与底部四钮） | `ios/screenshots/quick-actions/ipad13-panel.png` | `BiandanMac/iOS/Sources/IOSQuickActionViews.swift` | [ios-quick-actions.md](../../../BiandanMac/docs/ios/ios-quick-actions.md) | 锚定 Popup | 弹层不受旧版布局影响 |
+
+## 10-smart-add（智能添加）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-smart-add-input.png](10-smart-add/iphone-smart-add-input.png) | 智能添加 | 输入步骤 | `ios/screenshots/ios-fixes/iphone-smart-add.png` | `BiandanMac/iOS/Sources/IOSSmartAddView.swift`<br>`BiandanMac/iOS/Sources/IOSSmartAddEngine.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | 两步表单：输入 → 候选预览 | - |
+| [iphone-smart-add-result.png](10-smart-add/iphone-smart-add-result.png) | 智能添加 | 预览步骤：候选卡片可勾选/改字段 | `ios/screenshots/ios-fixes/iphone-smart-add-result.png` | `BiandanMac/iOS/Sources/IOSSmartAddView.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | - | - |
+| [ipad13-smart-add-input.png](10-smart-add/ipad13-smart-add-input.png) | 智能添加 | iPad 输入步骤 | `ios/screenshots/ipad-redesign/ipad13-p-smart-add.png` | `BiandanMac/iOS/Sources/IOSSmartAddView.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | - | 分辨率较低 |
+| [ipad13-smart-add-result.png](10-smart-add/ipad13-smart-add-result.png) | 智能添加 | iPad 预览步骤 | `ios/screenshots/ios-fixes/ipad-smart-add-result.png` | `BiandanMac/iOS/Sources/IOSSmartAddView.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | - | 弹层不受旧版布局影响；背景为旧布局 |
+
+## 11-settings（设置）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-settings-default.png](11-settings/iphone-settings-default.png) | 设置 | 主页顶部：分组卡片 | `ios/screenshots/compose-edit-settings/iphone17pro-settings.png` | `BiandanMac/iOS/Sources/IOSSettingsView.swift`<br>`BiandanMac/iOS/Sources/IOSSettingsRows.swift` | [ios-compose-edit-settings.md](../../../BiandanMac/docs/ios/ios-compose-edit-settings.md) | 设置页：分组卡片 + ListItem | 此图早于「时光轴开关」「发送测试通知」两行 |
+| [iphone-settings-test-notification.png](11-settings/iphone-settings-test-notification.png) | 设置 | 「外观与显示」：时光轴开关 + 发送测试通知 | `ios/screenshots/ios-sidebar-timeline-notify/iphone-settings-test-notification.png` | `BiandanMac/iOS/Sources/IOSSettingsRows.swift`<br>`BiandanMac/iOS/Sources/IOSTestNotification.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | - | 系统授权弹窗盖在页面上 |
+| [iphone-settings-ai-decision.png](11-settings/iphone-settings-ai-decision.png) | 设置 · AI 智能识别 | 含「AI 决策（可选）」 | `ios/screenshots/ios-fixes/iphone-settings-ai-decision.png` | `BiandanMac/iOS/Sources/IOSSettingsSheets.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | 二级页 | - |
+| [ipad13-settings-default.png](11-settings/ipad13-settings-default.png) | 设置 | iPad form sheet | `ios/screenshots/ipad-redesign/ipad13-p-settings.png` | `BiandanMac/iOS/Sources/IOSSettingsView.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | - | 分辨率较低 |
+| [ipad13-settings-ai-decision.png](11-settings/ipad13-settings-ai-decision.png) | 设置 · AI 智能识别 | iPad，含决策模型 | `ios/screenshots/ios-fixes/ipad-settings-ai-decision.png` | `BiandanMac/iOS/Sources/IOSSettingsSheets.swift` | [ios-fixes-and-smart-add.md](../../../BiandanMac/docs/ios/ios-fixes-and-smart-add.md) | - | 弹层不受旧版布局影响 |
+| [ipad13-settings-test-notification.png](11-settings/ipad13-settings-test-notification.png) | 设置 | iPad：时光轴开关 + 测试通知 | `ios/screenshots/ios-sidebar-timeline-notify/ipad-settings-test-notification.png` | `BiandanMac/iOS/Sources/IOSSettingsRows.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | - | 背景为旧布局 |
+
+## 12-drawer-sidebar（抽屉与侧栏）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-drawer-default.png](12-drawer-sidebar/iphone-drawer-default.png) | 抽屉（左上角展开） | 「视图」「分类」两组 + 角标 | `ios/screenshots/ios-sidebar-timeline-notify/iphone-drawer.png` | `BiandanMac/iOS/Sources/IOSDrawer.swift`<br>`BiandanMac/iOS/Sources/IOSDrawerModel.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | ModalNavigationDrawer（宽约 80%） | - |
+| [iphone-conflicts-default.png](12-drawer-sidebar/iphone-conflicts-default.png) | 日程冲突 | 冲突列表（红色角标入口） | `ios/screenshots/ios-sidebar-timeline-notify/iphone-conflicts.png` | `BiandanMac/iOS/Sources/IOSListPage.swift`<br>`BiandanMac/Sources/BiandanMac/Views/ConflictListView.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | - | - |
+| [ipad13-sidebar-open.png](12-drawer-sidebar/ipad13-sidebar-open.png) | iPad 侧栏 | 覆盖式侧栏展开 | `ios/screenshots/ipad-redesign/ipad13-p-sidebar.png` | `BiandanMac/iOS/Sources/IOSPadSidebar.swift`<br>`BiandanMac/iOS/Sources/IOSPadShell.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | PermanentNavigationDrawer（Expanded）/ ModalNavigationDrawer（Medium） | 分辨率较低 |
+| [ipad13-conflicts-default.png](12-drawer-sidebar/ipad13-conflicts-default.png) | 日程冲突 | iPad | `ios/screenshots/ios-sidebar-timeline-notify/ipad-conflicts.png` | `BiandanMac/iOS/Sources/IOSListPage.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | - | 背景为旧布局 |
+
+## 13-timeline（时光轴）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [iphone-timeline-collapsed.png](13-timeline/iphone-timeline-collapsed.png) | 时光轴 | 折叠（iPhone 默认） | `ios/screenshots/ios-sidebar-timeline-notify/iphone-list-collapsed.png` | `BiandanMac/iOS/Sources/IOSTimelineCard.swift`<br>`BiandanMac/iOS/Sources/IOSTimelinePrefs.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | 可折叠 Card + 自绘时间轴 Canvas | - |
+| [iphone-timeline-expanded.png](13-timeline/iphone-timeline-expanded.png) | 时光轴 | 展开：今天/近7天/本月范围 | `ios/screenshots/ios-sidebar-timeline-notify/iphone-list-expanded.png` | `BiandanMac/iOS/Sources/IOSTimelineCard.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | - | - |
+| [iphone-timeline-bubble.png](13-timeline/iphone-timeline-bubble.png) | 时光轴 | 点按圆点弹出气泡（标题/区间/状态/查看详情） | `ios/screenshots/ios-sidebar-timeline-notify/iphone-list-bubble.png` | `BiandanMac/iOS/Sources/IOSTimelineCard.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | Popup（触屏无悬停） | - |
+| [iphone-timeline-off.png](13-timeline/iphone-timeline-off.png) | 时光轴 | 设置中关闭后 | `ios/screenshots/ios-sidebar-timeline-notify/iphone-timeline-off.png` | `BiandanMac/iOS/Sources/IOSTimelinePrefs.swift` | [ios-sidebar-timeline-notify.md](../../../BiandanMac/docs/ios/ios-sidebar-timeline-notify.md) | - | - |
+
+## 14-ipad-tablet（平板与窄窗口变体）
+
+| 文件 | 页面 | 状态 | 来源路径 | iOS 源码 | 文档 | Android 实现提示 | 备注 |
+|---|---|---|---|---|---|---|---|
+| [ipad11-list-default.png](14-ipad-tablet/ipad11-list-default.png) | iPad 11 竖屏 | 清单 | `ios/screenshots/ipad-redesign/ipad11-p-list.png` | `BiandanMac/iOS/Sources/IOSLayoutMode.swift`<br>`BiandanMac/iOS/Sources/IOSGridLayout.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | WindowSizeClass Medium | 分辨率较低 |
+| [ipad11-quadrant-default.png](14-ipad-tablet/ipad11-quadrant-default.png) | iPad 11 竖屏 | 四象限 | `ios/screenshots/ipad-redesign/ipad11-p-quadrant.png` | `BiandanMac/iOS/Sources/IOSQuadrantPage.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | - | 分辨率较低 |
+| [ipad13-list-narrow-w500.png](14-ipad-tablet/ipad13-list-narrow-w500.png) | iPad 窄窗口 | 宽 < 640 回退到 iPhone 外壳（悬浮底栏 + 抽屉） | `ios/screenshots/ipad-redesign/ipad13-w500-list.png` | `BiandanMac/iOS/Sources/IOSLayoutMode.swift` | [ios-ipad-redesign.md](../../../BiandanMac/docs/ios/ios-ipad-redesign.md) | WindowSizeClass Compact 回退手机布局（折叠屏外屏同理） | 分辨率较低 |
+
+
+## 15-import、16-stats（待补）
+
+目录已建，只放了 README。macOS 的导入日程（每来源同步周期）与统计功能正由另一个工作流迁移到 iOS / iPadOS，完成后会新增 `BiandanMac/docs/ios/ios-import-and-stats.md` 及其截图（本次写文档时该文件还不存在）。到时按下文约定复制进这两个目录并补充本索引。
+
+## 舍弃的截图及理由
+
+以最新状态为准。
+
+| 来源 | 张数 | 理由 |
+|---|---:|---|
+| `ios/screenshots/` 根目录的 `iphone-*.png`、`ipad-*.png`（login 除外）和 `screenshots/ios-redesign/*`（12 张） | 约 24 | 最初改版的截图（`ui-redesign.md`）。底栏下方透出列表、iPad 仍是三栏，均已被后续修复覆盖。`ios-redesign/ipad-drawer.png` 与 `ipad-quadrant.png` 文件内容完全相同。`iphone-main.png`、`ipad-main.png` 是更早的空数据预览界面，已废弃。 |
+| `ios-fixes/` 的 `iphone-tab0-list`、`iphone-tab1-calendar`、`iphone-tab2-quadrant`、`iphone-cal-week`、`iphone-quadrant` | 5 | 被 `ios-sidebar-timeline-notify` 中带时光轴的同页截图覆盖。 |
+| `ios-fixes/` 的 `ipad-list`、`ipad-quadrant`、`ipad-cal-month`、`ipad-cal-year`、`ipad-smart-add` | 5 | iPad 旧三栏布局，由 `ipad-redesign` 的 `ipad13-p-*` 取代。 |
+| `ios-sidebar-timeline-notify/` 的 `ipad-list-*`、`ipad-cal-*`、`ipad-quadrant`、`ipad-timeline-off` | 7 | 同上，iPad 旧布局。 |
+| `compose-edit-settings/` 的 `ipad13-detail`（内嵌详情栏，旧）、`ipad13-settings`（由 `ipad13-p-settings` 取代）、`ipad13-settings-ai`、`iphone17pro-settings-ai`（由带「AI 决策」的版本取代） | 4 | 过时。 |
+| `quick-actions/ipad13-rows.png` | 1 | iPad 旧布局的行内图标；行内图标以 iPhone 图和新 iPad 网格图为准。 |
+| `ios-pomodoro-global/ipad-quadrant-running.png` | 1 | 与 `ipad-running.png` 画面相近，作为重复舍弃（未逐像素比对）。 |
+| `ipad-redesign/` 的 `iphone-*`（4 张）与 `ipad13-w800-list.png` | 5 | iPhone 图是低分辨率的回归对照，已有原始分辨率版本；w800 图文档注明与竖屏全宽图相同。 |
+| `screenshots/login.png`、`login-done.png`、`settings-account.png`、`quadrant.png`、`changelog/**` | 7 | macOS 截图，不是 iOS 参考。需要看 macOS 形态时直接读原路径。 |
+
+## 尚缺的截图清单
+
+iOS 已有功能但没有截图的页面或状态（文档中明确记为“模拟器无法验证”的项也列在内）。
+
+| 缺口 | 原因 / 备注 |
+|---|---|
+| iPad 横屏（侧栏常驻 + 3 列网格，`padPinned`） | simctl 不能旋转；`BIANDAN_IOS_ORIENTATION=landscape` 在 iPad 模拟器没有生效（见 `ios-ipad-redesign.md` 第 6 节） |
+| 左滑 / 右滑 swipeActions 展开态 | simctl 不能合成手势；需 XCUITest 或真机录屏 |
+| 四象限拖放进行中（真实拖动影像） | 现有悬停图是预置状态 |
+| 四象限长按上下文菜单 | 同上 |
+| 行内「改期」「移到分类」系统菜单展开态 | 未截图 |
+| 空状态（清单无待办、日历某天无日程、打卡无打卡项） | 未截图；`iphone-main.png` 是旧版空预览，已舍弃 |
+| 错误态（同步失败、登录失败、`operationError` 弹窗、授权过期重新登录） | 未截图 |
+| 登录中（展开「粘贴回调链接」输入区） | 仅有未登录默认图 |
+| 通知：到点通知横幅、锁屏通知、通知里的完成 / 放弃 / 稍后操作 | 模拟器通知授权框会遮挡；需真机 |
+| 番茄钟自然结束的成功提示 + 提前结束确认对话框 | 未截图 |
+| 删除确认弹层（`DeleteTaskSheet`，含重复任务范围选择） | 未截图 |
+| 地点选择页（`IOSLocationPicker`）与「地点提醒」 | 未截图 |
+| 重复规则编辑（自定义重复） | 未截图 |
+| 子任务展开与进度 | 详情图中是否包含待确认 |
+| 设置二级页：账号与云同步、本地备份与导出、联动系统日历、清除本机数据确认 | 只有设置主页与 AI 页 |
+| 搜索（清单搜索框有内容、无结果） | 未截图 |
+| 添加待办「本机规则识别」输入后的预览行 | 未截图 |
+| 智能添加：识别中、识别失败 / 无日程提示、未填 Key 的设置链接 | 未截图 |
+| 日程冲突详情之外的 iPad 侧栏（常驻态） | 依赖横屏 |
+| 暗色模式 | 文档未提到 iOS 有暗色主题，**待确认**是否存在 |
+| 动态字体放大后的布局 | 文档标为未检查 |
+| 导入日程（来源列表、添加 CalDAV / URL / 系统日历、每来源同步周期选择、同步日志） | 待另一工作流完成后补 |
+| 统计页（趋势、象限分布、清单分布、AI 用量） | 待另一工作流完成后补 |
+
+## 后续每个 iOS 功能完成后的截图约定
+
+1. 设备：iPhone 17 Pro（`3AC77839-0072-4EF3-B323-375F3892B625`）与 iPad 13（`6E62D45B-8A54-4DDF-9615-E9038E2E94FD`）各一套，竖屏，原始分辨率，不缩放。需要时加 iPad 11 竖屏。
+2. 命名：`<设备>-<页面>-<状态>.png`，设备取 `iphone` / `ipad13` / `ipad11`，状态用 `default`、`expanded`、`collapsed`、`paused`、`running`、`empty`、`error`、`popover` 等英文小写词，用连字符连接。
+3. 位置：iOS 功能自己的截图仍放在 `BiandanMac/docs/ios/screenshots/<功能名>/`；同时复制一份到本目录对应子目录（导入 → `15-import`，统计 → `16-stats`，其余新功能新建 `NN-<功能>`），并在本文件登记一行：文件、页面、状态、来源路径、iOS 源码、文档、Android 提示。
+4. 同一状态以最新截图为准；被覆盖的旧图在“舍弃的截图”表里记一笔。
+5. 数据：只用演示模式，不使用真实账号。启动命令：
+   ```sh
+   xcrun simctl boot <udid>
+   SIMCTL_CHILD_BIANDAN_IOS_DEMO=1 SIMCTL_CHILD_BIANDAN_IOS_TAB=0 xcrun simctl launch <udid> ai.racore.Biandan.ios
+   xcrun simctl io <udid> screenshot out.png
+   ```
+6. 演示模式环境变量（仅 DEBUG；在源码中 grep 到的名称，用法见各文档）：
+
+| 变量 | 作用 | 见 |
+|---|---|---|
+| `BIANDAN_IOS_DEMO=1` | 使用演示数据，不联网 | 全部文档 |
+| `BIANDAN_IOS_PREVIEW=1` | 不登录直接进主界面（空数据，旧版预览） | `macos-only-features.md` |
+| `BIANDAN_IOS_TAB=0…4` | 选标签：清单 / 日历 / 四象限 / 打卡 / 番茄钟（iPad 映射到侧栏） | `ui-redesign.md` |
+| `BIANDAN_IOS_DRAWER=1` | 打开抽屉 | `ui-redesign.md` |
+| `BIANDAN_IOS_SIDEBAR=1` | 侧栏收起模式下启动时打开侧栏 | `IOSDemoData.swift` |
+| `BIANDAN_IOS_SELECT=overdue｜today｜next7｜all｜important｜undated｜collected｜completed｜abandoned｜conflicts` | 预选侧栏筛选 | `IOSDemoData.swift` |
+| `BIANDAN_IOS_CAL=week｜month｜year`、`BIANDAN_IOS_CAL_PANEL=1` | 日历范围；展开日面板 | `IOSDemoData.swift` |
+| `BIANDAN_IOS_SHEET=compose｜compose-full｜detail｜list-popover｜quadrant-popover｜settings｜settings-ai｜quick-panel｜quadrant-drop-hover｜pomodoro-panel｜pomodoro-toast` | 启动时打开对应弹层 | 各文档；另有 `smart-add`、`smart-add-result`（`IOSDemoData.swift`） |
+| `BIANDAN_IOS_POMODORO=running｜paused` | 预置 25 分钟会话（已过 7 分钟） | `ios-pomodoro-global.md` |
+| `BIANDAN_IOS_TIMELINE`、`_EXPANDED`、`_BUBBLE`、`_OFF` | 时光轴折叠 / 展开 / 气泡 / 关闭 | `ios-sidebar-timeline-notify.md` |
+| `BIANDAN_IOS_REMINDERS` | 预置开启到点通知（会触发系统授权框，截图前注意） | `ios-sidebar-timeline-notify.md` |
+| `BIANDAN_IOS_WIDTH=<pt>` | 覆盖窗口宽度，用来验证窄宽度回退 | `ios-ipad-redesign.md` |
+| `BIANDAN_IOS_ORIENTATION=landscape` | 横屏（iPad 模拟器无效） | `ios-ipad-redesign.md` |
+
+   模拟器无法点按、滚动、滑动、旋转；需要这些状态时用真机录屏或新增 XCUITest（见缺口表）。
