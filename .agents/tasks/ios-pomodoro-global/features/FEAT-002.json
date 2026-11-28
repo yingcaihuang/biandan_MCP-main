@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "feat",
   "description": "Global countdown chip in every header (phone IOSHeaderBar, iPad IOSPadChrome), control popover, and row markers on linked rows in list/calendar/quadrant. Depends on FEAT-001 types.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Read plan.md items 3-4 first. Create iOS/Sources/IOSPomodoroViews.swift: IOSPomodoroChip (TimelineView periodic 1s, reuse PomodoroDial/PomodoroPalette; gray + pause glyph when paused; adaptive via IOSPomodoroChipStyle) and IOSPomodoroControlPanel (title, remaining, pause/resume, finish with confirmationDialog, open focus page). Use core pausePomodoro/resumePomodoro/cancelPomodoro/finishPomodoro only.",
     "Insert chip before the AI ring in IOSHeaderBar (IOSComponents.swift) and as first item of the primaryAction ToolbarItemGroup in IOSPadChrome.swift. Popover with presentationCompactAdaptation(.sheet) on phone, detent ~280.",
@@ -20,5 +20,5 @@
     "xcodebuild build for iPad 13 id 6E62D45B-8A54-4DDF-9615-E9038E2E94FD succeeds"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "Done. New iOS/Sources/IOSPomodoroViews.swift: IOSPomodoroChip(availableWidth:) (TimelineView 1s, ring+mm:ss/minutes/ring-only via IOSPomodoroChipStyle, gray+pause glyph when paused), IOSPomodoroRowBadge(session:wide:size:), View.iosPomodoroPopover(isPresented:) (sheet detent 300 on phone, popover on iPad), IOSPomodoroControlPanel (pause/resume, finish confirmationDialog, open focus page, toasts). IOSHeaderBar measures its width via onGeometryChange and passes barWidth-120 to the chip (iPhone 17 Pro 402pt -> full). iPad chip is first item in primaryAction group, no width param (full). IOSTodoCard has focus/wideFocus; IOSOccurrenceRow passes it (wide on iPad); quadrant rows show ring-only badge. No Sources/BiandanMac change. Tests: iPhone 17 Pro 453 tests 0 failures (1 skipped); iPad 13 build succeeded. Not visually verified in screenshots yet: FEAT demo preset (BIANDAN_IOS_POMODORO) still needed for item 5. Compact adaptation of popover on iPhone to be checked in screenshots."
 }

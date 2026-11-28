@@ -7,6 +7,8 @@ struct IOSHeaderBar: View {
     var onMenu: () -> Void = {}
     var onAI: () -> Void = {}
     var onAvatar: () -> Void = {}
+    /// 顶栏整体宽度，用来决定番茄钟倒计时的版式。
+    @State private var barWidth: CGFloat = .infinity
 
     var body: some View {
         HStack(spacing: 12) {
@@ -23,6 +25,8 @@ struct IOSHeaderBar: View {
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
             Spacer(minLength: 0)
+            // 去掉菜单、AI、头像三个固定按钮后的可用宽度
+            IOSPomodoroChip(availableWidth: barWidth - 120)
             Button(action: onAI) {
                 Circle()
                     .strokeBorder(AngularGradient(colors: IOSColors.ring, center: .center), lineWidth: 5)
@@ -37,6 +41,7 @@ struct IOSHeaderBar: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
     }
 }
 
@@ -89,6 +94,9 @@ struct IOSTodoCard: View {
     let color: Color
     var category: (name: String, color: Color)? = nil
     var showsActions = false
+    /// 正在为这条待办计时的番茄钟（仅待办状态显示）。
+    var focus: PomodoroSession? = nil
+    var wideFocus = false
     var onToggle: () -> Void = {}
 
     private var done: Bool { item.status != .pending }
@@ -128,6 +136,7 @@ struct IOSTodoCard: View {
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.subtext)
                         if let category { IOSCategoryTag(name: category.name, color: category.color) }
+                        if let focus, !done { IOSPomodoroRowBadge(session: focus, wide: wideFocus) }
                     }
                     if !remark.isEmpty {
                         Text(remark).font(.system(size: 13)).foregroundStyle(Theme.subtext).lineLimit(2)

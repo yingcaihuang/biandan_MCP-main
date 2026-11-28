@@ -10,7 +10,9 @@ struct IOSOccurrenceRow: View {
         IOSTodoCard(item: item, today: model.today,
                     color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange,
                     category: IOSCategoryLabel.make(item, snapshot: model.snapshot, hideListID: hideListID),
-                    showsActions: true) {
+                    showsActions: true,
+                    focus: IOSPomodoroState(session: model.pomodoro, now: Date()).isLinked(to: item) ? model.pomodoro : nil,
+                    wideFocus: layoutMode.isPad) {
             Task { await model.toggleCompletion(item) }
         }
         .iosQuickActions(item, mode: layoutMode.isPad ? .noSwipe : .full)

@@ -13,6 +13,7 @@ struct IOSPadChrome: ViewModifier {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
+                    IOSPomodoroChip()
                     Button(action: showAI) {
                         Circle()
                             .strokeBorder(AngularGradient(colors: IOSColors.ring, center: .center), lineWidth: 4)
