@@ -17,3 +17,8 @@ Native Kotlin + Compose + Material3; Room; AMap as interface only; fake login; n
 - The emulator `emulator-5554` may still be running.
 - `biandan_tablet` AVD is deferred until after M1.
 - Room has KSP applied in `data` but no entities yet; schema export directory is not configured yet.
+## M1 theme and navigation shell (FEAT-002): done
+- ui-theme: colors, shapes, typography, `WarmBackground`, `GlassSurface` (blur API31+, alpha 0.85 fallback). Shell in `app/.../shell/` (AppShell, ShellModels).
+- `scripts/build.sh` and `scripts/test.sh`: BUILD SUCCESSFUL. Screenshots in `android-screenshots/m1-shell/` with README of differences.
+- AVD `biandan_tablet` created (pixel_tablet, android-35 google_apis arm64).
+- Added `material-icons-extended` to ui-theme (large; consider trimming later).
