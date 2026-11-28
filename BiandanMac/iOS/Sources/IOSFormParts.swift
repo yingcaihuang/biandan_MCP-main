@@ -507,7 +507,7 @@ struct IOSLocationRow: View {
         }
         .sheet(isPresented: $picking) {
             let initial = draft.hasCoordinate ? CLLocationCoordinate2D(latitude: draft.latitude!, longitude: draft.longitude!) : nil
-            LocationPickerSheet(initialName: draft.locationName, initial: initial) { picked in
+            IOSLocationPicker(initialName: draft.locationName, initial: initial) { picked in
                 draft.locationName = picked.name
                 draft.latitude = picked.latitude
                 draft.longitude = picked.longitude
