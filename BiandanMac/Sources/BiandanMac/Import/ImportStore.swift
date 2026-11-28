@@ -48,6 +48,10 @@ struct ImportSource: Identifiable, Equatable, Sendable {
     var retryAt: Date?
     /// 因连续失败被自动暂停（手动同步成功后自动恢复）。
     var autoPaused = false
+    /// 这个来源自己的同步周期；nil 表示旧来源，沿用「新来源默认周期」。文件来源没有周期。
+    var period: ImportSyncPeriod? = nil
+    /// 一次性来源首次成功导入的时间；之后不再自动同步。
+    var completedAt: Date? = nil
 }
 
 struct ImportLink: Equatable, Sendable {
@@ -157,6 +161,8 @@ extension LocalStore {
                 let created: String = row["created_at"]
                 let synced: String? = row["last_sync_at"]
                 let retry: String? = row["retry_at"]
+                let periodCode: Int? = row["sync_period"]
+                let completed: String? = row["completed_at"]
                 guard let kind = ImportSource.Kind(rawValue: kindRaw) else { return nil }
                 return ImportSource(id: row["id"], kind: kind, name: row["name"], listID: row["list_id"],
                                     address: row["address"],
@@ -165,7 +171,9 @@ extension LocalStore {
                                     lastCount: row["last_count"], enabled: row["enabled"],
                                     failures: row["failures"], lastError: row["last_error"],
                                     retryAt: retry.flatMap { Self.importFormatter.date(from: $0) },
-                                    autoPaused: row["auto_paused"])
+                                    autoPaused: row["auto_paused"],
+                                    period: periodCode.flatMap { ImportSyncPeriod(code: $0) },
+                                    completedAt: completed.flatMap { Self.importFormatter.date(from: $0) })
             }
         }
     }

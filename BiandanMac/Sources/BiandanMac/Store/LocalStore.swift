@@ -238,6 +238,10 @@ final class LocalStore: @unchecked Sendable {
         migrator.registerMigration("v3-import-log") { db in
             try LocalStore.createImportLogTables(db)
         }
+        // 导入来源各自的同步周期与一次性完成时间。
+        migrator.registerMigration("v4-import-period") { db in
+            try LocalStore.createImportPeriodColumns(db)
+        }
         return migrator
     }
 

@@ -121,22 +121,29 @@ extension LocalStore {
         try db.execute(sql: "CREATE INDEX import_sync_log_source ON import_sync_log (source_id, id)")
     }
 
+    /// 在 migrator 里注册（见 LocalStore.swift 的 v4-import-period）。两列都可为空：空表示旧来源。
+    static func createImportPeriodColumns(_ db: Database) throws {
+        try db.execute(sql: "ALTER TABLE import_source ADD COLUMN sync_period INTEGER")
+        try db.execute(sql: "ALTER TABLE import_source ADD COLUMN completed_at TEXT")
+    }
     func saveImportSource(_ source: ImportSource) throws {
         let created = Self.importFormatter.string(from: source.createdAt)
         let synced = source.lastSyncAt.map { Self.importFormatter.string(from: $0) }
         let retry = source.retryAt.map { Self.importFormatter.string(from: $0) }
+        let completed = source.completedAt.map { Self.importFormatter.string(from: $0) }
         try dbQueue.write { db in
             try db.execute(sql: """
                 INSERT INTO import_source (id, kind, name, list_id, address, created_at, last_sync_at, last_count, enabled,
-                  failures, last_error, retry_at, auto_paused)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  failures, last_error, retry_at, auto_paused, sync_period, completed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, name = excluded.name, list_id = excluded.list_id,
                   address = excluded.address, last_sync_at = excluded.last_sync_at, last_count = excluded.last_count,
                   enabled = excluded.enabled, failures = excluded.failures, last_error = excluded.last_error,
-                  retry_at = excluded.retry_at, auto_paused = excluded.auto_paused
+                  retry_at = excluded.retry_at, auto_paused = excluded.auto_paused,
+                  sync_period = excluded.sync_period, completed_at = excluded.completed_at
                 """, arguments: [source.id, source.kind.rawValue, source.name, source.listID, source.address, created,
                                  synced, source.lastCount, source.enabled, source.failures, source.lastError, retry,
-                                 source.autoPaused])
+                                 source.autoPaused, source.period?.code, completed])
         }
     }
 
