@@ -191,14 +191,13 @@ private fun TopBar(st: AppState, session: ai.racore.biandan.session.Session, tit
         Spacer(Modifier.width(8.dp))
         Box(Modifier.size(48.dp).clip(CircleShape).clickable { st.smartAdding = true }.semantics { contentDescription = "智能添加" }, contentAlignment = Alignment.Center) { RainbowRing(Modifier.size(36.dp)) }
         Spacer(Modifier.width(12.dp))
-        Box(
-            Modifier.size(44.dp).clip(CircleShape).clickable { st.page = Page.Settings }
-                .background(Brush.linearGradient(listOf(Color(0xFFF5B800), Color(0xFFF08A1C)))),
-            contentAlignment = Alignment.Center,
-        ) { Text(session.account?.take(1) ?: "华", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+        ai.racore.biandan.avatar.AccountAvatar(
+            session.account, session.avatarUrl, session.avatars,
+            Modifier.clickable { st.page = Page.Settings }.semantics { contentDescription = "账号与设置" },
+            localRes = if (session.demoAvatar) ai.racore.biandan.R.drawable.demo_avatar else null,
+        )
     }
 }
-
 @Composable
 private fun RainbowRing(modifier: Modifier) {
     Canvas(modifier) {

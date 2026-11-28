@@ -57,6 +57,14 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
     private var lastImportCheck = 0L
     var mode by mutableStateOf(Mode.SignedOut); private set
     var account by mutableStateOf<String?>(null); private set
+    /** https avatar URL of the signed-in account (null: show the nickname initial). Personal data: never logged. */
+    var avatarUrl by mutableStateOf<String?>(null); private set
+    /** Debug demo only: shows a bundled local picture so the "has avatar" state can be checked without a network. */
+    var demoAvatar by mutableStateOf(false); private set
+    val profileStore = ai.racore.biandan.avatar.ProfileStore(app)
+    val avatars = ai.racore.biandan.avatar.AvatarCache(app)
+    private val profileClient = ai.racore.biandan.network.AccountProfileClient()
+    private var profileFetching = false
     var sync by mutableStateOf(SyncUi()); private set
     var lastSyncAt by mutableStateOf<Long?>(null); private set
     var lastError by mutableStateOf<String?>(null); private set
@@ -79,21 +87,29 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
     private fun switchTo(m: Mode) {
         mode = m
         useReal.value = m == Mode.Real
-        if (m == Mode.Real && account == null) account = "华为账号"
+        if (m == Mode.Real && account == null) {
+            val saved = profileStore.load()
+            account = saved?.displayName ?: "华为账号"
+            avatarUrl = saved?.avatarUrl
+        }
         if (m == Mode.Demo && account == null) account = "演示账号"
-        if (m != Mode.Real && m != Mode.Demo) account = null
+        if (m != Mode.Real && m != Mode.Demo) { account = null; avatarUrl = null }
+        demoAvatar = demoAllowed && m == Mode.Demo && prefs.getBoolean("demoAvatar", false)
         scope.launch { lastSyncAt = withContext(Dispatchers.IO) { db().syncMeta().get(SyncMeta.LAST_SYNC_AT)?.toLongOrNull() } }
     }
     // ---- login ----
     suspend fun submitLogin(input: String) {
         val profile = controller.submit(input) ?: return
         account = profile.displayName
+        avatarUrl = profile.avatarUrl
+        if (profile.displayName != ai.racore.biandan.avatar.ProfileStore.PLACEHOLDER_NAME) profileStore.save(profile)
         prefs.edit().putBoolean("demo", false).apply()
         banner = null
         switchTo(Mode.Real)
         schedule()
         scheduleImports()
         scope.launch { syncNow() }
+        refreshProfile(force = profile.avatarUrl == null)
     }
     fun startDemo() {
         if (!demoAllowed) return
@@ -106,7 +122,7 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
     /** Keeps the cached mirror unless [clear]. */
     fun signOut(clear: Boolean) {
         val wasReal = mode == Mode.Real
-        if (wasReal) provider.signOut()
+        if (wasReal) { provider.signOut(); profileStore.clear(); avatars.clear() }
         prefs.edit().putBoolean("demo", false).apply()
         WorkManager.getInstance(app).cancelUniqueWork(WORK_NAME)
         WorkManager.getInstance(app).cancelUniqueWork(IMPORT_WORK_NAME)
@@ -152,10 +168,36 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
     /** Foreground resume: pull again when the last sync is older than 5 minutes (Swift SyncThrottle idea). */
     fun onResume() {
         if (mode == Mode.SignedOut) return
+        refreshProfile(force = false)
         val last = lastSyncAt
         if (last == null || System.currentTimeMillis() - last > 5 * 60_000L) scope.launch { syncNow() }
         // Foreground catch-up: each import source follows its own period (Swift syncDueImportSources on scenePhase active).
         if (System.currentTimeMillis() - lastImportCheck > 60_000L) scope.launch { syncDueImports() }
+    }
+    /**
+     * Looks up nickname and avatar with the current token (read-only GOpen.User.getInfo) when none is saved, the avatar is
+     * missing, or the last lookup is over a day old. Failures are silent and never touch sign-in or sync.
+     */
+    fun refreshProfile(force: Boolean) {
+        if (mode != Mode.Real || profileFetching) return
+        val saved = profileStore.load()
+        val now = System.currentTimeMillis()
+        if (!force && !ai.racore.biandan.avatar.ProfileStore.needsRefresh(saved, profileStore.checkedAt(), now) && saved?.avatarUrl != null) return
+        if (!force && saved?.avatarUrl == null && now - profileStore.checkedAt() < 10 * 60_000L) return
+        profileFetching = true
+        scope.launch {
+            try {
+                val fetched = withContext(Dispatchers.IO) { profileClient.fetch(provider.accessToken()) }
+                if (fetched != null && mode == Mode.Real) {
+                    profileStore.save(fetched)
+                    account = fetched.displayName
+                    avatarUrl = fetched.avatarUrl
+                } else if (mode == Mode.Real) saved?.let { profileStore.save(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            } finally { profileFetching = false }
+        }
     }
     private fun schedule() {
         val req = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)

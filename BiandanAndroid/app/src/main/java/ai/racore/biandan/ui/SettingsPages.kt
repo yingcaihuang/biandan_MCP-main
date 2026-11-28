@@ -97,7 +97,12 @@ fun SettingsPage(st: AppState, session: Session) {
     PageFrame("设置", onBack = { st.page = Page.None }) {
         GroupTitle("账号与云同步")
         Card {
-            Text(session.account ?: "未登录", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkColor)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ai.racore.biandan.avatar.AccountAvatar(session.account, session.avatarUrl, session.avatars, size = 52.dp,
+                    localRes = if (session.demoAvatar) ai.racore.biandan.R.drawable.demo_avatar else null)
+                Spacer(Modifier.width(12.dp))
+                Text(session.account ?: "未登录", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkColor)
+            }
             Text(if (session.mode == Mode.Demo) "演示模式（本地假数据）" else "华为账号 · 只读同步", color = InkSecondary, fontSize = 14.sp)
             Line("最近同步", fmt(session.lastSyncAt))
             session.lastError?.let { Text("最近错误：$it", color = DangerRed, fontSize = 13.sp) }

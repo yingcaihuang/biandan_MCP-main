@@ -15,6 +15,7 @@ import java.security.SecureRandom
  */
 object OAuthConfig {
     const val AUTHORIZE_URL = "https://oauth-login.cloud.huawei.com/oauth2/v3/authorize"
+    const val USER_INFO_URL = "https://account.cloud.huawei.com/rest.php?nsp_svc=GOpen.User.getInfo"
     const val TOKEN_URL = "https://oauth-login.cloud.huawei.com/oauth2/v3/token"
     const val CLIENT_ID = "5765880207852987515"
     const val REDIRECT_URI = "https://www.biandangroup.com/#/biandan_online"

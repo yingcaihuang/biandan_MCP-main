@@ -16,6 +16,6 @@ object IdToken {
         val name = listOf("display_name", "nickname", "name", "email").firstNotNullOfOrNull { k ->
             claims.string(k)?.takeIf { it.isNotEmpty() }
         } ?: return null
-        return AccountProfile(name, claims.string("picture"))
+        return AccountProfile(name, AccountProfiles.httpsOnly(claims.string("picture")))
     }
 }
