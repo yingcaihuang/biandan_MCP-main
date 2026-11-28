@@ -104,3 +104,24 @@ See "Decisions needed from the user" in `research/login-sync.md` (login option, 
 - 小组件「今日待办」（Glance 1.1.1，`widget/`）：只读当前 Session 所选库（演示库 / 真实镜像）的今日未完成事项，全天在前再按时间；点按打开 MainActivity；快照变化（含同步后）自动刷新；未登录显示提示。不写入，不联网。
 - 未做：悬停高亮、Tab 焦点环、拖拽到分屏窗口；搜索快捷键只切到清单页，不聚焦搜索框；小组件内不能直接勾选完成；折叠屏铰链姿态未适配。
 - 验证：tablet 模拟器 2560×1600（1280×800dp）与手机模拟器；截图 `android-screenshots/m6-tablet/`、`m6-widget/`（演示数据）。
+## M6 / FEAT-009 细节对齐、文档与真机安装
+- 新增：清单/打卡页下拉刷新（同「立即同步」）、`enableOnBackInvokedCallback`、刘海 inset、`rememberSaveable`（搜索词、日历、统计、番茄钟输入）、完成圈等 contentDescription、清单底部留白避开 + 按钮。逐项状态见 `UI_PARITY_CHECKLIST.md`。
+- 截图：`android-screenshots/m6-final/{phone,tablet}`（模拟器，演示数据；手机图用 `wm size 1080x2400` 在平板 AVD 上拍，已 `wm size reset`）。字体 1.5 倍已测并恢复 1.0。
+### 汇总（M6 结束时）
+- 已做：登录与只读同步、真实库打卡去重修复、领域核心移植、Room v1→v3 迁移链、新建/编辑/删除（经 WriteGuard，默认不写云端）、提醒与番茄钟前台服务、智能添加与 AI 设置、导入日程（独立同步周期）与统计、平板自适应壳、Glance 今日待办小组件。
+- 开放点的结论：
+  - 地图：只有 `LocationPicker` 手动输入/列表兜底，AMap 仅留接口（`LOCATION.md`），未接 SDK。
+  - 图表：统计页用 Canvas 自绘，没有引入图表库。
+  - Glance 范围：只读今日待办，不能在小组件内勾选。
+  - 精确闹钟：声明 USE_EXACT_ALARM（13+）与 SCHEDULE_EXACT_ALARM（≤12），未授权时退回非精确闹钟；真机未验证到点误差。
+  - 华为电池优化：只有设置页文字指引（`REAL_DATA_TESTING.md`），无法代码绕过。
+  - APK 大小：调试包 23.2 MB；`material-icons-extended` 未裁剪，原因见检查清单 C。
+  - Room：v1→v2→v3，`MIGRATIONS` 链无破坏性回退；迁移测试在模拟器 instrumented 跑。
+### 未完成 / 已知问题
+- 写入真实云端的回放、真实 CalDAV/订阅、真机系统日历导入均未验证。
+- 日历/四象限无下拉刷新；导入向导与编辑表单输入旋转会丢。
+- AI 决策统计、小组件内勾选、悬停/焦点环、折叠屏铰链未做。
+- 2.0 倍字体未测；Canvas 图表与日历格子无读屏描述。
+- 真实数据下的通知、闹钟、前台服务、小组件需用户在真机逐项确认（见 `REAL_DATA_TESTING.md`）。
+### 新假设
+- 下拉刷新只在清单和打卡页启用；刘海横屏未实测。
