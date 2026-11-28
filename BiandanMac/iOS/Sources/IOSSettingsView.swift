@@ -9,6 +9,9 @@ struct IOSSettingsView: View {
     @State private var confirmSignOut = false
     @State private var testing = false
     @State private var showOpenSettings = false
+    @AppStorage(IOSTimelinePrefs.Page.list.key) private var timelineList = true
+    @AppStorage(IOSTimelinePrefs.Page.calendar.key) private var timelineCalendar = true
+    @AppStorage(IOSTimelinePrefs.Page.quadrant.key) private var timelineQuadrant = true
 
     private enum SubSheet: String, Identifiable {
         case ai, sync, backup
@@ -73,6 +76,15 @@ struct IOSSettingsView: View {
                         }
                         .disabled(testing).opacity(testing ? 0.5 : 1)
                     }
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.timelineList)) { Toggle("", isOn: $timelineList).labelsHidden() }
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.timelineCalendar)) { Toggle("", isOn: $timelineCalendar).labelsHidden() }
+                    IOSSettingsDivider()
+                    IOSSettingsRow(spec: spec(.timelineQuadrant)) { Toggle("", isOn: $timelineQuadrant).labelsHidden() }
+                    Text("时光轴默认在小屏上折叠，点卡片右侧箭头展开。")
+                        .font(.footnote).foregroundStyle(Theme.subtext)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.bottom, 10)
                     if let notice = model.reminderNotice {
                         Text(notice).font(.footnote).foregroundStyle(Theme.subtext)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.bottom, 10)

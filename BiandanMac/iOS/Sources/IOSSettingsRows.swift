@@ -12,6 +12,9 @@ enum IOSSettingsCapability: String, CaseIterable {
     case showCompleted     // showCompletedInList
     case reminders         // remindersEnabled / reminderNotice
     case testNotification  // IOSTestNotification.run
+    case timelineList      // IOSTimelinePrefs.Page.list
+    case timelineCalendar  // IOSTimelinePrefs.Page.calendar
+    case timelineQuadrant  // IOSTimelinePrefs.Page.quadrant
     case appVersion        // Bundle 版本
     case signOut           // signOut(keepCache: true)
 }
@@ -49,6 +52,9 @@ enum IOSSettingsCatalog {
             IOSSettingsRowSpec(capability: .showCompleted, title: "列表里显示已完成", icon: "checkmark.circle.fill", tint: Color(hex: 0x4BD08B)),
             IOSSettingsRowSpec(capability: .reminders, title: "到点通知", icon: "bell.fill", tint: Color(hex: 0xFFB020)),
             IOSSettingsRowSpec(capability: .testNotification, title: "发送测试通知", icon: "bell.badge.fill", tint: .orange),
+            IOSSettingsRowSpec(capability: .timelineList, title: "清单显示时光轴", icon: "chart.line.uptrend.xyaxis", tint: Color(hex: 0x3AA0FF)),
+            IOSSettingsRowSpec(capability: .timelineCalendar, title: "日历显示时光轴", icon: "chart.line.uptrend.xyaxis", tint: Color(hex: 0x4BD08B)),
+            IOSSettingsRowSpec(capability: .timelineQuadrant, title: "四象限显示时光轴", icon: "chart.line.uptrend.xyaxis", tint: Color(hex: 0xA56BFF)),
         ]),
         IOSSettingsGroupSpec(id: "about", title: "关于", rows: [
             IOSSettingsRowSpec(capability: .appVersion, title: "版本", icon: "info.circle.fill", tint: Color(hex: 0x8E5BD6)),

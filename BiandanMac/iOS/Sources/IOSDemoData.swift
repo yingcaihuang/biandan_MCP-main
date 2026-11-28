@@ -34,6 +34,18 @@ enum IOSDemo {
         default: return nil
         }
     }
+    /// BIANDAN_IOS_TIMELINE=today|next7|month 选时光轴范围；_EXPANDED=1|0 展开/折叠；_BUBBLE=1 打开第一个圆点的气泡；_OFF=1 关闭三个页面的时光轴。
+    static var timelineRange: ProgressRange? {
+        switch env["BIANDAN_IOS_TIMELINE"] {
+        case "today": return .today
+        case "next7": return .next7
+        case "month": return .month
+        default: return nil
+        }
+    }
+    static var timelineExpanded: Bool? { env["BIANDAN_IOS_TIMELINE_EXPANDED"].map { $0 == "1" } }
+    static var timelineBubble: Bool { env["BIANDAN_IOS_TIMELINE_BUBBLE"] == "1" }
+    static var timelineOff: Bool { env["BIANDAN_IOS_TIMELINE_OFF"] == "1" }
     static var drawerOpen: Bool { env["BIANDAN_IOS_DRAWER"] == "1" }
 
     private static func record(_ kind: RecordKind, _ id: String, _ attributes: JSONObject) -> RawRecord {
@@ -185,6 +197,10 @@ extension AppModel {
         snapshot = IOSDemo.snapshot(today: today)
         profile = .placeholder
         authState = .signedIn
+        let prefs = IOSTimelinePrefs()
+        for page in IOSTimelinePrefs.Page.allCases { prefs.setShown(page, !IOSDemo.timelineOff) }
+        if let expanded = IOSDemo.timelineExpanded { prefs.setExpanded(expanded) }
+        if let range = IOSDemo.timelineRange { summaryRange = range }
         if IOSDemo.remindersOn {
             remindersEnabled = true
             reminderStatus = .authorized

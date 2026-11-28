@@ -17,6 +17,7 @@ struct IOSListPage: View {
             VStack(spacing: 8) {
                 IOSHeaderBar(title: model.title(for: selection), onMenu: onMenu, onAI: onAI, onAvatar: onAvatar)
                 IOSSearchField(text: $model.searchText)
+                IOSTimelineSlot(page: .list, item: selection)
                 if selection == .conflicts {
                     IOSConflictList()
                 } else {

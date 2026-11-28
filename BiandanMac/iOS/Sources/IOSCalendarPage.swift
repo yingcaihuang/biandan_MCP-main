@@ -27,6 +27,7 @@ struct IOSCalendarPage: View {
         NavigationStack {
             VStack(spacing: 8) {
                 if showsHeader { IOSHeaderBar(title: "日历", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar) }
+                IOSTimelineSlot(page: .calendar, item: .all)
                 controls
                 if scale == .week {
                     weekStrip(all)

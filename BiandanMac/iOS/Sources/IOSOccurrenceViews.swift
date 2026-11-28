@@ -17,7 +17,8 @@ struct IOSOccurrenceList: View {
         @Bindable var model = model
         let items = model.items(for: item)
         let hideListID: String? = { if case .list(let id) = item { return id }; return nil }()
-        Group {
+        VStack(spacing: 0) {
+            IOSTimelineSlot(page: .list, item: item).padding(.vertical, 6)
             if items.isEmpty {
                 ContentUnavailableView("没有待办", systemImage: "checkmark.circle",
                                        description: Text(model.syncStatus.isSyncing ? "正在同步…" : "下拉刷新，或点右上角新建。"))

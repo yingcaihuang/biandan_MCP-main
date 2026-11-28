@@ -15,6 +15,7 @@ struct IOSQuadrantPage: View {
         NavigationStack {
             VStack(spacing: 10) {
                 if showsHeader { IOSHeaderBar(title: "四象限", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar) }
+                IOSTimelineSlot(page: .quadrant, item: .all)
                 HStack {
                     let lunar = LunarCalendar.headerText(for: today)
                     Text(String(format: "%d/%02d/%02d", today.year, today.month, today.day) + (lunar.isEmpty ? "" : " \(lunar)"))

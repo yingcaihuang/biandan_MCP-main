@@ -107,7 +107,10 @@ struct IOSSplitView: View {
                 } else if model.sidebarSelection == .quadrant {
                     IOSQuadrantPage(showsHeader: false)
                 } else if model.sidebarSelection == .conflicts {
-                    IOSConflictList()
+                    VStack(spacing: 0) {
+                        IOSTimelineSlot(page: .list, item: .conflicts).padding(.vertical, 6)
+                        IOSConflictList()
+                    }
                 } else if model.sidebarSelection == .habits {
                     IOSHabitPage(showsHeader: false)
                 } else if model.sidebarSelection == .focus {
@@ -249,6 +252,10 @@ struct IOSTabView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(IOSColors.backgroundBottom)
                 .iosFormSheetSizing()
+        }
+        .onChange(of: model.sidebarSelection) { _, new in
+            // 时光轴里点「冲突」会直接改筛选，要回到清单页才看得到。
+            if new == .conflicts, tab != 0 { tab = 0 }
         }
         .onAppear {
             if model.sidebarSelection == nil || model.sidebarSelection == .quadrant { model.sidebarSelection = .all }
