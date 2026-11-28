@@ -20,9 +20,10 @@ struct IOSPadSidebar: View {
                         .foregroundStyle(IOSDrawerModel.isAlert(item, count: n) ? Theme.overdue : Theme.text)
                         .badge(n)
                         .tag(item)
+                        .hoverEffect(.highlight)
                 }
                 ForEach(Self.extraPages, id: \.item) { page in
-                    Label(page.title, systemImage: page.icon).tag(page.item)
+                    Label(page.title, systemImage: page.icon).tag(page.item).hoverEffect(.highlight)
                 }
             }
             Section("分类") {
@@ -30,6 +31,7 @@ struct IOSPadSidebar: View {
                     Label(list.displayName, systemImage: SidebarItem.list(list.id).systemImage)
                         .badge(IOSDrawerModel.listBadge(list.id3, counts: model.counts))
                         .tag(SidebarItem.list(list.id))
+                        .hoverEffect(.highlight)
                 }
                 Button { showAddList = true } label: {
                     Label("添加待办单", systemImage: "plus.circle")

@@ -90,7 +90,7 @@ struct IOSCalendarPage: View {
                 } else {
                     LazyVGrid(columns: columns, spacing: IOSGridLayout.spacing) {
                         ForEach(dayItems) { item in
-                            IOSOccurrenceRow(item: item).iosOpensDetail(item)
+                            IOSOccurrenceRow(item: item).iosOpensDetail(item).hoverEffect(.highlight)
                         }
                     }
                     .padding(.top, 4)

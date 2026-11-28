@@ -4,7 +4,10 @@ import SwiftUI
 struct IOSPadShell: View {
     @Environment(AppModel.self) private var model
     let mode: IOSLayoutMode
+    @Environment(\.iosShowSettings) private var showSettings
+    @Environment(\.iosShowAI) private var showAI
     @State private var visibility: NavigationSplitViewVisibility
+    @State private var searchPresented = false
 
     init(mode: IOSLayoutMode) {
         self.mode = mode
@@ -18,6 +21,7 @@ struct IOSPadShell: View {
             NavigationStack {
                 page
                     .iosBackground()
+                    .background { shortcutButtons }
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -39,6 +43,40 @@ struct IOSPadShell: View {
         }
     }
 
+    /// 硬件键盘快捷键：隐藏按钮绑定 .keyboardShortcut，映射表见 IOSShortcut。
+    private var shortcutButtons: some View {
+        ZStack {
+            ForEach(IOSShortcut.all, id: \.title) { shortcut in
+                Button(shortcut.title) { perform(shortcut.action) }
+                    .keyboardShortcut(KeyEquivalent(shortcut.key),
+                                      modifiers: shortcut.shift ? [.command, .shift] : .command)
+            }
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+    private func perform(_ action: IOSShortcutAction) {
+        switch action {
+        case .newTask: model.newTaskPreset = model.makeNewTaskPreset()
+        case .smartAdd: showAI()
+        case .settings: showSettings()
+        case .goto(let item): model.sidebarSelection = item
+        case .sync:
+            #if DEBUG
+            if IOSDemo.isEnabled { return }
+            #endif
+            Task { _ = await model.syncNow() }
+        case .search:
+            // 搜索框只在清单页；其它页先回到清单再聚焦。
+            if let sel = model.sidebarSelection, ![.calendar, .quadrant, .habits, .focus].contains(sel) {
+                searchPresented = true
+            } else {
+                model.sidebarSelection = .all
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { searchPresented = true }
+            }
+        }
+    }
     @ViewBuilder private var page: some View {
         let selection = model.sidebarSelection ?? .all
         switch selection {
@@ -51,7 +89,7 @@ struct IOSPadShell: View {
         case .focus:
             IOSFocusPage(showsHeader: false).iosPadChrome(title: "番茄钟")
         default:
-            IOSPadListPage(item: selection).iosPadChrome(title: model.title(for: selection))
+            IOSPadListPage(item: selection, searchPresented: $searchPresented).iosPadChrome(title: model.title(for: selection))
         }
     }
 }
@@ -60,6 +98,7 @@ struct IOSPadShell: View {
 struct IOSPadListPage: View {
     @Environment(AppModel.self) private var model
     let item: SidebarItem
+    @Binding var searchPresented: Bool
     var body: some View {
         @Bindable var model = model
         let hideListID: String? = { if case .list(let id) = item { return id }; return nil }()
@@ -83,6 +122,7 @@ struct IOSPadListPage: View {
                                 ForEach(items) { row in
                                     IOSOccurrenceRow(item: row, hideListID: hideListID)
                                         .iosOpensDetail(row)
+                                        .hoverEffect(.highlight)
                                 }
                             }
                         }
@@ -97,6 +137,6 @@ struct IOSPadListPage: View {
             #endif
             _ = await model.syncNow()
         }
-        .searchable(text: $model.searchText, prompt: "搜索标题、备注")
+        .searchable(text: $model.searchText, isPresented: $searchPresented, prompt: "搜索标题、备注")
     }
 }

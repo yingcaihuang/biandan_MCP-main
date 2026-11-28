@@ -126,6 +126,7 @@ struct IOSQuadrantPage: View {
         .scaleEffect(isTarget ? 1.01 : 1)
         .animation(.snappy(duration: 0.15), value: isTarget)
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .hoverEffect(.highlight, isEnabled: layoutMode.isPad)
         .dropDestination(for: IOSQuadrantDragItem.self) { items, _ in
             drop(items.map(\.text), onto: quadrant)
         } isTargeted: { inside in
