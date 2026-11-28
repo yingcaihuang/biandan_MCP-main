@@ -13,6 +13,9 @@ enum IOSDemo {
     static var initialTab: Int? { env["BIANDAN_IOS_TAB"].flatMap(Int.init).flatMap { (0...4).contains($0) ? $0 : nil } }
     /// BIANDAN_IOS_SHEET=compose|compose-full|detail|list-popover|quadrant-popover|settings|settings-ai：启动时直接打开对应界面。
     static var sheet: String? { env["BIANDAN_IOS_SHEET"] }
+    /// BIANDAN_IOS_CAL=month|year|week 选日历范围；BIANDAN_IOS_CAL_PANEL=1 展开日面板。
+    static var calendarScale: String? { env["BIANDAN_IOS_CAL"] }
+    static var calendarPanelExpanded: Bool { env["BIANDAN_IOS_CAL_PANEL"] == "1" }
     static var drawerOpen: Bool { env["BIANDAN_IOS_DRAWER"] == "1" }
 
     private static func record(_ kind: RecordKind, _ id: String, _ attributes: JSONObject) -> RawRecord {
@@ -98,6 +101,52 @@ enum IOSDemo {
             TaskSpec(id: "d14", title: "给妈妈打电话", list: 3, start: d(1), end: d(1), from: "20:00:00", to: "20:30:00"),
             TaskSpec(id: "d15", title: "更新项目周报", list: 2, start: d(2), end: d(2)),
             TaskSpec(id: "d16", title: "整理本月账单", list: 6, start: d(3), end: d(3)),
+            TaskSpec(id: "d20", title: "晨会", list: 2, start: d(-12), end: d(-12)),
+            TaskSpec(id: "d21", title: "写周报", list: 2, start: d(-9), end: d(-9), from: "10:00:00", to: "10:30:00"),
+            TaskSpec(id: "d22", title: "健身房", list: 5, start: d(-7), end: d(-7), from: "11:00:00", to: "11:30:00"),
+            TaskSpec(id: "d23", title: "超市采购", list: 3, start: d(-6), end: d(-5)),
+            TaskSpec(id: "d24", title: "交水电费", list: 6, start: d(-5), end: d(-5), from: "13:00:00", to: "13:30:00"),
+            TaskSpec(id: "d25", title: "看展", list: 4, start: d(-4), end: d(-4), from: "14:00:00", to: "14:30:00"),
+            TaskSpec(id: "d26", title: "code review", list: 2, start: d(-3), end: d(-3)),
+            TaskSpec(id: "d27", title: "约朋友吃饭", list: 3, start: d(-3), end: d(-3), from: "16:00:00", to: "16:30:00"),
+            TaskSpec(id: "d28", title: "还信用卡", list: 6, start: d(-2), end: d(-2), from: "09:00:00", to: "09:30:00"),
+            TaskSpec(id: "d29", title: "瑜伽课", list: 5, start: d(1), end: d(1)),
+            TaskSpec(id: "d30", title: "整理文档", list: 2, start: d(2), end: d(2), from: "11:00:00", to: "11:30:00"),
+            TaskSpec(id: "d31", title: "追剧", list: 4, start: d(4), end: d(4), from: "12:00:00", to: "12:30:00"),
+            TaskSpec(id: "d32", title: "取快递", list: 3, start: d(5), end: d(5)),
+            TaskSpec(id: "d33", title: "需求评审", list: 2, start: d(5), end: d(5), from: "14:00:00", to: "14:30:00"),
+            TaskSpec(id: "d34", title: "给花浇水", list: 3, start: d(7), end: d(7), from: "15:00:00", to: "15:30:00"),
+            TaskSpec(id: "d35", title: "晨会", list: 2, start: d(7), end: d(7)),
+            TaskSpec(id: "d36", title: "写周报", list: 2, start: d(8), end: d(8), from: "09:00:00", to: "09:30:00"),
+            TaskSpec(id: "d37", title: "健身房", list: 5, start: d(8), end: d(8), from: "10:00:00", to: "10:30:00"),
+            TaskSpec(id: "d38", title: "超市采购", list: 3, start: d(10), end: d(10)),
+            TaskSpec(id: "d39", title: "交水电费", list: 6, start: d(11), end: d(11), from: "12:00:00", to: "12:30:00"),
+            TaskSpec(id: "d40", title: "看展20", list: 4, start: d(12), end: d(12), from: "13:00:00", to: "13:30:00"),
+            TaskSpec(id: "d41", title: "code review21", list: 2, start: d(12), end: d(12)),
+            TaskSpec(id: "d42", title: "约朋友吃饭22", list: 3, start: d(13), end: d(13), from: "15:00:00", to: "15:30:00"),
+            TaskSpec(id: "d43", title: "还信用卡23", list: 6, start: d(14), end: d(14), from: "16:00:00", to: "16:30:00"),
+            TaskSpec(id: "d44", title: "瑜伽课24", list: 5, start: d(15), end: d(15)),
+            TaskSpec(id: "d45", title: "整理文档25", list: 2, start: d(16), end: d(16), from: "10:00:00", to: "10:30:00"),
+            TaskSpec(id: "d46", title: "追剧26", list: 4, start: d(17), end: d(17), from: "11:00:00", to: "11:30:00"),
+            TaskSpec(id: "d47", title: "取快递27", list: 3, start: d(18), end: d(18)),
+            TaskSpec(id: "d48", title: "需求评审28", list: 2, start: d(19), end: d(19), from: "13:00:00", to: "13:30:00"),
+            TaskSpec(id: "d49", title: "给花浇水29", list: 3, start: d(20), end: d(20), from: "14:00:00", to: "14:30:00"),
+            TaskSpec(id: "d50", title: "晨会", list: 2, start: d(-27), end: d(-27)),
+            TaskSpec(id: "d51", title: "健身房", list: 5, start: d(-26), end: d(-26), from: "10:00:00", to: "10:30:00"),
+            TaskSpec(id: "d52", title: "交房租", list: 6, start: d(-26), end: d(-26)),
+            TaskSpec(id: "d53", title: "看电影", list: 4, start: d(-24), end: d(-24), from: "12:00:00", to: "12:30:00"),
+            TaskSpec(id: "d54", title: "买菜", list: 3, start: d(-22), end: d(-22)),
+            TaskSpec(id: "d55", title: "需求评审", list: 2, start: d(-22), end: d(-22), from: "14:00:00", to: "14:30:00"),
+            TaskSpec(id: "d56", title: "还花呗", list: 6, start: d(-22), end: d(-22)),
+            TaskSpec(id: "d57", title: "跑步", list: 5, start: d(-21), end: d(-21), from: "16:00:00", to: "16:30:00"),
+            TaskSpec(id: "d58", title: "晨会", list: 2, start: d(-19), end: d(-19)),
+            TaskSpec(id: "d59", title: "健身房", list: 5, start: d(-18), end: d(-18), from: "10:00:00", to: "10:30:00"),
+            TaskSpec(id: "d60", title: "交房租", list: 6, start: d(-18), end: d(-18)),
+            TaskSpec(id: "d61", title: "看电影", list: 4, start: d(-16), end: d(-16), from: "12:00:00", to: "12:30:00"),
+            TaskSpec(id: "d62", title: "买菜", list: 3, start: d(-15), end: d(-15)),
+            TaskSpec(id: "d63", title: "需求评审", list: 2, start: d(-14), end: d(-14), from: "14:00:00", to: "14:30:00"),
+            TaskSpec(id: "d64", title: "还花呗", list: 6, start: d(-14), end: d(-14)),
+            TaskSpec(id: "d65", title: "跑步", list: 5, start: d(-13), end: d(-13), from: "16:00:00", to: "16:30:00"),
             TaskSpec(id: "d13", title: "季度报税", list: 6, start: d(9), end: d(9), important: true),
         ]
         let pairs = specs.map(records)

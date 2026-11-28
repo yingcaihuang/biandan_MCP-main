@@ -5,12 +5,15 @@ struct IOSCalendarPage: View {
     var onMenu: () -> Void = {}
     var onAI: () -> Void = {}
     var onAvatar: () -> Void = {}
+    var showsHeader = true
     enum Scale: String, CaseIterable { case year = "年", month = "月", week = "周" }
     enum StatusFilter: String, CaseIterable { case all = "全部", pending = "待完成", done = "已完成" }
     @State private var scale: Scale = .week
     @State private var selected: LocalDate = .today()
     @State private var status: StatusFilter = .all
     @State private var importantOnly = false
+    @State private var panelExpanded = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
     private var filterActive: Bool { status != .all || importantOnly }
     /// 与 IOSCalendarView 相同的重叠判断：开始日 ≤ 当天 ≤ 结束日。
     static func covers(_ item: OccurrenceItem, _ day: LocalDate) -> Bool {
@@ -23,41 +26,96 @@ struct IOSCalendarPage: View {
         let dayItems = all.filter { Self.covers($0, selected) }.filter(passes)
         NavigationStack {
             VStack(spacing: 8) {
-                IOSHeaderBar(title: "日历", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar)
+                if showsHeader { IOSHeaderBar(title: "日历", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar) }
                 controls
-                switch scale {
-                case .year: yearList
-                case .month: monthGrid(all)
-                case .week: weekStrip(all)
-                }
-                if scale != .year { dayHeading(count: dayItems.count) }
-                if scale != .year {
-                    List {
-                        if dayItems.isEmpty {
-                            Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext)
-                                .frame(maxWidth: .infinity).padding(.top, 30)
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
+                if scale == .week {
+                    weekStrip(all)
+                    dayHeading(count: dayItems.count)
+                    dayList(dayItems)
+                } else {
+                    GeometryReader { geo in
+                        let expandedHeight = (geo.size.height * 0.42).rounded()
+                        let panelHeight = panelExpanded ? expandedHeight : Self.stripHeight
+                        VStack(spacing: 0) {
+                            Group {
+                                if scale == .month { monthGrid(all.filter(passes)) } else { yearGrid(all.filter(passes), width: geo.size.width) }
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            dayPanel(dayItems)
+                                .frame(height: panelHeight)
                         }
-                        ForEach(dayItems) { item in
-                            IOSOccurrenceRow(item: item)
-                                .iosOpensDetail(item)
-                                .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
-                        }
+                        .animation(.easeInOut(duration: 0.2), value: panelExpanded)
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
-                    .contentMargins(.bottom, 72, for: .scrollContent)
                 }
             }
             .iosBackground()
             .overlay(alignment: .bottomTrailing) {
                 IOSFab { model.newTaskPreset = NewTaskPreset(date: selected) }
                     .padding(.trailing, 20)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, fabBottomPadding)
             }
             .toolbar(.hidden, for: .navigationBar)
+            #if DEBUG
+            .onAppear {
+                guard IOSDemo.isEnabled else { return }
+                if let s = IOSDemo.calendarScale { scale = s == "year" ? .year : (s == "month" ? .month : .week) }
+                if IOSDemo.calendarPanelExpanded { panelExpanded = true }
+            }
+            #endif
         }
+    }
+    static let stripHeight: CGFloat = 44
+    /// 月/年视图下面板收起时，+ 按钮要抬到面板条上方，避免盖住展开箭头。
+    private var fabBottomPadding: CGFloat {
+        scale != .week && !panelExpanded ? Self.stripHeight + 12 : 16
+    }
+    private var isRegular: Bool { sizeClass == .regular }
+    private func selectDay(_ day: LocalDate) {
+        selected = day
+        panelExpanded = true
+    }
+    // MARK: 当天待办列表
+    private func dayList(_ dayItems: [OccurrenceItem]) -> some View {
+        List {
+            if dayItems.isEmpty {
+                Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext)
+                    .frame(maxWidth: .infinity).padding(.top, 30)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            ForEach(dayItems) { item in
+                IOSOccurrenceRow(item: item)
+                    .iosOpensDetail(item)
+                    .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.bottom, 72, for: .scrollContent)
+    }
+    // MARK: 日面板（月/年视图）
+    private func dayPanel(_ dayItems: [OccurrenceItem]) -> some View {
+        VStack(spacing: 0) {
+            Button { panelExpanded.toggle() } label: {
+                HStack(spacing: 6) {
+                    Text("\(selected.month)/\(selected.day) \(LocalDate.weekdayNames[selected.weekday]) · \(dayItems.count) 条")
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
+                    Spacer(minLength: 0)
+                    Image(systemName: panelExpanded ? "chevron.down" : "chevron.up")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.subtext)
+                }
+                .padding(.horizontal, 20)
+                .frame(height: Self.stripHeight)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(panelExpanded ? "收起当天列表" : "展开当天列表")
+            if panelExpanded { dayList(dayItems) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(.ultraThinMaterial)
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18))
+        .shadow(color: .black.opacity(0.06), radius: 6, y: -2)
     }
     private func passes(_ item: OccurrenceItem) -> Bool {
         if importantOnly && !item.task.important { return false }
@@ -159,73 +217,182 @@ struct IOSCalendarPage: View {
         .padding(.horizontal, 16)
     }
     // MARK: 月视图
-    private func monthGrid(_ all: [OccurrenceItem]) -> some View {
+    private func monthGrid(_ items: [OccurrenceItem]) -> some View {
         let first = selected.firstOfMonth
         let lead = floorMod(first.weekday - 1, 7)
         let total = LocalDate.daysIn(year: selected.year, month: selected.month)
         let rows = (lead + total + 6) / 7
-        return VStack(spacing: 6) {
+        let last = first.adding(days: total - 1)
+        let index = IOSCalendarAggregate.index(items, from: first, to: last)
+        return VStack(spacing: 4) {
             HStack {
-                Button { selected = selected.adding(months: -1) } label: { Image(systemName: "chevron.left") }
+                Button { selected = selected.adding(months: -1) } label: { Image(systemName: "chevron.left").frame(width: 36, height: 28) }
                     .accessibilityLabel("上个月")
                 Spacer()
-                Button { selected = selected.adding(months: 1) } label: { Image(systemName: "chevron.right") }
+                Button { selected = selected.adding(months: 1) } label: { Image(systemName: "chevron.right").frame(width: 36, height: 28) }
                     .accessibilityLabel("下个月")
             }
-            .foregroundStyle(Theme.subtext).padding(.horizontal, 8)
+            .foregroundStyle(Theme.subtext)
             HStack(spacing: 0) {
                 ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) {
                     Text(LocalDate.weekdayShortNames[$0]).font(.system(size: 11)).foregroundStyle(Theme.subtext).frame(maxWidth: .infinity)
                 }
             }
+            GeometryReader { geo in
+                let rowH = geo.size.height / CGFloat(rows)
+                VStack(spacing: 0) {
+                    ForEach(0..<rows, id: \.self) { row in
+                        HStack(spacing: 0) {
+                            ForEach(0..<7, id: \.self) { col in
+                                let n = row * 7 + col - lead + 1
+                                if n >= 1 && n <= total, let day = LocalDate(year: selected.year, month: selected.month, day: n) {
+                                    monthCell(day, index[day] ?? [], height: rowH)
+                                } else {
+                                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                                }
+                            }
+                        }
+                        .frame(height: rowH)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+    }
+    private func swatch(_ item: OccurrenceItem) -> Color {
+        model.snapshot.list(item.task.id3)?.swatch ?? Theme.subtext
+    }
+    private func monthCell(_ day: LocalDate, _ items: [OccurrenceItem], height: CGFloat) -> some View {
+        let isSel = day == selected
+        let isToday = day == model.today
+        let limit = IOSCalendarAggregate.titleLimit(cellHeight: height, regular: isRegular)
+        let bars = items.count <= limit ? items.count : max(limit - 1, 0)
+        let parts = IOSCalendarAggregate.split(items, limit: bars)
+        let showLunar = height >= 96
+        return Button { selectDay(day) } label: {
+            VStack(spacing: 2) {
+                HStack(spacing: 3) {
+                    Text("\(day.day)")
+                        .font(.system(size: 13, weight: isSel || isToday ? .bold : .medium))
+                        .foregroundStyle(isSel ? .white : (isToday ? IOSColors.selectedOrange : Theme.text))
+                        .frame(width: 22, height: 22)
+                        .background(isSel ? IOSColors.selectedOrange : Color.clear, in: Circle())
+                    if showLunar {
+                        Text(Self.lunarText(day)).font(.system(size: 9)).foregroundStyle(Theme.subtext).lineLimit(1)
+                    }
+                }
+                ForEach(parts.shown) { item in
+                    let done = item.status != .pending
+                    Text(item.task.taskTitle)
+                        .font(.system(size: 9.5)).lineLimit(1)
+                        .foregroundStyle(done ? Theme.subtext : Theme.text)
+                        .padding(.horizontal, 3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: 13)
+                        .background(swatch(item).opacity(done ? 0.10 : 0.28), in: RoundedRectangle(cornerRadius: 3))
+                        .opacity(done ? 0.7 : 1)
+                }
+                if parts.more > 0 {
+                    Text(bars == 0 ? "\(parts.more)" : "+\(parts.more)")
+                        .font(.system(size: 9.5, weight: .medium)).foregroundStyle(Theme.subtext)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(isSel ? IOSColors.selectedOrange.opacity(0.08) : Color.clear)
+            .overlay(alignment: .top) { Rectangle().fill(Color.black.opacity(0.06)).frame(height: 0.5) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(day.month)月\(day.day)日，\(items.count) 条待办")
+    }
+    // MARK: 年视图
+    private func yearGrid(_ items: [OccurrenceItem], width: CGFloat) -> some View {
+        let year = selected.year
+        let cols = width >= 600 ? 4 : 3
+        let first = LocalDate(year: year, month: 1, day: 1) ?? selected.firstOfMonth
+        let last = LocalDate(year: year, month: 12, day: 31) ?? first
+        let index = IOSCalendarAggregate.index(items, from: first, to: last)
+        return VStack(spacing: 4) {
+            HStack {
+                Button { selected = selected.adding(months: -12) } label: { Image(systemName: "chevron.left").frame(width: 36, height: 28) }
+                    .accessibilityLabel("上一年")
+                Spacer()
+                Text("\(String(year))年").font(.system(size: 17, weight: .semibold))
+                Spacer()
+                Button { selected = selected.adding(months: 12) } label: { Image(systemName: "chevron.right").frame(width: 36, height: 28) }
+                    .accessibilityLabel("下一年")
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 8)
+            GeometryReader { geo in
+                let rows = 12 / cols
+                let cellH = max(112, geo.size.height / CGFloat(rows))
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(0..<rows, id: \.self) { r in
+                            HStack(alignment: .top, spacing: 8) {
+                                ForEach(0..<cols, id: \.self) { c in
+                                    miniMonth(year: year, month: r * cols + c + 1, index: index)
+                                        .frame(maxWidth: .infinity)
+                                }
+                            }
+                            .frame(height: cellH, alignment: .top)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                }
+            }
+        }
+    }
+    private func miniMonth(year: Int, month: Int, index: [LocalDate: [OccurrenceItem]]) -> some View {
+        let first = LocalDate(year: year, month: month, day: 1) ?? selected
+        let lead = floorMod(first.weekday - 1, 7)
+        let total = LocalDate.daysIn(year: year, month: month)
+        let rows = (lead + total + 6) / 7
+        return VStack(spacing: 2) {
+            Button {
+                selected = first
+                scale = .month
+            } label: {
+                Text("\(month)月").font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(month == model.today.month && year == model.today.year ? IOSColors.selectedOrange : Theme.text)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 2)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(month)月，切换到月视图")
             ForEach(0..<rows, id: \.self) { row in
                 HStack(spacing: 0) {
                     ForEach(0..<7, id: \.self) { col in
                         let n = row * 7 + col - lead + 1
-                        if n >= 1 && n <= total, let day = LocalDate(year: selected.year, month: selected.month, day: n) {
-                            dayCell(day, all, showWeekday: false)
+                        if n >= 1 && n <= total, let day = LocalDate(year: year, month: month, day: n) {
+                            miniDay(day, count: index[day]?.count ?? 0)
                         } else {
-                            Color.clear.frame(maxWidth: .infinity, minHeight: 1)
+                            Color.clear.frame(maxWidth: .infinity, minHeight: 15)
                         }
                     }
                 }
             }
         }
-        .padding(10)
-        .iosGlassCard()
-        .padding(.horizontal, 16)
     }
-    // MARK: 年视图
-    private var yearList: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                HStack {
-                    Button { selected = selected.adding(months: -12) } label: { Image(systemName: "chevron.left") }
-                        .accessibilityLabel("上一年")
-                    Spacer()
-                    Text("\(String(selected.year))年").font(.system(size: 17, weight: .semibold))
-                    Spacer()
-                    Button { selected = selected.adding(months: 12) } label: { Image(systemName: "chevron.right") }
-                        .accessibilityLabel("下一年")
-                }
-                .padding(.horizontal, 20)
-                ForEach(1...12, id: \.self) { m in
-                    Button {
-                        selected = LocalDate(year: selected.year, month: m, day: 1) ?? selected
-                        scale = .month
-                    } label: {
-                        HStack {
-                            Text("\(m)月").font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.text)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(Theme.subtext)
-                        }
-                        .padding(14).iosGlassCard()
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16).padding(.bottom, 16)
+    private func miniDay(_ day: LocalDate, count: Int) -> some View {
+        let level = IOSCalendarAggregate.heat(count)
+        let tint = [0.0, 0.2, 0.42, 0.75][level]
+        let isSel = day == selected
+        let isToday = day == model.today
+        return Button { selectDay(day) } label: {
+            Text("\(day.day)")
+                .font(.system(size: 9, weight: isToday || isSel ? .bold : .regular))
+                .foregroundStyle(level == 3 ? Color.white : (isToday ? IOSColors.selectedOrange : Theme.text))
+                .frame(maxWidth: 15, minHeight: 15, maxHeight: 15)
+                .background(IOSColors.selectedOrange.opacity(tint), in: Circle())
+                .overlay(Circle().stroke(IOSColors.selectedOrange, lineWidth: isSel ? 1.5 : 0))
+                .frame(maxWidth: .infinity, minHeight: 15)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(day.month)月\(day.day)日，\(count) 条待办")
     }
     private func dayHeading(count: Int) -> some View {
         let lunar = LunarCalendar.headerText(for: selected)

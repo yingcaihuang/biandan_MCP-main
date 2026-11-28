@@ -100,7 +100,7 @@ struct IOSSplitView: View {
         } content: {
             Group {
                 if model.sidebarSelection == .calendar {
-                    IOSCalendarView()
+                    IOSCalendarPage(showsHeader: false)
                 } else if model.sidebarSelection == .quadrant {
                     IOSQuadrantPage(showsHeader: false)
                 } else if model.sidebarSelection == .habits {

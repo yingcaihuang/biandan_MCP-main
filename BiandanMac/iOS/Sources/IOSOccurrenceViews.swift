@@ -73,39 +73,8 @@ enum IOSFormat {
 /// 旧名称，保留给既有调用。详情编辑见 `IOSTaskDetailView`。
 typealias IOSOccurrenceDetail = IOSTaskDetailView
 
-/// 日历：月份切换 + 当天的待办。
-struct IOSCalendarView: View {
-    @Environment(AppModel.self) private var model
-    @State private var day = Date()
-
-    var body: some View {
-        let local = Self.localDate(day)
-        let all = model.items(for: .calendar)
-        let dayItems = all.filter { item in
-            guard let s = item.occurrence.startDate else { return false }
-            let e = item.occurrence.endDate ?? s
-            return s <= local && local <= e
-        }
-        List {
-            Section {
-                DatePicker("日期", selection: $day, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .listRowInsets(EdgeInsets())
-            }
-            Section("\(local) 的待办（\(dayItems.count)）") {
-                ForEach(dayItems) { row in
-                    IOSOccurrenceRow(item: row).iosOpensDetail(row)
-                }
-            }
-        }
-        .navigationTitle("日历")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { model.newTaskPreset = model.makeNewTaskPreset() } label: { Label("新建任务", systemImage: "plus") }
-            }
-        }
-    }
-
+/// 日历日期转换（日历页本身见 IOSCalendarPage）。
+enum IOSCalendarView {
     static func localDate(_ date: Date) -> LocalDate {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return LocalDate(year: c.year ?? 1970, month: c.month ?? 1, day: c.day ?? 1) ?? .today()
