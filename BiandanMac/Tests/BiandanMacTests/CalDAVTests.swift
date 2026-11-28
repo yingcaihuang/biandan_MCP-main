@@ -118,7 +118,7 @@ final class CalDAVTests: XCTestCase {
 
     func testImportIntervalTitles() {
         XCTAssertEqual(AppModel.importSyncChoices.map(AppModel.importIntervalTitle),
-                       ["5 分钟", "15 分钟", "30 分钟", "1 小时", "3 小时", "仅手动"])
+                       ["仅手动", "15 分钟", "30 分钟", "1 小时", "3 小时", "6 小时", "每天"])
         XCTAssertTrue(AppModel.importSyncChoices.contains(AppModel.defaultImportSyncMinutes))
     }
 }
