@@ -60,6 +60,20 @@ struct IOSRowActionBar: View {
                       tint: item.task.collected ? IOSColors.selectedOrange : Theme.subtext)
             }
             .accessibilityLabel(IOSQuickActionRules.starTitle(item))
+            Menu {
+                ForEach(Quadrant.allCases, id: \.self) { quadrant in
+                    Button {
+                        if let action = IOSQuickActionRules.quadrantChoice(item, selecting: quadrant) { run(action) }
+                    } label: {
+                        Label(quadrant.title,
+                              systemImage: quadrant == item.task.quadrant ? "checkmark.circle.fill" : "circle.fill")
+                    }
+                    .tint(quadrant.tint)
+                }
+            } label: {
+                glyph("square.grid.2x2.fill", tint: item.task.quadrant.tint)
+            }
+            .accessibilityLabel(IOSQuickActionRules.quadrantAccessibilityLabel(item))
             Button { showPanel() } label: {
                 glyph("ellipsis", tint: Theme.subtext)
             }
@@ -341,13 +355,9 @@ enum IOSQuickActionMode {
     case full
     /// 四象限里的窄行：长按留给拖动，不挂长按菜单；快捷操作靠行尾的「…」按钮打开面板。
     case longPressOnly
-    /// 宽屏卡片网格：行内图标 + 长按菜单 + 面板，没有左右滑（滑动只在 List 里生效）。
-    case noSwipe
 
     /// 是否挂 swipeActions。
     var usesSwipeActions: Bool { self == .full }
-    /// 是否挂长按菜单（contextMenu）。
-    var usesContextMenu: Bool { self == .noSwipe }
 }
 
 extension View {
@@ -387,18 +397,9 @@ private struct IOSQuickActionsModifier: ViewModifier {
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     ForEach(IOSQuickActionRules.swipeTrailing(item), id: \.self) { swipeButton($0) }
                 }
-        } else if mode == .longPressOnly {
+        } else {
             // 四象限要拖动换象限：按住直接开始拖动，不能再挂 contextMenu（会先弹菜单，拖不起来）。
             base
-        } else {
-            base.contextMenu {
-                Button { showPanel = true } label: { Label("更多操作…", systemImage: "ellipsis.circle") }
-                ForEach(IOSQuickActionRules.availableStatusActions(item), id: \.self) { action in
-                    Button { run(action) } label: { Label(title(action), systemImage: icon(action)) }
-                }
-                Button { run(.toggleStar) } label: { Label(title(.toggleStar), systemImage: icon(.toggleStar)) }
-                Button(role: .destructive) { run(.delete) } label: { Label("删除", systemImage: "trash") }
-            }
         }
     }
 

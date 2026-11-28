@@ -23,8 +23,23 @@ enum IOSSwipeButton: Hashable {
     case more
 }
 
+/// 行内按钮条上的图标，从左到右。
+enum IOSInlineAction: Hashable {
+    case reschedule, list, star, quadrant, more
+}
 /// 快捷操作的可用性与文案。纯函数，便于单测。
 enum IOSQuickActionRules {
+    /// 行内图标顺序：改期、移到分类、收藏、移到象限、更多。
+    static let inlineActions: [IOSInlineAction] = [.reschedule, .list, .star, .quadrant, .more]
+    /// 行内「移到象限」菜单选中某象限时要执行的动作；选当前象限不动作。
+    static func quadrantChoice(_ item: OccurrenceItem, selecting quadrant: Quadrant) -> IOSQuickAction? {
+        quadrant == item.task.quadrant ? nil : .quadrant(quadrant)
+    }
+    /// 行内「移到象限」图标的无障碍标签，带当前象限。
+    static func quadrantAccessibilityLabel(_ item: OccurrenceItem) -> String {
+        "移到象限：" + item.task.quadrant.title
+    }
+
     /// 状态相关的主操作：待完成 → 完成 + 放弃；已完成 → 撤销完成；已放弃 → 恢复。
     static func availableStatusActions(_ item: OccurrenceItem) -> [IOSQuickAction] {
         switch item.status {

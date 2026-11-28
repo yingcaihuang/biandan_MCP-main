@@ -81,26 +81,11 @@ struct IOSCalendarPage: View {
         panelOverride = true
     }
     // MARK: 当天待办列表
-    @ViewBuilder private func dayList(_ dayItems: [OccurrenceItem]) -> some View {
-        if layoutMode.isPad {
-            IOSCardGrid { columns in
-                if dayItems.isEmpty {
-                    Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext)
-                        .frame(maxWidth: .infinity).padding(.top, 30)
-                } else {
-                    LazyVGrid(columns: columns, spacing: IOSGridLayout.spacing) {
-                        ForEach(dayItems) { item in
-                            IOSOccurrenceRow(item: item).iosOpensDetail(item).hoverEffect(.highlight)
-                        }
-                    }
-                    .padding(.top, 4)
-                }
-            }
-        } else {
-            phoneDayList(dayItems)
-        }
+    /// iPhone 与 iPad 都是一行一张卡片的单列 List；iPad 宽屏下居中并限制最大宽度。
+    private func dayList(_ dayItems: [OccurrenceItem]) -> some View {
+        singleColumnDayList(dayItems).iosPadListWidth()
     }
-    private func phoneDayList(_ dayItems: [OccurrenceItem]) -> some View {
+    private func singleColumnDayList(_ dayItems: [OccurrenceItem]) -> some View {
         List {
             if dayItems.isEmpty {
                 Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext)

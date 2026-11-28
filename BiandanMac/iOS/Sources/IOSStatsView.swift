@@ -35,7 +35,7 @@ struct IOSStatsView: View {
                     }
                 }
                 .frame(maxWidth: 900)
-                .padding(.horizontal, IOSGridLayout.margin).padding(.bottom, 28)
+                .padding(.horizontal, IOSPadListLayout.margin).padding(.bottom, 28)
                 .frame(maxWidth: .infinity)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

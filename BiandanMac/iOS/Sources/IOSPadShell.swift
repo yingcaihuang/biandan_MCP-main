@@ -94,7 +94,7 @@ struct IOSPadShell: View {
     }
 }
 
-/// 清单页：多列卡片网格（竖屏约 2 列、横屏约 3 列），时光轴放在网格上方整行。
+/// 清单页：一行一张卡片的单列 List（与 iPhone 一致，支持左右滑），宽屏下居中并限制最大宽度。
 struct IOSPadListPage: View {
     @Environment(AppModel.self) private var model
     let item: SidebarItem
@@ -108,27 +108,33 @@ struct IOSPadListPage: View {
                     IOSTimelineSlot(page: .list, item: item).padding(.vertical, 6)
                     IOSConflictList()
                 }
+                .iosPadListWidth()
             } else {
                 let items = model.items(for: item)
-                IOSCardGrid { columns in
-                    VStack(spacing: 12) {
-                        IOSTimelineSlot(page: .list, item: item)
+                VStack(spacing: 6) {
+                    IOSTimelineSlot(page: .list, item: item)
+                    List {
                         if items.isEmpty {
                             ContentUnavailableView("没有待办", systemImage: "checkmark.circle",
                                                    description: Text(model.syncStatus.isSyncing ? "正在同步…" : "下拉刷新，或点右上角新建。"))
                                 .padding(.top, 40)
-                        } else {
-                            LazyVGrid(columns: columns, spacing: IOSGridLayout.spacing) {
-                                ForEach(items) { row in
-                                    IOSOccurrenceRow(item: row, hideListID: hideListID)
-                                        .iosOpensDetail(row)
-                                        .hoverEffect(.highlight)
-                                }
-                            }
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                        }
+                        ForEach(items) { row in
+                            IOSOccurrenceRow(item: row, hideListID: hideListID)
+                                .iosOpensDetail(row)
+                                .hoverEffect(.highlight)
+                                .listRowInsets(EdgeInsets(top: 5, leading: IOSPadListLayout.margin,
+                                                          bottom: 5, trailing: IOSPadListLayout.margin))
                         }
                     }
-                    .padding(.top, 6)
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .contentMargins(.bottom, 16, for: .scrollContent)
                 }
+                .padding(.top, 6)
+                .iosPadListWidth()
             }
         }
         .refreshable {

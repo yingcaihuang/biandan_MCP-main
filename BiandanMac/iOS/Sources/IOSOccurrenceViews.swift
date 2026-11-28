@@ -2,7 +2,6 @@ import SwiftUI
 
 struct IOSOccurrenceRow: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.iosLayoutMode) private var layoutMode
     let item: OccurrenceItem
     /// 当前正在看的清单 id；该清单内的待办不再重复显示分类标签。
     var hideListID: String?
@@ -15,7 +14,7 @@ struct IOSOccurrenceRow: View {
                     wideFocus: true) {
             Task { await model.toggleCompletion(item) }
         }
-        .iosQuickActions(item, mode: layoutMode.isPad ? .noSwipe : .full)
+        .iosQuickActions(item)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
     }
@@ -42,40 +41,11 @@ enum IOSCalendarView {
 /// 日程冲突：近 30 天时间重叠的日程，按日期分组；点任务打开详情。
 struct IOSConflictList: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.iosLayoutMode) private var layoutMode
     var body: some View {
         let groups = model.scheduleConflicts
         if groups.isEmpty {
             ContentUnavailableView("近 30 天没有日程冲突", systemImage: "checkmark.seal",
                                    description: Text("待完成的定时日程时间段有交叉时，会在这里列出"))
-        } else if layoutMode.isPad {
-            IOSCardGrid { columns in
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(groups) { group in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label {
-                                Text(verbatim: ScheduleConflicts.dayText(group.day, today: model.today)
-                                     + " · " + ScheduleConflicts.rangeText(group.start, group.end))
-                            } icon: {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                            }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.overdue)
-                            LazyVGrid(columns: columns, spacing: IOSGridLayout.spacing) {
-                                ForEach(group.slots, id: \.item.id) { slot in
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(verbatim: ScheduleConflicts.rangeText(slot.start, slot.end))
-                                            .font(.footnote.weight(.semibold)).monospacedDigit()
-                                            .foregroundStyle(Theme.overdue)
-                                        IOSOccurrenceRow(item: slot.item, hideListID: nil)
-                                    }
-                                    .iosOpensDetail(slot.item)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         } else {
             List {
                 ForEach(groups) { group in

@@ -162,13 +162,21 @@ final class IOSQuickActionTests: XCTestCase {
         XCTAssertEqual(model.deleteRequest?.id, target.id)
     }
 
+    func testInlineActionOrder() {
+        XCTAssertEqual(IOSQuickActionRules.inlineActions, [.reschedule, .list, .star, .quadrant, .more])
+    }
+    func testInlineQuadrantChoiceAndLabel() throws {
+        let model = demoModel()
+        let target = try item(model, task: "d1")
+        let current = target.task.quadrant
+        XCTAssertNil(IOSQuickActionRules.quadrantChoice(target, selecting: current))
+        let other = try XCTUnwrap(Quadrant.allCases.first { $0 != current })
+        XCTAssertEqual(IOSQuickActionRules.quadrantChoice(target, selecting: other), .quadrant(other))
+        XCTAssertEqual(IOSQuickActionRules.quadrantAccessibilityLabel(target), "移到象限：" + current.title)
+    }
     func testQuickActionModeRules() {
         XCTAssertTrue(IOSQuickActionMode.full.usesSwipeActions)
-        XCTAssertFalse(IOSQuickActionMode.full.usesContextMenu)
-        XCTAssertFalse(IOSQuickActionMode.noSwipe.usesSwipeActions)
-        XCTAssertTrue(IOSQuickActionMode.noSwipe.usesContextMenu)
         XCTAssertFalse(IOSQuickActionMode.longPressOnly.usesSwipeActions)
-        XCTAssertFalse(IOSQuickActionMode.longPressOnly.usesContextMenu, "四象限不能挂长按菜单，会与拖动冲突")
     }
 }
 #endif
