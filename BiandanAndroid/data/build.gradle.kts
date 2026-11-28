@@ -13,10 +13,12 @@ android {
     }
 }
 kotlin { jvmToolchain(21) }
+
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
-    implementation(project(":core"))
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
+    api(project(":core"))
+    api(libs.room.runtime)
+    api(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
     implementation(libs.work.runtime.ktx)
