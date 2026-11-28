@@ -296,7 +296,7 @@ data class AiTokenUsage(val prompt: Int = 0, val completion: Int = 0, val cacheH
 /** The useful part of a chat completion: text, whether the output was cut off, token usage. */
 class AiCompletion(val content: String, val truncated: Boolean, val usage: AiTokenUsage)
 
-class AiExtractionResult(val candidates: List<ScheduleCandidate>, val note: String?)
+class AiExtractionResult(val candidates: List<ScheduleCandidate>, val note: String?, val usage: AiTokenUsage = AiTokenUsage(), val inputCharacters: Int = 0)
 
 /** Swift: AIScheduleExtractor (prompt, request body, reply parsing, status text). */
 object AiScheduleExtractor {
@@ -478,7 +478,7 @@ object AiScheduleExtractor {
         val notes = ArrayList<String>()
         if (built.truncated) notes += "文字较长，只识别了最后一部分"
         if (completion.truncated) notes += "AI 输出过长被截断，可能漏掉了部分日程"
-        return AiExtractionResult(found, notes.joinToString("；").ifEmpty { null })
+        return AiExtractionResult(found, notes.joinToString("；").ifEmpty { null }, completion.usage, built.text.length)
     }
 }
 
