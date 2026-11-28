@@ -24,15 +24,11 @@ struct IOSListPage: View {
                                 .padding(.top, 60)
                         }
                         ForEach(items) { item in
-                            NavigationLink {
-                                IOSOccurrenceDetail(item: item)
-                            } label: {
-                                IOSTodoCard(item: item, today: model.today,
-                                            color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange) {
-                                    Task { await model.toggleCompletion(item) }
-                                }
+                            IOSTodoCard(item: item, today: model.today,
+                                        color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange) {
+                                Task { await model.toggleCompletion(item) }
                             }
-                            .buttonStyle(.plain)
+                            .iosOpensDetail(item)
                         }
                     }
                     .padding(.horizontal, 16)

@@ -83,8 +83,7 @@ struct IOSQuadrantPage: View {
                 ScrollView {
                     LazyVStack(spacing: 6) {
                         ForEach(items) { item in
-                            NavigationLink { IOSOccurrenceDetail(item: item) } label: { row(item, quadrant) }
-                                .buttonStyle(.plain)
+                            row(item, quadrant).iosOpensDetail(item)
                         }
                     }
                     .padding(.horizontal, 8).padding(.bottom, 8)

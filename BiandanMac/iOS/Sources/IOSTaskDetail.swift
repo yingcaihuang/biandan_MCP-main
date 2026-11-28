@@ -1,0 +1,320 @@
+import SwiftUI
+
+// MARK: - 打开详情
+
+private struct IOSOpenDetailKey: EnvironmentKey {
+    static let defaultValue: (OccurrenceItem) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    /// 点待办行时打开详情。iPhone 由 `IOSTabView` 以全屏弹出；iPad 由 `IOSSplitView` 选中并显示在详情栏。
+    var iosOpenDetail: (OccurrenceItem) -> Void {
+        get { self[IOSOpenDetailKey.self] }
+        set { self[IOSOpenDetailKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// 点整行打开详情（行内的完成圆圈等按钮仍然优先响应）。
+    func iosOpensDetail(_ item: OccurrenceItem) -> some View { modifier(IOSOpensDetail(item: item)) }
+}
+
+private struct IOSOpensDetail: ViewModifier {
+    @Environment(\.iosOpenDetail) private var open
+    let item: OccurrenceItem
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .onTapGesture { open(item) }
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
+// MARK: - 详情编辑
+
+/// 待办详情：编辑标题、清单、四象限、收藏、提醒、子任务、时间 / 重复、地点和备注，点「保存」一次写入。
+struct IOSTaskDetailView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.iosTaskWriter) private var makeWriter
+    let item: OccurrenceItem
+    /// iPad 详情栏内嵌：收起 = 取消选中。
+    var inline = false
+    @State private var base: IOSTaskDraft
+    @State private var draft: IOSTaskDraft
+    @State private var saving = false
+    @State private var confirmDiscard = false
+    @State private var showList = false
+    @State private var showQuadrant = false
+    @State private var subtasksOpen = false
+    @State private var timeOpen = false
+    @State private var locationOpen = false
+    @State private var remarkOpen = false
+
+    init(item: OccurrenceItem, inline: Bool = false) {
+        self.item = item
+        self.inline = inline
+        let initial = IOSTaskDraft(item: item)
+        _base = State(initialValue: initial)
+        _draft = State(initialValue: initial)
+        let launch = IOSLaunchSheet.current
+        _subtasksOpen = State(initialValue: launch == "detail" && !initial.subtasks.isEmpty)
+        _timeOpen = State(initialValue: launch == "detail")
+    }
+
+    private var current: OccurrenceItem { model.snapshot.item(occurrenceID: item.id) ?? item }
+    private var dirty: Bool { draft != base }
+    private var canSave: Bool { dirty && !draft.trimmedTitle.isEmpty && !saving }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    statusTag
+                    TextField("待办标题", text: $draft.title, axis: .vertical)
+                        .font(.system(size: 22, weight: .semibold))
+                        .lineLimit(1...4)
+                    chipRow
+                    Divider()
+                    rows
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 32)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .padding(.top, 8)
+        .background(Theme.background.ignoresSafeArea())
+        .iosOperationAlert()
+        .confirmationDialog("有未保存的修改", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("放弃修改", role: .destructive) { close() }
+            Button("继续编辑", role: .cancel) {}
+        }
+        .task {
+            switch IOSLaunchSheet.current {
+            case "list-popover": try? await Task.sleep(for: .milliseconds(700)); showList = true
+            case "quadrant-popover": try? await Task.sleep(for: .milliseconds(700)); showQuadrant = true
+            default: break
+            }
+        }
+    }
+
+    // MARK: 顶栏
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Button {
+                if dirty { confirmDiscard = true } else { close() }
+            } label: {
+                Label("收起", systemImage: inline ? "xmark" : "chevron.down")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Menu {
+                Button(current.status == .pending ? "标记完成" : "恢复为待办",
+                       systemImage: current.status == .pending ? "checkmark.circle" : "arrow.uturn.backward") {
+                    Task { await model.toggleCompletion(current) }
+                }
+                if current.status == .pending {
+                    Button("放弃本次", systemImage: "forward.end") { Task { await model.abandon(current) } }
+                }
+                Button("删除…", systemImage: "trash", role: .destructive) { requestDelete() }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 36, height: 36)
+                    .background(Color.primary.opacity(0.06), in: Circle())
+            }
+            .accessibilityLabel("更多")
+            Button(action: save) {
+                Text(saving ? "保存中" : "保存")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .frame(height: 36)
+                    .background(canSave ? IOSColors.selectedOrange : Color.gray.opacity(0.4), in: Capsule())
+            }
+            .disabled(!canSave)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+    }
+
+    @ViewBuilder private var statusTag: some View {
+        switch current.status {
+        case .pending: EmptyView()
+        case .completed: Text("已完成").font(.footnote.weight(.semibold)).foregroundStyle(IOSColors.selectedOrange)
+        case .abandoned: Text("已放弃").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: 胶囊
+
+    private var chipRow: some View {
+        HStack(spacing: 8) {
+            Button { showList = true } label: {
+                let list = model.snapshot.list(draft.listID)
+                IOSChip(icon: "folder.fill", title: list?.displayName ?? "未分类", tint: list?.swatch ?? .secondary)
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showList) {
+                IOSListPopover(lists: model.snapshot.lists, selection: $draft.listID) { showList = false }
+            }
+            Button { showQuadrant = true } label: {
+                IOSChip(icon: "square.grid.2x2.fill", tint: draft.quadrant.tint, active: draft.quadrant != .neither)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("四象限：\(draft.quadrant.title)")
+            .popover(isPresented: $showQuadrant) {
+                IOSQuadrantPopover(quadrant: $draft.quadrant)
+            }
+            Button { draft.collected.toggle() } label: {
+                IOSChip(icon: draft.collected ? "star.fill" : "star", active: draft.collected)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(draft.collected ? "取消收藏" : "收藏")
+            Spacer(minLength: 4)
+            IOSReminderMenu(draft: $draft)
+        }
+    }
+
+    // MARK: 展开行
+
+    private var rows: some View {
+        let done = current.progress.completedSubtaskIndices
+        return VStack(spacing: 0) {
+            IOSExpandRow(icon: "checklist", title: "子任务",
+                         value: draft.subtasks.isEmpty ? nil : "\(current.progress.completedCount)/\(draft.cleanSubtasks.count)",
+                         expanded: $subtasksOpen) {
+                subtaskList(done: done)
+            }
+            Divider()
+            IOSExpandRow(icon: "clock", title: "时间", value: IOSScheduleEditor.summary(draft, today: model.today),
+                         expanded: $timeOpen) {
+                IOSScheduleEditor(draft: $draft, today: model.today, lockedRepeating: item.task.isRepeating)
+                if item.task.isRepeating {
+                    Text("重复待办改日期只影响本次；改重复规则从今天起生效。").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Divider()
+            IOSExpandRow(icon: "mappin.and.ellipse", title: "地点", value: draft.hasLocation ? draft.locationName : "无地点",
+                         expanded: $locationOpen) {
+                IOSLocationRow(draft: $draft)
+            }
+            Divider()
+            IOSExpandRow(icon: "text.alignleft", title: "备注", value: draft.remark.isEmpty ? nil : draft.remark,
+                         expanded: $remarkOpen) {
+                TextField("添加备注", text: $draft.remark, axis: .vertical)
+                    .font(.system(size: 16))
+                    .lineLimit(3...10)
+            }
+            let attachments = item.task.content.attachments
+            if !attachments.isEmpty {
+                Divider()
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "paperclip").frame(width: 22).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("附件（只读）").foregroundStyle(.primary)
+                        ForEach(attachments, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                    Spacer()
+                }
+                .font(.system(size: 16))
+                .padding(.vertical, 12)
+            }
+        }
+    }
+
+    /// 已保存的子任务可以直接勾选（立即生效）；有未保存的子任务改动时先保存再勾选。
+    private func subtaskList(done: [Int]) -> some View {
+        let unchanged = draft.subtasks == base.subtasks
+        return VStack(alignment: .leading, spacing: 8) {
+            ForEach(draft.subtasks.indices, id: \.self) { index in
+                let checked = done.contains(index)
+                HStack(spacing: 8) {
+                    Button {
+                        Task { await model.setSubtask(current, index: index, checked: !checked) }
+                    } label: {
+                        Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(checked ? IOSColors.selectedOrange : Color.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!unchanged)
+                    .accessibilityLabel(checked ? "取消勾选" : "勾选")
+                    TextField("子任务", text: Binding(get: { draft.subtasks.indices.contains(index) ? draft.subtasks[index] : "" },
+                                                    set: { if draft.subtasks.indices.contains(index) { draft.subtasks[index] = $0 } }))
+                    Button { draft.subtasks.remove(at: index) } label: {
+                        Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("删除子任务")
+                }
+            }
+            IOSSubtaskAdder(subtasks: $draft.subtasks)
+            if !unchanged && !draft.subtasks.isEmpty {
+                Text("保存后才能勾选新增或改过的子任务。").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .font(.system(size: 16))
+    }
+
+    // MARK: 动作
+
+    private func close() {
+        if inline { model.selectedOccurrenceID = nil } else { dismiss() }
+    }
+
+    private func save() {
+        guard canSave else { return }
+        saving = true
+        Task {
+            let ok = await makeWriter(model).save(draft, from: current)
+            saving = false
+            guard ok else { return }
+            if inline { base = draft } else { dismiss() }
+        }
+    }
+
+    /// 删除确认弹层挂在根视图上；全屏详情要先收起，否则无法再弹出。
+    private func requestDelete() {
+        let target = current
+        if inline {
+            model.deleteRequest = target
+        } else {
+            dismiss()
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                model.deleteRequest = target
+            }
+        }
+    }
+}
+
+/// 只有一行「添加子任务」输入框。
+struct IOSSubtaskAdder: View {
+    @Binding var subtasks: [String]
+    @State private var newTitle = ""
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "plus.circle.fill").foregroundStyle(IOSColors.selectedOrange)
+            TextField("添加子任务", text: $newTitle)
+                .submitLabel(.done)
+                .onSubmit(commit)
+            if !newTitle.trimmingCharacters(in: .whitespaces).isEmpty {
+                Button("添加", action: commit).font(.subheadline.weight(.semibold))
+            }
+        }
+    }
+
+    private func commit() {
+        let text = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        subtasks.append(text)
+        newTitle = ""
+    }
+}

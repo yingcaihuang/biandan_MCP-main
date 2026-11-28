@@ -38,13 +38,11 @@ struct IOSCalendarPage: View {
                                 Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext).padding(.top, 30)
                             }
                             ForEach(dayItems) { item in
-                                NavigationLink { IOSOccurrenceDetail(item: item) } label: {
-                                    IOSTodoCard(item: item, today: model.today,
-                                                color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange) {
-                                        Task { await model.toggleCompletion(item) }
-                                    }
+                                IOSTodoCard(item: item, today: model.today,
+                                            color: model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange) {
+                                    Task { await model.toggleCompletion(item) }
                                 }
-                                .buttonStyle(.plain)
+                                .iosOpensDetail(item)
                             }
                         }
                         .padding(.horizontal, 16)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 待办列表：iPad 作为中间栏（selection 绑定到 AppModel），iPhone 用 NavigationLink 进详情。
+/// 待办列表：iPad 作为中间栏（selection 绑定到 AppModel），点行通过 iosOpenDetail 打开详情。
 struct IOSOccurrenceList: View {
     @Environment(AppModel.self) private var model
     let item: SidebarItem
@@ -26,7 +26,7 @@ struct IOSOccurrenceList: View {
                 }
             } else {
                 List(items) { row in
-                    NavigationLink { IOSOccurrenceDetail(item: row) } label: { IOSOccurrenceRow(item: row) }
+                    IOSOccurrenceRow(item: row).iosOpensDetail(row)
                 }
             }
         }
@@ -65,42 +65,8 @@ enum IOSFormat {
     }
 }
 
-/// 待办详情：标题、备注、状态、操作。
-struct IOSOccurrenceDetail: View {
-    @Environment(AppModel.self) private var model
-    let item: OccurrenceItem
-
-    var body: some View {
-        List {
-            Section {
-                Text(item.task.taskTitle).font(.title3.weight(.semibold))
-                if !item.task.taskContent.isEmpty { Text(item.task.taskContent).foregroundStyle(Theme.subtext) }
-            }
-            Section {
-                LabeledContent("状态", value: statusText)
-                if let date = IOSFormat.dateText(item) { LabeledContent("日期", value: date) }
-                LabeledContent("四象限", value: Quadrant(important: item.task.isImportant == 1, urgent: item.task.isUrgency == 1).title)
-                if let list = model.snapshot.list(item.task.id3) { LabeledContent("分类", value: list.displayName) }
-            }
-            Section {
-                Button(item.status == .pending ? "标记完成" : "恢复为待办") {
-                    Task { await model.toggleCompletion(item) }
-                }
-                Button("删除", role: .destructive) { model.deleteRequest = item }
-            }
-        }
-        .navigationTitle("详情")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var statusText: String {
-        switch item.status {
-        case .pending: return "待完成"
-        case .completed: return "已完成"
-        case .abandoned: return "已放弃"
-        }
-    }
-}
+/// 旧名称，保留给既有调用。详情编辑见 `IOSTaskDetailView`。
+typealias IOSOccurrenceDetail = IOSTaskDetailView
 
 /// 日历：月份切换 + 当天的待办。
 struct IOSCalendarView: View {
@@ -123,7 +89,7 @@ struct IOSCalendarView: View {
             }
             Section("\(local) 的待办（\(dayItems.count)）") {
                 ForEach(dayItems) { row in
-                    NavigationLink { IOSOccurrenceDetail(item: row) } label: { IOSOccurrenceRow(item: row) }
+                    IOSOccurrenceRow(item: row).iosOpensDetail(row)
                 }
             }
         }
@@ -138,72 +104,5 @@ struct IOSCalendarView: View {
     static func localDate(_ date: Date) -> LocalDate {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return LocalDate(year: c.year ?? 1970, month: c.month ?? 1, day: c.day ?? 1) ?? .today()
-    }
-}
-
-/// 新建任务（iOS 表单）。
-struct IOSNewTaskForm: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let preset: NewTaskPreset
-    @State private var title = ""
-    @State private var remark = ""
-    @State private var listID: String
-    @State private var important: Bool
-    @State private var urgent: Bool
-    @State private var hasDate = true
-    @State private var day = Date()
-    @State private var saving = false
-
-    init(preset: NewTaskPreset) {
-        self.preset = preset
-        _listID = State(initialValue: preset.listID)
-        _important = State(initialValue: preset.important)
-        _urgent = State(initialValue: preset.urgent)
-        _hasDate = State(initialValue: preset.date != nil || true)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("标题", text: $title)
-                TextField("备注", text: $remark, axis: .vertical)
-                Picker("分类", selection: $listID) {
-                    ForEach(model.snapshot.lists) { Text($0.displayName).tag($0.id) }
-                }
-                Toggle("重要", isOn: $important)
-                Toggle("紧急", isOn: $urgent)
-                Toggle("设置日期", isOn: $hasDate)
-                if hasDate { DatePicker("日期", selection: $day, displayedComponents: .date) }
-            }
-            .navigationTitle("新建任务")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { save() }
-                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || saving)
-                }
-            }
-        }
-    }
-
-    private func save() {
-        var input = CreateTaskInput(title: title.trimmingCharacters(in: .whitespaces))
-        input.remark = remark
-        input.listID = listID
-        input.important = important
-        input.urgent = urgent
-        if hasDate {
-            let d = IOSCalendarView.localDate(day)
-            input.startDate = d
-            input.endDate = d
-        }
-        saving = true
-        Task {
-            let ok = await model.createTask(input)
-            saving = false
-            if ok { dismiss() }
-        }
     }
 }

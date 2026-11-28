@@ -281,5 +281,13 @@ final class IOSComposeTests: XCTestCase {
         let writer = factory(AppModel())
         XCTAssertEqual(IOSDemo.isEnabled, writer is DemoTaskWriter)
     }
+    func testDateMenuTitlesAndNextMonday() {
+        XCTAssertEqual(today.weekday, 5, "2026-11-27 是周五")
+        XCTAssertEqual(IOSDateMenu.nextMonday(after: today), date(2026, 11, 30))
+        XCTAssertEqual(IOSDateMenu.nextMonday(after: date(2026, 11, 30)), date(2026, 12, 7), "周一选下周一应是 7 天后")
+        XCTAssertEqual(IOSDateMenu.title(today, today: today), "今天")
+        XCTAssertEqual(IOSDateMenu.title(today.adding(days: 1), today: today), "明天")
+        XCTAssertEqual(IOSDateMenu.title(nil, today: today), "无日期")
+    }
 }
 #endif

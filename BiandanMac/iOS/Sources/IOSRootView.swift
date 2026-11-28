@@ -4,6 +4,7 @@ import SwiftUI
 struct IOSRootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var composeDetent: PresentationDetent = .medium
 
     /// 仅 Debug：BIANDAN_IOS_PREVIEW=1 时不登录直接显示主界面（空数据），用于查看版式截图。
     private static var previewMain: Bool {
@@ -28,9 +29,25 @@ struct IOSRootView: View {
                 if sizeClass == .regular { IOSSplitView() } else { IOSTabView() }
             }
         }
-        .sheet(item: $model.newTaskPreset) { preset in
-            IOSNewTaskForm(preset: preset)
+        .sheet(item: $model.newTaskPreset, onDismiss: { composeDetent = .medium }) { preset in
+            IOSComposeView(preset: preset, detent: $composeDetent)
                 .environment(model)
+                .presentationDetents([.medium, .large], selection: $composeDetent)
+                .presentationDragIndicator(.visible)
+                .iosFormSheetSizing()
+        }
+        .sheet(item: $model.deleteRequest) { item in
+            DeleteTaskSheet(item: item)
+                .environment(model)
+        }
+        .onAppear {
+            switch IOSLaunchSheet.current {
+            case "compose": model.newTaskPreset = model.makeNewTaskPreset()
+            case "compose-full":
+                composeDetent = .large
+                model.newTaskPreset = model.makeNewTaskPreset()
+            default: break
+            }
         }
         .alert("操作失败", isPresented: Binding(get: { model.operationError != nil },
                                               set: { if !$0 { model.operationError = nil } })) {
@@ -96,7 +113,7 @@ struct IOSSplitView: View {
             .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
         } detail: {
             if let item = model.selectedItem {
-                IOSOccurrenceDetail(item: item)
+                IOSTaskDetailView(item: item, inline: true).id(item.id)
             } else {
                 ContentUnavailableView("选择一条待办", systemImage: "checklist")
             }
@@ -104,8 +121,12 @@ struct IOSSplitView: View {
         .sheet(isPresented: $showSettings) {
             NavigationStack { IOSSettingsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showSettings = false } } } }
         }
+        .environment(\.iosOpenDetail) { model.selectedOccurrenceID = $0.id }
         .onAppear {
             if model.sidebarSelection == nil { model.sidebarSelection = .today }
+            if IOSLaunchSheet.current?.hasSuffix("popover") == true || IOSLaunchSheet.current == "detail" {
+                model.selectedOccurrenceID = "od1"
+            }
             #if DEBUG
             if let t = IOSDemo.initialTab {
                 model.sidebarSelection = [SidebarItem.all, .calendar, .quadrant, .habits, .focus][t]
@@ -122,6 +143,7 @@ struct IOSTabView: View {
     @State private var drawerOpen = false
     @State private var showSettings = false
     @State private var showAI = false
+    @State private var detailItem: OccurrenceItem?
 
     private static let tabs: [(String, String)] = [
         ("清单", "checklist"), ("日历", "calendar"), ("四象限", "square.grid.2x2"), ("打卡", "checkmark.seal"), ("番茄钟", "timer"),
@@ -167,6 +189,11 @@ struct IOSTabView: View {
         .sheet(isPresented: $showSettings) {
             NavigationStack { IOSSettingsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showSettings = false } } } }
         }
+        .environment(\.iosOpenDetail) { detailItem = $0 }
+        .fullScreenCover(item: $detailItem) { item in
+            IOSTaskDetailView(item: item)
+                .environment(model)
+        }
         .sheet(isPresented: $showAI) {
             NavigationStack { QuickAddBar().padding().navigationTitle("智能添加").navigationBarTitleDisplayMode(.inline) }
                 .environment(model)
@@ -178,6 +205,9 @@ struct IOSTabView: View {
             if let t = IOSDemo.initialTab { tab = t }
             if IOSDemo.drawerOpen { drawerOpen = true }
             #endif
+            if IOSLaunchSheet.current?.hasSuffix("popover") == true || IOSLaunchSheet.current == "detail" {
+                detailItem = model.snapshot.item(occurrenceID: "od1")
+            }
         }
     }
 
