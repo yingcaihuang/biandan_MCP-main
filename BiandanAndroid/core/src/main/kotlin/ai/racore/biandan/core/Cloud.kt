@@ -3,12 +3,15 @@ package ai.racore.biandan.core
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import java.security.SecureRandom
 
 /**
  * Swift: Auth/OAuthFlow.swift (OAuthConfig, authorizationURL, code(fromCallback:)), Auth/TokenProvider.swift (interface only),
  * Cloud/SyncAPIClient.swift, Cloud/RetryPolicy.swift, Sync/ConflictMerge.swift.
- * Pure Kotlin. Nothing here opens a socket; the real HTTP client is not implemented (M4 is research + fakes).
+ * Pure Kotlin. Nothing here opens a socket; the real HTTP client lives in the :network module.
  */
 object OAuthConfig {
     const val AUTHORIZE_URL = "https://oauth-login.cloud.huawei.com/oauth2/v3/authorize"
@@ -67,7 +70,9 @@ class OAuthRequest private constructor(val verifier: String, val state: String) 
         }
         if (items.any { it.first == "error" }) throw AuthException.Denied
         items.firstOrNull { it.first == "state" }?.let {
-            if (it.second != state) throw AuthException.InvalidResponse("state mismatch")
+            if (it.second != state || !it.second.startsWith(OAuthConfig.STATE_PREFIX)) {
+                throw AuthException.InvalidResponse("state mismatch")
+            }
         }
         return items.firstOrNull { it.first == "code" }?.second?.takeIf { it.isNotEmpty() }
             ?: throw AuthException.InvalidResponse("no code in callback")
@@ -88,6 +93,24 @@ class OAuthRequest private constructor(val verifier: String, val state: String) 
     }
 }
 
+/**
+ * Recognizes the two callback URLs the login flow can end on: the registered web redirect (seen by the
+ * WebView or pasted by the user) and the foreground loopback listener. Anything else is not ours.
+ */
+object CallbackMatcher {
+    const val LOOPBACK_HOST = "127.0.0.1"
+    const val LOOPBACK_PORT = 42681
+    const val LOOPBACK_PATH = "/biandan/callback"
+    private val loopback = Regex("^http://127\\.0\\.0\\.1:42681/biandan/callback(?:[?#].*)?$")
+    fun matches(url: String): Boolean {
+        val u = url.trim()
+        if (u.startsWith(OAuthConfig.REDIRECT_URI)) {
+            val rest = u.substring(OAuthConfig.REDIRECT_URI.length)
+            return rest.isEmpty() || rest[0] == '?' || rest[0] == '&'
+        }
+        return loopback.matches(u)
+    }
+}
 /** Account display data only; never carries tokens. */
 data class AccountProfile(val displayName: String, val avatarUrl: String? = null)
 
@@ -99,7 +122,17 @@ interface AuthProvider {
     fun signOut()
 }
 
-class CloudException(message: String, val status: Int? = null, val isNetwork: Boolean = false) : Exception(message)
+/** `code` is "reauthorization_required" for a 401 from the renewal service; `retryAfter` is in seconds (429/503). */
+class CloudException(
+    message: String,
+    val status: Int? = null,
+    val isNetwork: Boolean = false,
+    val code: String? = null,
+    val retryAfter: Double? = null,
+) : Exception(message) {
+    val isReauthorizationRequired: Boolean get() = status == 401 && code == REAUTHORIZATION_REQUIRED
+    companion object { const val REAUTHORIZATION_REQUIRED = "reauthorization_required" }
+}
 
 class CloudPage(val records: List<RawRecord>, val nextCursor: String?)
 
@@ -138,10 +171,25 @@ object RetryPolicy {
     }
 }
 
-/**
- * Swift: Sync/ConflictMerge.swift. Fields are compared with JSON equality; Swift's AttributeMatch
- * (numeric/string tolerant matching per key) is not ported yet, see docs/android/spec/cloud-sync.md.
- */
+/** Swift: Sync/BiandanService.swift AttributeMatch. Identity keys compare as normalized ids, numbers and bools numerically. */
+object AttributeMatch {
+    val identityKeys = setOf("id1", "id2", "id3", "time")
+    private fun number(v: JsonElement?): Double? {
+        val p = v as? JsonPrimitive ?: return null
+        if (p is JsonNull) return null
+        if (p.isString) return null
+        p.booleanOrNull?.let { return if (it) 1.0 else 0.0 }
+        return p.doubleOrNull
+    }
+    fun matches(actual: JsonElement?, expected: JsonElement, key: String): Boolean {
+        if (key in identityKeys) return (actual?.identifierString() ?: "") == (expected.identifierString() ?: "")
+        val value = actual ?: JsonNull
+        val a = number(value); val b = number(expected)
+        if (a != null && b != null) return a == b
+        return value == expected
+    }
+}
+/** Swift: Sync/ConflictMerge.swift. Field comparison goes through [AttributeMatch]. */
 object ConflictMerge {
     const val MAX_RETRIES = 3
     data class Resolution(val remaining: JsonObject, val conflicts: List<String>)
@@ -151,9 +199,9 @@ object ConflictMerge {
         val conflicts = ArrayList<String>()
         for ((key, value) in desired) {
             val now = latest[key]
-            if (now == value) continue
+            if (AttributeMatch.matches(now, value, key)) continue
             val old = base[key]
-            val untouched = if (old != null) now == old else now == null || now == JsonNull
+            val untouched = if (old != null) AttributeMatch.matches(now, old, key) else now == null || now == JsonNull
             if (untouched) remaining[key] = value else conflicts += key
         }
         return Resolution(JsonObject(remaining), conflicts.sorted())

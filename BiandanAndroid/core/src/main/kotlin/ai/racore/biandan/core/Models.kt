@@ -1,6 +1,9 @@
 package ai.racore.biandan.core
 
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Swift: Core/Models.swift. Records carry only business attributes; transport metadata arrives with the data module (M3). */
 enum class RecordKind(val wire: String, val businessKey: String) {
@@ -12,7 +15,29 @@ class RawRecord(
     val cloudId: String,
     val version: Int? = null,
     val attributes: JsonObject? = null,
-)
+) {
+    companion object {
+        /**
+         * Swift: RawRecord.normalize. Accepts `recordID`/`id` and `attributes` or `fields` (with `{value}` wrappers).
+         * The cloud id stays a string when it arrives as one.
+         */
+        fun normalize(row: JsonElement, kind: RecordKind): RawRecord {
+            val obj = row as? JsonObject ?: throw CloudException("unexpected record shape")
+            val rawId = obj["recordID"]?.takeIf { it !is JsonNull } ?: obj["id"]
+            val ident = rawId?.identifierString() ?: (rawId as? JsonPrimitive)?.takeIf { it.isString }?.content
+            if (ident.isNullOrEmpty()) throw CloudException("record has no id")
+            val attributes: JsonObject? = when {
+                obj["attributes"] is JsonObject -> obj["attributes"] as JsonObject
+                obj["fields"] is JsonObject -> JsonObject((obj["fields"] as JsonObject).mapValues { (_, item) ->
+                    (item as? JsonObject)?.get("value") ?: item
+                })
+                else -> null
+            }
+            val cloudId = (rawId as? JsonPrimitive)?.takeIf { it.isString }?.content ?: ident
+            return RawRecord(kind, cloudId, obj.int("version"), attributes)
+        }
+    }
+}
 
 class TodoList(val id3: String, val favoritesName: String, val favoritesColor: Int) {
     constructor(record: RawRecord) : this(
