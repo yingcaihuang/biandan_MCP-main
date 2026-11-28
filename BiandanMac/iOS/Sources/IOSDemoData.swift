@@ -18,6 +18,22 @@ enum IOSDemo {
     static var calendarPanelExpanded: Bool { env["BIANDAN_IOS_CAL_PANEL"] == "1" }
     /// BIANDAN_IOS_REMINDERS=1：到点通知置为开启且已授权（只设状态，不弹系统授权）。
     static var remindersOn: Bool { env["BIANDAN_IOS_REMINDERS"] == "1" }
+    /// BIANDAN_IOS_SELECT=overdue|today|next7|all|important|undated|collected|completed|abandoned|conflicts：预选侧栏筛选。
+    static var selectedItem: SidebarItem? {
+        switch env["BIANDAN_IOS_SELECT"] {
+        case "overdue": return .overdue
+        case "today": return .today
+        case "next7": return .next7
+        case "all": return .all
+        case "important": return .important
+        case "undated": return .undated
+        case "collected": return .collected
+        case "completed": return .completed
+        case "abandoned": return .abandoned
+        case "conflicts": return .conflicts
+        default: return nil
+        }
+    }
     static var drawerOpen: Bool { env["BIANDAN_IOS_DRAWER"] == "1" }
 
     private static func record(_ kind: RecordKind, _ id: String, _ attributes: JSONObject) -> RawRecord {
@@ -149,6 +165,8 @@ enum IOSDemo {
             TaskSpec(id: "d63", title: "需求评审", list: 2, start: d(-14), end: d(-14), from: "14:00:00", to: "14:30:00"),
             TaskSpec(id: "d64", title: "还花呗", list: 6, start: d(-14), end: d(-14)),
             TaskSpec(id: "d65", title: "跑步", list: 5, start: d(-13), end: d(-13), from: "16:00:00", to: "16:30:00"),
+            TaskSpec(id: "d17", title: "和牙医确认时间", list: 3, start: d(2), end: d(2), from: "15:15:00", to: "15:45:00"),
+            TaskSpec(id: "d18", title: "退订旧会员", list: 6, start: d(-3), end: d(-3), progress: -1),
             TaskSpec(id: "d13", title: "季度报税", list: 6, start: d(9), end: d(9), important: true),
         ]
         let pairs = specs.map(records)

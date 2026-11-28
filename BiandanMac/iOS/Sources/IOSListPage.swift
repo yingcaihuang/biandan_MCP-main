@@ -17,6 +17,9 @@ struct IOSListPage: View {
             VStack(spacing: 8) {
                 IOSHeaderBar(title: model.title(for: selection), onMenu: onMenu, onAI: onAI, onAvatar: onAvatar)
                 IOSSearchField(text: $model.searchText)
+                if selection == .conflicts {
+                    IOSConflictList()
+                } else {
                 List {
                     if items.isEmpty {
                         ContentUnavailableView("没有待办", systemImage: "checkmark.circle",
@@ -39,6 +42,7 @@ struct IOSListPage: View {
                     if IOSDemo.isEnabled { return }
                     #endif
                     _ = await model.syncNow()
+                }
                 }
             }
             .iosBackground()

@@ -66,9 +66,8 @@ struct IOSSplitView: View {
     @State private var repeatID: String?
     @State private var repeatToken = 0
 
-    private static let pages: [SidebarItem] = SidebarItem.views.filter { $0 != .quadrant && $0 != .calendar && $0 != .conflicts }
     private static let extraPages: [(item: SidebarItem, title: String, icon: String)] = [
-        (.quadrant, "四象限", "square.grid.2x2"), (.habits, "打卡", "checkmark.seal"), (.focus, "番茄钟", "timer"),
+        (.habits, "打卡", "checkmark.seal"), (.focus, "番茄钟", "timer"),
     ]
 
     var body: some View {
@@ -76,9 +75,11 @@ struct IOSSplitView: View {
         NavigationSplitView {
             List(selection: $model.sidebarSelection) {
                 Section("视图") {
-                    ForEach(Self.pages + [.calendar], id: \.self) { item in
+                    ForEach(IOSDrawerModel.viewItems, id: \.self) { item in
+                        let n = IOSBadge.count(model, item)
                         Label(item.title, systemImage: item.systemImage)
-                            .badge(IOSBadge.count(model, item))
+                            .foregroundStyle(IOSDrawerModel.isAlert(item, count: n) ? Theme.overdue : Theme.text)
+                            .badge(n)
                             .tag(item)
                     }
                     ForEach(Self.extraPages, id: \.item) { page in
@@ -88,6 +89,7 @@ struct IOSSplitView: View {
                 Section("分类") {
                     ForEach(model.snapshot.lists) { list in
                         Label(list.displayName, systemImage: SidebarItem.list(list.id).systemImage)
+                            .badge(IOSDrawerModel.listBadge(list.id3, counts: model.counts))
                             .tag(SidebarItem.list(list.id))
                     }
                 }
@@ -104,6 +106,8 @@ struct IOSSplitView: View {
                     IOSCalendarPage(showsHeader: false)
                 } else if model.sidebarSelection == .quadrant {
                     IOSQuadrantPage(showsHeader: false)
+                } else if model.sidebarSelection == .conflicts {
+                    IOSConflictList()
                 } else if model.sidebarSelection == .habits {
                     IOSHabitPage(showsHeader: false)
                 } else if model.sidebarSelection == .focus {
@@ -161,6 +165,7 @@ struct IOSSplitView: View {
             if let t = IOSDemo.initialTab {
                 model.sidebarSelection = [SidebarItem.all, .calendar, .quadrant, .habits, .focus][t]
             }
+            if let s = IOSDemo.selectedItem { model.sidebarSelection = s }
             #endif
         }
     }
@@ -208,8 +213,13 @@ struct IOSTabView: View {
                         .onTapGesture { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = false } }
                         .transition(.opacity)
                     IOSDrawer { item in
-                        model.sidebarSelection = item
-                        tab = 0
+                        switch IOSDrawerModel.destination(for: item) {
+                        case .filter(let filter):
+                            model.sidebarSelection = filter
+                            tab = 0
+                        case .tab(let n):
+                            tab = n
+                        }
                         withAnimation(.easeOut(duration: 0.25)) { drawerOpen = false }
                     }
                     .frame(width: geo.size.width * 0.8)
@@ -245,6 +255,7 @@ struct IOSTabView: View {
             #if DEBUG
             if let t = IOSDemo.initialTab { tab = t }
             if IOSDemo.drawerOpen { drawerOpen = true }
+            if let s = IOSDemo.selectedItem { model.sidebarSelection = s }
             #endif
             if IOSLaunchSheet.current?.hasPrefix("settings") == true { showSettings = true }
             if IOSLaunchSheet.current?.hasPrefix("smart-add") == true { showAI = true }
@@ -289,16 +300,6 @@ struct IOSTabView: View {
 }
 @MainActor enum IOSBadge {
     static func count(_ model: AppModel, _ item: SidebarItem) -> Int {
-        let c = model.counts
-        switch item {
-        case .overdue: return c.overdue
-        case .today: return c.today
-        case .next7: return c.next7Days
-        case .all: return c.allPending
-        case .important: return c.important
-        case .collected: return c.collected
-        case .undated: return c.undated
-        default: return 0
-        }
+        IOSDrawerModel.badge(item: item, counts: model.counts, conflictCount: model.scheduleConflicts.count)
     }
 }

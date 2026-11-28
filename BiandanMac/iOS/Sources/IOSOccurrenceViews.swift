@@ -80,3 +80,43 @@ enum IOSCalendarView {
         return LocalDate(year: c.year ?? 1970, month: c.month ?? 1, day: c.day ?? 1) ?? .today()
     }
 }
+
+/// 日程冲突：近 30 天时间重叠的日程，按日期分组；点任务打开详情（iPad 为选中）。
+struct IOSConflictList: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let groups = model.scheduleConflicts
+        if groups.isEmpty {
+            ContentUnavailableView("近 30 天没有日程冲突", systemImage: "checkmark.seal",
+                                   description: Text("待完成的定时日程时间段有交叉时，会在这里列出"))
+        } else {
+            List {
+                ForEach(groups) { group in
+                    Section {
+                        ForEach(group.slots, id: \.item.id) { slot in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: ScheduleConflicts.rangeText(slot.start, slot.end))
+                                    .font(.footnote.weight(.semibold)).monospacedDigit()
+                                    .foregroundStyle(Theme.overdue)
+                                IOSOccurrenceRow(item: slot.item, hideListID: nil)
+                            }
+                            .iosOpensDetail(slot.item)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                        }
+                    } header: {
+                        Label {
+                            Text(verbatim: ScheduleConflicts.dayText(group.day, today: model.today)
+                                 + " · " + ScheduleConflicts.rangeText(group.start, group.end))
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                        }
+                        .foregroundStyle(Theme.overdue)
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.bottom, 72, for: .scrollContent)
+        }
+    }
+}
