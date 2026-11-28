@@ -38,4 +38,5 @@ dependencies {
     implementation(libs.datastore.preferences)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
+    testImplementation(libs.mockwebserver)
 }

@@ -31,6 +31,8 @@ data class AppSettings(
     val notifyVibrate: Boolean = true,
     val aiBaseUrl: String = "",
     val aiModel: String = "",
+    /** AiExtractionMode wire value: off / fallback / always. */
+    val aiMode: String = "off",
     /** AI decision gate (should this chat message become a schedule). */
     val aiDecisionEnabled: Boolean = false,
     /** Sync period proposed for a new import source, in minutes; 0 = one-time. */
@@ -53,6 +55,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val notifyVibrate = booleanPreferencesKey("notifyVibrate")
         val aiBaseUrl = stringPreferencesKey("aiBaseUrl")
         val aiModel = stringPreferencesKey("aiModel")
+        val aiMode = stringPreferencesKey("aiMode")
         val aiDecisionEnabled = booleanPreferencesKey("aiDecisionEnabled")
         val importDefaultInterval = intPreferencesKey("importDefaultIntervalMinutes")
         val importAutoSync = booleanPreferencesKey("importAutoSync")
@@ -70,6 +73,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             notifyVibrate = p[K.notifyVibrate] ?: d.notifyVibrate,
             aiBaseUrl = p[K.aiBaseUrl] ?: d.aiBaseUrl,
             aiModel = p[K.aiModel] ?: d.aiModel,
+            aiMode = p[K.aiMode] ?: d.aiMode,
             aiDecisionEnabled = p[K.aiDecisionEnabled] ?: d.aiDecisionEnabled,
             importDefaultIntervalMinutes = (p[K.importDefaultInterval] ?: d.importDefaultIntervalMinutes).coerceAtLeast(0),
             importAutoSync = p[K.importAutoSync] ?: d.importAutoSync,
@@ -91,6 +95,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             p[K.notifyVibrate] = s.notifyVibrate
             p[K.aiBaseUrl] = s.aiBaseUrl
             p[K.aiModel] = s.aiModel
+            p[K.aiMode] = s.aiMode
             p[K.aiDecisionEnabled] = s.aiDecisionEnabled
             p[K.importDefaultInterval] = s.importDefaultIntervalMinutes.coerceAtLeast(0)
             p[K.importAutoSync] = s.importAutoSync
