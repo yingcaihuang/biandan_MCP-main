@@ -21,6 +21,9 @@ struct IOSPomodoroChip: View {
             .accessibilityValue(IOSPomodoroState(session: session, now: Date()).accessibilityValue)
             .accessibilityHint("点按管理")
             .iosPomodoroPopover(isPresented: $showPanel)
+            #if DEBUG
+            .onAppear { if IOSLaunchSheet.current == "pomodoro-panel" { showPanel = true } }
+            #endif
         }
     }
 

@@ -14,6 +14,9 @@ enum IOSDemo {
     static var initialTab: Int? { env["BIANDAN_IOS_TAB"].flatMap(Int.init).flatMap { (0...4).contains($0) ? $0 : nil } }
     /// BIANDAN_IOS_SHEET=compose|compose-full|detail|list-popover|quadrant-popover|settings|settings-ai|smart-add|smart-add-result：启动时直接打开对应界面。
     static var sheet: String? { env["BIANDAN_IOS_SHEET"] }
+    /// BIANDAN_IOS_POMODORO=running|paused：启动时就有一个关联「整理季度汇报」的 25 分钟番茄钟（已走 7 分钟，不启动计时器）。
+    /// BIANDAN_IOS_SHEET=pomodoro-panel 打开控制面板，pomodoro-toast 显示启动横幅。
+    static var pomodoro: String? { env["BIANDAN_IOS_POMODORO"] }
     /// BIANDAN_IOS_CAL=month|year|week 选日历范围；BIANDAN_IOS_CAL_PANEL=1 展开日面板。
     static var calendarScale: String? { env["BIANDAN_IOS_CAL"] }
     static var calendarPanelExpanded: Bool { env["BIANDAN_IOS_CAL_PANEL"] == "1" }
@@ -214,6 +217,12 @@ extension AppModel {
         for page in IOSTimelinePrefs.Page.allCases { prefs.setShown(page, !IOSDemo.timelineOff) }
         if let expanded = IOSDemo.timelineExpanded { prefs.setExpanded(expanded) }
         if let range = IOSDemo.timelineRange { summaryRange = range }
+        if let mode = IOSDemo.pomodoro, mode == "running" || mode == "paused" {
+            var session = PomodoroSession(startedAt: Date().addingTimeInterval(-7 * 60), plannedMinutes: 25, title: "整理季度汇报",
+                                          link: FocusLink(occurrenceID: "od1", listID: 2, title: "整理季度汇报"))
+            if mode == "paused" { session.pause(at: Date()) }
+            pomodoro = session
+        }
         if IOSDemo.remindersOn {
             remindersEnabled = true
             reminderStatus = .authorized

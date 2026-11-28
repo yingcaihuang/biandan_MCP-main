@@ -144,6 +144,7 @@ struct IOSSignedInRoot: View {
            let item = model.snapshot.item(occurrenceID: "od1") {
             presentation.openDetail(item)
         }
+        if launch == "pomodoro-toast" { toast.show("已开始 25 分钟专注：整理季度汇报") }
         #endif
     }
 }
