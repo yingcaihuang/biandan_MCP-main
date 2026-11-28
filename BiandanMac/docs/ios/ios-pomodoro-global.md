@@ -1,0 +1,79 @@
+# iOS / iPadOS 全局番茄钟倒计时与反馈
+
+反馈：在日历或四象限里设一个番茄钟后没有任何反馈；希望日历像 macOS 一样有动态倒计时，启动要有反馈；任意 Tab 最顶层彩色圆环按钮前面加倒计时，点按可暂停或结束。
+
+## 根因
+
+番茄钟其实已经启动。`LiveQuickActionRunner` / `DemoQuickActionRunner` 调用 `model.startPomodoro(minutes:item:)`，核心把 `AppModel.pomodoro` 设为新的 `PomodoroSession` 并启动 `pomodoroTicker`。但 iOS 端只有「番茄钟」页（`IOSFocusPage`）读取 `model.pomodoro`。快捷操作面板在 `Task` 里触发动作后既不关闭，也没有 toast 和触觉；页眉、待办行、日历、四象限都没有订阅。结论：会话在跑，界面没有订阅者，核心没有 bug，因此没有改动 `Sources/BiandanMac`。
+
+第二个缺口：核心的 `finishPomodoro(completed: true)` 只在 500ms 的前台 ticker 里触发，通知 `trigger: nil`。App 被系统挂起后 ticker 停止，到点没有通知，专注记录也要回到前台才写入。`PomodoroSession` 基于日期（`remaining(at:)`），回到前台后时间是准的。
+
+## macOS 参考实现
+
+- `PomodoroToolbarButton`（PomodoroPanel.swift）：工具栏里的倒计时标签，`TimelineView(.periodic by 1)`，点开 `PomodoroPanel` popover。
+- `OccurrenceCard`（OccurrenceCard.swift）：关联任务（`session.link?.occurrenceID == item.id`）的卡片右下角显示 `CardPomodoroBadge`（`PomodoroDial` + 时钟 + 百分比）。日历日列表、四象限、清单都复用该卡片。macOS 日历没有单独的页头倒计时。
+
+iOS 对应：页眉倒计时 chip = 工具栏按钮；关联行的 badge = `CardPomodoroBadge`。`PomodoroDial` / `PomodoroPalette` 直接复用。
+
+## 状态来源
+
+唯一来源是 `AppModel.pomodoro: PomodoroSession?`（@Observable）及 `pausePomodoro / resumePomodoro / cancelPomodoro / finishPomodoro(completed:)`。iOS 只增加纯函数 `IOSPomodoroState`（由会话 + 当前时间派生阶段、时钟文本、关联判断），没有第二份计时状态，也没有新的计时器；视图用 `TimelineView` 每秒重绘。
+
+## 阈值与布局
+
+`IOSPomodoroChipStyle.style(availableWidth:dynamicTypeSize:)`：
+
+| 样式 | 条件 | 内容 |
+|---|---|---|
+| full | 可用宽度 ≥ 230pt | 圆环 + mm:ss |
+| compact | ≥ 170pt | 圆环 + 整分钟 |
+| iconOnly | < 170pt | 仅圆环 |
+
+动态字体大于 `.xxxLarge` 时降一级。iPhone 页眉用 `onGeometryChange` 量出页眉宽度，传 `宽度 - 120` 给 chip（iPhone 17 Pro 402pt → full）。标题 `lineLimit(1)`，会先被截断（截图里「全部…」），chip 不先缩。iPad：chip 是 `primaryAction` 工具栏组的第一项，在 AI 圆环左边，始终 full。暂停时圆环变灰并显示暂停符号。没有会话时页眉与原来一致。
+
+关联行 badge：iPad 网格 / 宽卡片显示圆环 + mm:ss，iPhone 窄行与四象限紧凑行只显示圆环。点按打开同一个控制面板。
+
+## 开放问题的决定
+
+1. **chip 宽度 / 降级阈值**：见上表，纯函数并有单元测试。
+2. **Live Activity / 灵动岛**：不做，见下节。
+3. **启动反馈形式**：面板关闭 + 中等力度触觉（`UIImpactFeedbackGenerator`）+ 顶部 toast「已开始 N 分钟专注：标题」，2.5 秒后自动消失。放在面板的 `run(.pomodoro)` 里，Live 与 Demo runner 一致，runner 不改。toast 暂停 / 结束时也复用。toast 显示期间会盖住页眉（iPhone 上盖住标题和 AI 圆环），2.5 秒后恢复。
+4. **结束专注确认**：提前结束一律用 `confirmationDialog` 确认：「提前结束并记录 N 分钟」（专注满 1 分钟才可用，即 `canFinishEarly`）、「放弃，不记录」、取消。暂停 / 继续不需要确认。
+5. **结束通知的排定**：开始 / 继续时排一条 `UNTimeIntervalNotificationTrigger`，时间 = 剩余 + 1 秒，id `biandan.pomodoro.end`；暂停、取消、结束时取消，继续时重排。+1 秒是为了让前台时核心的通知（500ms 内触发）先到并取消它，避免重复。仅在系统通知可用且 `model.reminderStatus` 已授权时排，从不弹授权请求，失败静默。自然结束时前台补一次成功触觉和 toast「「标题」专注完成」。决策由纯函数 `IOSPomodoroAlert.plan(session:now:authorized:)` 给出并有测试。
+6. **iPad chip 位置**：页眉工具栏的 `primaryAction` 组首位（AI 圆环左侧），不用右侧栏，沿用之前对 iPad 交互的决定。控制面板在 iPad 是 popover，iPhone 是半高 sheet（detent 300，`presentationCompactAdaptation(.sheet)`）。
+
+控制面板内容：关联标题、剩余时钟、暂停 / 继续、结束、打开番茄钟页（iPhone 切到第 5 个 Tab，iPad 切侧栏「番茄钟」）。
+
+## Live Activity：未做
+
+需要新增 widget extension target、ActivityKit 与 `NSSupportsLiveActivities`、本地或推送更新通道，以及 project.yml 的签名调整。这些超出本次范围，也不做假入口。后续可作为单独功能。
+
+## 模拟器无法验证的部分
+
+- 触觉反馈（启动中等力度、结束成功）：模拟器没有 Taptic Engine，只能验证代码路径，感受需要真机。
+- 真实的后台计时：App 被挂起后的行为、回到前台的时间补偿，需要真机锁屏 / 切后台测试。
+- 通知投递：到点本地通知实际是否弹出、声音、静音 / 专注模式的影响。
+
+## 演示预设与截图
+
+Debug 构建，`BIANDAN_IOS_DEMO=1`，不使用任何真实账号：
+
+- `BIANDAN_IOS_POMODORO=running|paused`：启动时有一个关联「整理季度汇报」的 25 分钟会话（已过 7 分钟，不启动 ticker，所以时钟随真实时间走）。
+- `BIANDAN_IOS_SHEET=pomodoro-panel`：打开控制面板；`pomodoro-toast`：显示启动 toast。
+- `BIANDAN_IOS_TAB=0…4` 选 Tab。
+
+截图在 `screenshots/ios-pomodoro-global/`（iPhone 17 Pro 与 iPad 13）：
+
+| 内容 | iPhone | iPad |
+|---|---|---|
+| 清单 Tab 运行中 | ![](screenshots/ios-pomodoro-global/iphone-tab0-running.png) | ![](screenshots/ios-pomodoro-global/ipad-running.png) |
+| 暂停（灰色 + 暂停符号） | ![](screenshots/ios-pomodoro-global/iphone-tab0-paused.png) | ![](screenshots/ios-pomodoro-global/ipad-paused.png) |
+| 控制面板 | ![](screenshots/ios-pomodoro-global/iphone-panel.png) | ![](screenshots/ios-pomodoro-global/ipad-panel.png) |
+| 启动 toast | ![](screenshots/ios-pomodoro-global/iphone-toast.png) | ![](screenshots/ios-pomodoro-global/ipad-toast.png) |
+
+iPhone 其他 Tab（运行中）：[日历](screenshots/ios-pomodoro-global/iphone-tab1-running.png)（页眉 chip + 当日列表关联行 badge）、[四象限](screenshots/ios-pomodoro-global/iphone-tab2-running.png)、[四象限暂停](screenshots/ios-pomodoro-global/iphone-tab2-paused.png)、[打卡](screenshots/ios-pomodoro-global/iphone-tab3-running.png)、[番茄钟](screenshots/ios-pomodoro-global/iphone-tab4-running.png)。iPad 的四象限面板截图（ipad-panel）里关联行有圆环标记，其他 iPad 页面的 chip 位置相同，没有逐页截图。
+
+## 验证
+
+- iOS：iPhone 17 Pro `xcodebuild test`，453 个测试 0 失败；iPad 13 `xcodebuild build` 成功。
+- macOS：`swift build && swift test`，424 个测试，1 个跳过，0 失败。
