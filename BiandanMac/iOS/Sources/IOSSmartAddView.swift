@@ -4,6 +4,7 @@ import SwiftUI
 struct IOSSmartAddView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(IOSViewContext.self) private var viewContext
     private enum Stage { case input, loading, result }
     @State private var stage: Stage = .input
     @State private var text = ""
@@ -160,7 +161,7 @@ struct IOSSmartAddView: View {
             Text(disclosure).font(.footnote).foregroundStyle(Theme.subtext)
             if let failure {
                 Text(failure).font(.footnote).foregroundStyle(Theme.overdue)
-                if let single = Self.singleTodo(from: text) {
+                if let single = Self.singleTodo(from: text, defaultDay: defaultDay, today: model.today) {
                     Button("按一条待办添加") {
                         candidates = [single]
                         result = IOSSmartAddResult(candidates: [single], sourceTitle: "单条待办", note: nil, usageText: nil)
@@ -173,6 +174,8 @@ struct IOSSmartAddView: View {
         }
     }
     @State private var failure: String?
+    /// 在日历页打开时，没识别出日期的单条待办默认放在日历选中的那天；其他页面保持无日期。
+    private var defaultDay: LocalDate? { viewContext.calendarVisible ? viewContext.calendarDay : nil }
     private var canRecognize: Bool {
         stage != .loading && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -230,13 +233,19 @@ struct IOSSmartAddView: View {
 }
 /// 在没识别出日程时的兜底：把整段文字当作一条待办放进预览，仍可编辑。
 extension IOSSmartAddView {
-    static func singleTodo(from text: String) -> ScheduleCandidate? {
+    static func singleTodo(from text: String, defaultDay: LocalDate? = nil, today: LocalDate? = nil) -> ScheduleCandidate? {
         let first = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
         guard let first else { return nil }
         var candidate = ScheduleCandidate(title: String(first.prefix(60)))
         candidate.source = text.trimmingCharacters(in: .whitespacesAndNewlines) == first ? "" : String(text.prefix(300))
-        candidate.note = "没识别出日期，添加后是无日期任务"
+        if let defaultDay {
+            candidate.date = defaultDay
+            candidate.note = "没识别出日期，已放在日历选中的 \(IOSDateFormat.day(defaultDay, today: today ?? defaultDay))"
+            if let today { candidate.review(today: today) }
+        } else {
+            candidate.note = "没识别出日期，添加后是无日期任务"
+        }
         return candidate
     }
 }

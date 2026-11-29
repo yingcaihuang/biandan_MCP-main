@@ -123,6 +123,10 @@ struct IOSRescheduleBlocks: View {
     let canClear: Bool
     let onPick: (IOSRescheduleOption) -> Void
     let onClear: () -> Void
+    /// 自选任意一天：不传则不显示「选日期」块。
+    var onCustom: ((LocalDate) -> Void)?
+    var customStart: LocalDate = .today()
+    @State private var showCustom = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -155,7 +159,67 @@ struct IOSRescheduleBlocks: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("清除日期")
             }
+            if onCustom != nil {
+                Button { showCustom = true } label: {
+                    VStack(spacing: 2) {
+                        Text("选日期").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
+                        Text("自选").font(.system(size: 10)).foregroundStyle(Theme.subtext)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .modifier(IOSBlockBackground(selected: false))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("改到其他日期")
+            }
         }
+        .sheet(isPresented: $showCustom) {
+            IOSReschedulePickDateSheet(start: customStart) { day in
+                showCustom = false
+                onCustom?(day)
+            }
+        }
+    }
+}
+
+/// 改期自选日期：zh_CN 图形日历，选好后点「改到这天」。
+struct IOSReschedulePickDateSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let start: LocalDate
+    let onPick: (LocalDate) -> Void
+    @State private var day: LocalDate
+
+    init(start: LocalDate, onPick: @escaping (LocalDate) -> Void) {
+        self.start = start
+        self.onPick = onPick
+        _day = State(initialValue: start)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                DatePicker("日期", selection: IOSFormTime.dateBinding($day), displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .tint(IOSColors.selectedOrange)
+                    .labelsHidden()
+                Text(IOSDateFormat.dayWithRelative(day, today: model.today))
+                    .font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.text)
+                Button { onPick(day) } label: {
+                    Text("改到这天").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background(IOSColors.selectedOrange, in: Capsule())
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .background(IOSColors.backgroundBottom)
+            .navigationTitle("选择日期").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
+        }
+        .iosChineseDatePicker()
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -230,7 +294,9 @@ struct IOSReschedulePicker: View {
                 onPick: { option in
                     onRun(IOSQuickActionRules.rescheduleChoice(item, option))
                 },
-                onClear: { onRun(.clearDate) })
+                onClear: { onRun(.clearDate) },
+                onCustom: { onRun(.reschedule($0)) },
+                customStart: item.occurrence.startDate ?? model.today)
         }
     }
 }

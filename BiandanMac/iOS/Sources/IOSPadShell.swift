@@ -6,6 +6,7 @@ struct IOSPadShell: View {
     let mode: IOSLayoutMode
     @Environment(\.iosShowSettings) private var showSettings
     @Environment(\.iosShowAI) private var showAI
+    @Environment(IOSViewContext.self) private var viewContext
     @State private var visibility: NavigationSplitViewVisibility
     @State private var searchPresented = false
 
@@ -58,7 +59,7 @@ struct IOSPadShell: View {
     }
     private func perform(_ action: IOSShortcutAction) {
         switch action {
-        case .newTask: model.newTaskPreset = model.makeNewTaskPreset()
+        case .newTask: model.newTaskPreset = IOSNewTaskDefaults.preset(model: model, context: viewContext)
         case .smartAdd: showAI()
         case .settings: showSettings()
         case .goto(let item): model.sidebarSelection = item

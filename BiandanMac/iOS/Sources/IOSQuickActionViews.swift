@@ -256,7 +256,9 @@ struct IOSQuickActionPanel: View {
                 options: IOSQuickActionRules.rescheduleOptions(item, today: model.today),
                 canClear: IOSQuickActionRules.canClearDate(item),
                 onPick: { if let action = IOSQuickActionRules.rescheduleChoice(item, $0) { run(action) } else { dismiss() } },
-                onClear: { run(.clearDate) })
+                onClear: { run(.clearDate) },
+                onCustom: { run(.reschedule($0)) },
+                customStart: item.occurrence.startDate ?? model.today)
         }
     }
     private func quadrantSection(_ item: OccurrenceItem) -> some View {

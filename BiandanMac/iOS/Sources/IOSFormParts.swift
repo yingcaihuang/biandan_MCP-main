@@ -360,6 +360,7 @@ private extension Binding {
 // MARK: - 重复
 
 struct IOSRepeatPicker: View {
+    @Environment(AppModel.self) private var model
     @Binding var draft: IOSTaskDraft
     var lockedRepeating = false
     var onChange: () -> Void = {}
@@ -393,7 +394,7 @@ struct IOSRepeatPicker: View {
     }
 
     var body: some View {
-        let start = draft.startDate ?? LocalDate.today()
+        let start = draft.startDate ?? model.today
         Menu {
             if !lockedRepeating {
                 Button("不重复") { draft.repeatRule = nil; draft.habit = false; onChange() }
