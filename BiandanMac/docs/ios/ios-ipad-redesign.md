@@ -86,3 +86,31 @@
 - 删除 `IOSGridLayout`、`IOSCardGrid` 与 `IOSGridLayoutTests`；`iosPadReadingWidth`（打卡、番茄钟）移到 `IOSPadLayout.swift`。四象限页不变。
 - 横屏 3 列的说明不再适用；横屏单列居中，未截图。
 - 验证：iPhone 17 Pro 与 iPad 13 各 484 个测试通过（1 跳过），macOS `swift test` 433 个通过。
+
+## 变更：iOS 删除确认与 iPad 全屏设置
+
+### 删除确认（`IOSDeleteConfirmView`，`IOSDeleteConfirm.swift`）
+- 之前 iOS 复用共享核心里 macOS 风格的 `DeleteTaskSheet`（固定 440×330/440 的窗口尺寸）。现在根视图 `IOSRootView` 的 `.sheet(item: $model.deleteRequest)` 改用 iOS 自己的视图；`DeleteTaskSheet` 与 macOS 行为不变。
+- 内容：红色垃圾桶图标 + 标题，待删事项卡（分类色点、标题、时间/重复摘要、分类标签），重复任务的范围单选（范围与 API 同核心：`DeleteScope` 仅本次 / 本次及之后未完成的 / 整个系列，每项一句说明），影响范围（沿用 `model.deletePlan` 预览），红色确认按钮（文案随范围：删除本次 / 删除本次及之后 / 删除整个系列；非重复为「删除」），取消。处理中按钮禁用并显示进度、不可下拉关闭；失败走 `iosOperationAlert`，成功给 `IOSHaptics.success()`。删除调用仍是 `model.deleteTask(_:scope:)`，撤销行为不变。
+- 呈现：iPhone 为 `.height(内容高度)` detent 的半屏 sheet（用 `onGeometryChange` 量内容高度）；iPad 用 `presentationSizing(.fitted)`，内容理想宽度 440pt（上限 480pt）。
+- 入口：行内删除、左滑、快捷操作面板、长按菜单都是设置 `model.deleteRequest`，自动走新界面。
+- 详情页删除：以前是 `dismiss()` 后固定等 450ms。现在 `IOSPresentationState.requestDelete` 记下 `pendingDelete` 并关闭详情，根视图在详情 sheet / 全屏封面的 `onDismiss` 里取走并设置 `deleteRequest`，不再依赖固定延迟。快捷操作面板里点删除仍是「面板关闭后等 450ms」（面板在行内持有，没有可挂 onDismiss 的统一位置），未改。
+- Debug 预置：`BIANDAN_IOS_SHEET=delete-single`（od2，单次任务）、`delete-repeat`（od3，重复任务）。演示模式下影响范围用本地估算值，不调云端。
+
+### iPad 全屏设置（`IOSPadSettingsView`，`IOSSettingsPad.swift`）
+- 方案：fullScreenCover + 设置自己的 `NavigationSplitView`（二选一里选这个）。理由：设置本身有 9 个分区，需要左右两栏才不像放大的手机页；放在两栏壳里替换内容区会与根视图持有弹层的约定（换壳不丢弹层）冲突，而封面同样由 `IOSSignedInRoot` 持有。
+- 条件：`IOSPadSettingsNav.usesFullScreen(mode)`，即 `padCollapsed` / `padPinned`；`compact`（iPhone、窄窗口）仍是原来的 `IOSSettingsView` sheet，未改动。
+- 左栏分区（`IOSSettingsSection`）：账号；智能体 → AI 智能识别；数据与同步 → 账号与云同步、导入日程、统计、本地备份与导出；偏好 → 外观与显示、通知；更多 → 关于。右栏是该分区详情；通知从原「外观与显示」卡里拆出。
+- 二级页在右栏内显示：新增 `IOSSettingsPage` 容器，嵌入时（`iosSettingsEmbedded`）不再自带 NavigationStack 与「完成」，标题进右栏导航栏，「完成」关闭整个设置。导入日程、统计、AI、同步、备份都用它；单独弹出时行为不变。
+- 二级弹层尺寸：导入向导、编辑来源、同步日志、导入预览在 iPad 上改用 `presentationSizing(.page)`（`iosLargeSheetSizing`，约占窗口 9 成），原来的 `.form`（约 540×620）太小。
+- 智能添加、新建、详情：截图检查后仍用 `.form`。试过 `.page`，内容很少的页面会在 9 成大的弹层里留下大片空白，反而不好看；曾试自定义 `PresentationSizing` 固定 700pt，模拟器上尺寸没有生效，已放弃。这三个页面没有加大。
+- Debug 预置：`BIANDAN_IOS_SHEET=settings`（账号）、`settings-import`、`settings-stats`、`settings-ai` 等，iPad 上自动选中对应分区。
+
+### 截图
+`docs/ios/screenshots/ios-delete-and-settings/`：`iphone-delete-{single,repeat}`、`ipad-delete-{single,repeat}`、`ipad-settings-{home,import,stats}`。已复制到 `docs/android/ui-reference` 的 08 / 11 / 14 目录并登记；旧的 iPad 小窗设置截图标为过时。
+
+### 未验证
+- simctl 不能点按：删除确认的按钮点击、进度、失败提示、成功触感，范围单选的点击，iPad 设置左栏切换与右栏内导航，没有交互验证。
+- iPad 竖屏以外（横屏、Split View 窄窗口）的设置和删除确认没有截图。
+- 导入向导 / 编辑来源 / 日志 / 预览的 `.page` 尺寸没有截图（只能点按触发）。
+- iPhone 删除确认下方有约 40pt 底部留白（home 指示条安全区）。
