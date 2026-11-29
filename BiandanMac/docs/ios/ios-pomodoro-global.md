@@ -94,3 +94,9 @@ iPhone 其他 Tab（运行中）：[日历](screenshots/ios-pomodoro-global/ipho
 - 时长：启动、结束 2.5 秒；暂停/继续 1.8 秒。减少动态效果时只做淡入淡出。VoiceOver 播报由 `IOSToastCenter.show` 统一发出。
 - 象限页的卡片只有徽标，没有 `IOSTodoCard`，因此始终落到底部横幅。
 - 截图：`screenshots/ios-pomodoro-polish/iphone-pomodoro-toast.png`、`iphone-pomodoro-toast-bottom.png`。
+
+## 控制面板与番茄钟页改版
+
+- 控制面板：关联事项行（列表色点，点按关闭面板并打开详情；无关联显示「自由专注」）、大圆环 + mm:ss + 状态、橙色「暂停/继续」、红字描边「结束」（保留确认）、「今日 N 颗 · M 分钟」；右上角「番茄钟页」小按钮。iPhone 高度档位 `[.height(440), .large]`，内容可滚动。
+- 番茄钟页：空闲 / 进行 / 暂停三种版式；时长快捷 15/25/45/60 加「专注」步进；开始专注走 `iosStartPomodoro`；结束同样需要确认；下方内嵌「今日记录」卡片。
+- 移除了「休息」「暂停」时长步进：核心没有休息/暂停计时，保留的 `biandan.ios.breakMinutes` / `pauseMinutes` 存储值不再使用，也不会假装有这些功能。
