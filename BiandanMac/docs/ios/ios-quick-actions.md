@@ -102,3 +102,16 @@ xcrun simctl io <udid> screenshot out.png
 - 上面「行内 4 个图标」「行内加移到象限」两段中的图标数量和顺序已被本节取代，现行顺序见「行内 7 个图标」。
 - 截图（`BIANDAN_IOS_DEMO=1`，`BIANDAN_IOS_TAB=0`）：`screenshots/ios-pomodoro-polish/rows-7icons-iphone.png`、`rows-7icons-ipad.png`。
 - 未验证：窄宽度收纳只有单元测试，没有截图。`BIANDAN_IOS_WIDTH` 只覆盖根视图选布局模式的宽度，不改变卡片实际宽度，在 iPhone 17 Pro 与 iPad 13 上试过，画面与不加变量相同，所以没有可用的收纳截图（需 iPhone SE 级设备或分屏）。系统 `Menu`（番茄钟时长、改期、分类、象限）的展开态、触觉反馈无法用 `simctl` 点按，未验证。
+## 变更：行内弹出改为选择块（ios-row-popovers）
+行内「改期」「移到分类」「移到象限」「番茄钟」不再用系统 `Menu`（一个很大的磨砂纵向列表，离按钮远）。改为 `.popover` 锚定在被点的图标上，箭头指向该图标，iPhone 上用 `.presentationCompactAdaptation(.popover)` 保持 popover。收藏仍是一点即切换，删除仍直接走删除确认，「…」仍是快捷操作面板。
+- 容器 `IOSPickerPopover`（`IOSRowPickers.swift`）：小标题 + 内容，12pt 内边距，宽 210–280pt，暖色毛玻璃底（`ultraThinMaterial` 叠 `backgroundTop`），选中态橙色描边加浅橙底。容器内挂 `iosOperationAlert`，执行失败时选择块保留并提示。
+- 选项块组件 `IOSRescheduleBlocks` / `IOSQuadrantBlocks` / `IOSDurationBlocks` 同时被快捷操作面板的改期、象限、番茄钟区使用，外观一致；面板的分类区保持原来的网格 chip（宽度和滚动方式不同，没有复用）。
+- 番茄钟（标题「开始专注」）：一行 4 个时长块 15 / 25 / 45 / 60（大数字 + 「分钟」），上次用的时长（默认 25）高亮，点即开始并给轻触感。本项正在进行：显示「本项正在专注，剩余 mm:ss」和「打开控制面板」。被其他事项占用：在选择块里直接显示「已有番茄钟进行中…」和「查看当前番茄钟」，不再弹 alert（比先收起再弹 alert 连贯，守卫规则不变，所有启动入口仍经过 `IOSPomodoroStartGuard`）。状态映射是纯函数 `IOSQuickActionRules.pomodoroPickerState`。
+- 改期：今天 / 明天 / 下周一 / 无日期，每块带日期小字（如「11/30 周一」）；当前日期高亮，选当前日期只关闭；日期相同的选项只留一个（周日时明天就是下周一）；重复任务标题旁标「只改这一次」；不可清除日期时不显示「无日期」。快捷操作现有没有「选择日期…」入口，所以没有加。
+- 移到分类：色点 + 名称，当前项勾选，最多约 190pt 高后滚动，末尾「新建分类…」先收起选择块，再弹现有 `IOSAddListSheet`。
+- 移到象限：2×2 象限色块，当前象限勾选。
+- 选择后：动作经 `iosQuickActionRunner`（撤销、演示模式只改本地快照、失败提示不变），成功才收起并给 light 触感；番茄钟开始、打开控制面板、新建分类要等 popover 收起 450ms 再触发（提示与 sheet 不能叠在 popover 上），开始后的提示仍锚定到该卡片。
+- 每个 `IOSRowActionBar` 自己持有 `picker` 状态，popover 附在被点图标上，List 行复用时不会弹错行；卡片点击、左右滑不受影响（弹出只由图标按钮触发）。iPad 单列与日历页当天列表同样使用；窄屏被收进「…」的项仍走快捷操作面板。
+- 演示模式预置（仅 Debug）：`BIANDAN_IOS_SHEET=row-pomodoro|row-date|row-list|row-quadrant`，目标行由 `BIANDAN_IOS_ROW`（如 `od1`）指定，不指定则取第一个出现的行；番茄钟三态配合 `BIANDAN_IOS_POMODORO=running`：`od1` 为本项进行中，`od3` 为被占用，不设为可开始。
+- 截图：`screenshots/ios-row-popovers/`（`iphone-*`、`ipad-*`：`pomodoro-ready`、`pomodoro-running-here`、`pomodoro-blocked`、`date`、`list`、`quadrant`），已复制到 `docs/android/ui-reference/09-quick-actions/rowpop-*.png`。人工查看：选择块贴着被点图标，箭头指向它，宽度约 210–280pt，没有被屏幕边缘裁切，iPhone 上不是 sheet。
+- 未验证：触感、真机点击、VoiceOver 实读、选择后真实账号写入、iPhone SE 等窄机型的位置。
