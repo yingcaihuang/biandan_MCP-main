@@ -96,6 +96,14 @@ enum PomodoroNotifier {
     }
 }
 
+/// 在不继承调用方取消状态的任务里执行（仍在主线程）。
+enum PomodoroRecording {
+    @MainActor
+    @discardableResult
+    static func uncancelled<T>(_ work: @escaping @MainActor () async -> T) async -> T {
+        await Task { @MainActor in await work() }.value
+    }
+}
 extension AppModel {
     /// 列表里选中的待完成任务，番茄钟可以关联到它。
     var selectedPendingItem: OccurrenceItem? {
@@ -132,7 +140,10 @@ extension AppModel {
                                     body: "「\(session.title)」专注了 \(session.plannedMinutes) 分钟，已记入专注记录。")
         }
         guard let input = session.record(at: now, completed: completed) else { return }
-        await createFocus(input)
+        // 自动到时由 ticker 任务调用本函数，上面的 cancelPomodoro() 取消的正是当前任务；
+        // 直接 await 会让补记的网络请求抛 CancellationError（iOS 锁屏到点、解锁后提示「补记专注失败」）。
+        // 放进不继承取消状态的新任务里补记。
+        await PomodoroRecording.uncancelled { await self.createFocus(input) }
     }
 
     /// 后台检查是否到时，面板关着也能按时结束并补记。
