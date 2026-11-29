@@ -51,6 +51,7 @@ enum IOSDetailPresentation: Equatable { case fullScreen, sheet }
 struct IOSTaskDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.iosRequestDelete) private var requestDeleteAction
     @Environment(\.iosTaskWriter) private var makeWriter
     let item: OccurrenceItem
     /// 弹出形态：iPhone 全屏，iPad 居中表单 sheet。
@@ -293,17 +294,11 @@ struct IOSTaskDetailView: View {
         }
     }
 
-    /// 删除确认弹层挂在根视图上；详情（全屏或 sheet）要先收起，否则无法再弹出。
+    /// 删除确认弹层挂在根视图上；详情（全屏或 sheet）要先收起，根视图在收起动画结束后弹出确认。
     private func requestDelete() {
-        let target = current
-        dismiss()
-        Task {
-            try? await Task.sleep(for: .milliseconds(450))
-            model.deleteRequest = target
-        }
+        requestDeleteAction(current)
     }
 }
-
 /// 只有一行「添加子任务」输入框。
 struct IOSSubtaskAdder: View {
     @Binding var subtasks: [String]

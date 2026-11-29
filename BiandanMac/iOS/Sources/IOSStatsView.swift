@@ -4,7 +4,6 @@ import SwiftUI
 /// 设置 →「统计」：任务 / AI 识别 / AI 决策 / 导入同步。卡片式，手机一列、iPad 两列；图表用 Swift Charts，点柱子看数值。
 struct IOSStatsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var subject: IOSStatsSubject = .tasks
     @State private var range: StatsRange = .month
     @State private var width: CGFloat = 390
@@ -23,7 +22,7 @@ struct IOSStatsView: View {
 
     var body: some View {
         let input = input
-        NavigationStack {
+        IOSSettingsPage(title: "统计") {
             ScrollView {
                 VStack(spacing: 14) {
                     controls
@@ -40,11 +39,7 @@ struct IOSStatsView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .iosBackground()
-            .navigationTitle("统计")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
-        .tint(Theme.accent)
     }
 
     private var controls: some View {

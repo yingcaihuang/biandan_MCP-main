@@ -7,6 +7,8 @@ struct IOSPresentationState: Equatable {
     var opensRepeat = false
     var showSettings = false
     var showAI = false
+    /// 详情里点删除：先收起详情，收起动画结束后（onDismiss）再弹删除确认。
+    var pendingDelete: OccurrenceItem?
 
     var isPresenting: Bool { detail != nil || showSettings || showAI }
 
@@ -32,6 +34,15 @@ struct IOSPresentationState: Equatable {
         showAI = true
     }
 
+    mutating func requestDelete(_ item: OccurrenceItem) {
+        pendingDelete = item
+        closeDetail()
+    }
+    /// 取走待删除的事项（只取一次）。
+    mutating func takePendingDelete() -> OccurrenceItem? {
+        defer { pendingDelete = nil }
+        return pendingDelete
+    }
     mutating func closeDetail() {
         detail = nil
         opensRepeat = false

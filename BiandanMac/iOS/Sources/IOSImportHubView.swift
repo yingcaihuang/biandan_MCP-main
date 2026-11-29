@@ -3,7 +3,6 @@ import UniformTypeIdentifiers
 /// 设置 →「导入日程」：添加来源、已导入的日历（每个显示自己的同步周期）、同步选项和日志入口。
 struct IOSImportHubView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var adding: IOSImportKind?
     @State private var editing: ImportSource?
     @State private var logSource: ImportSource?
@@ -20,7 +19,7 @@ struct IOSImportHubView: View {
     }
     var body: some View {
         @Bindable var model = model
-        NavigationStack {
+        IOSSettingsPage(title: "导入日程") {
             ScrollView {
                 VStack(spacing: 18) {
                     if let notice = model.importNotice { noticeCard(notice) }
@@ -33,22 +32,18 @@ struct IOSImportHubView: View {
                 .frame(maxWidth: .infinity)
             }
             .iosBackground()
-            .navigationTitle("导入日程")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
-        .tint(Theme.accent)
         .sheet(item: $adding) { kind in
-            IOSImportAddSheet(kind: kind).environment(model).iosFormSheetSizing()
+            IOSImportAddSheet(kind: kind).environment(model).iosLargeSheetSizing()
         }
         .sheet(item: $editing) { source in
-            IOSImportEditSheet(source: source).environment(model).iosFormSheetSizing()
+            IOSImportEditSheet(source: source).environment(model).iosLargeSheetSizing()
         }
         .sheet(isPresented: $showLog) {
-            IOSImportLogView(source: logSource).environment(model).iosFormSheetSizing()
+            IOSImportLogView(source: logSource).environment(model).iosLargeSheetSizing()
         }
         .sheet(item: $model.importPreview) { _ in
-            IOSImportPreviewSheet().environment(model).iosFormSheetSizing()
+            IOSImportPreviewSheet().environment(model).iosLargeSheetSizing()
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [UTType(filenameExtension: "ics"), .calendarEvent].compactMap { $0 }) { result in
             guard case .success(let url) = result else { return }

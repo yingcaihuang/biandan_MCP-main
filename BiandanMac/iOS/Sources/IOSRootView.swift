@@ -35,7 +35,7 @@ struct IOSRootView: View {
                 .iosFormSheetSizing()
         }
         .sheet(item: $model.deleteRequest) { item in
-            DeleteTaskSheet(item: item)
+            IOSDeleteConfirmView(item: item)
                 .environment(model)
         }
         .onAppear {
@@ -98,9 +98,15 @@ struct IOSSignedInRoot: View {
             .environment(\.iosShowAI) { presentation.openAI() }
             .environment(\.iosOpenDetail) { presentation.openDetail($0) }
             .environment(\.iosOpenRepeat) { presentation.openRepeat($0) }
-            .sheet(isPresented: flag(\.showSettings)) {
+            .environment(\.iosRequestDelete) { presentation.requestDelete($0) }
+            // iPad 宽窗口：全屏设置（左分区右详情）；iPhone 与窄窗口：原有 sheet。
+            .sheet(isPresented: settingsBinding(fullScreen: false, mode: mode)) {
                 IOSSettingsView()
                     .iosFormSheetSizing()
+            }
+            .fullScreenCover(isPresented: settingsBinding(fullScreen: true, mode: mode)) {
+                IOSPadSettingsView()
+                    .environment(model)
             }
             .sheet(isPresented: flag(\.showAI)) {
                 IOSSmartAddView()
@@ -111,12 +117,12 @@ struct IOSSignedInRoot: View {
                     .iosFormSheetSizing()
             }
             // 宽屏：居中表单 sheet；iPhone：全屏。同一时间只有一个绑定有值。
-            .sheet(item: detailBinding(pad: true, mode: mode)) { item in
+            .sheet(item: detailBinding(pad: true, mode: mode), onDismiss: showPendingDelete) { item in
                 IOSTaskDetailView(item: item, presentation: .sheet, openTime: presentation.opensRepeat)
                     .environment(model)
                     .iosFormSheetSizing()
             }
-            .fullScreenCover(item: detailBinding(pad: false, mode: mode)) { item in
+            .fullScreenCover(item: detailBinding(pad: false, mode: mode), onDismiss: showPendingDelete) { item in
                 IOSTaskDetailView(item: item, presentation: .fullScreen, openTime: presentation.opensRepeat)
                     .environment(model)
             }
@@ -124,6 +130,9 @@ struct IOSSignedInRoot: View {
         }
     }
 
+    private func showPendingDelete() {
+        if let item = presentation.takePendingDelete() { model.deleteRequest = item }
+    }
     /// 所有番茄钟启动入口的唯一实现：先判定，一次只允许一个番茄钟。
     private func startPomodoro(minutes: Int, item: OccurrenceItem?, anchor: String?) {
         switch IOSPomodoroStartGuard.decide(session: model.pomodoro, target: item, now: Date()) {
@@ -161,6 +170,11 @@ struct IOSSignedInRoot: View {
         Binding(get: { presentation[keyPath: key] }, set: { if !$0 { presentation[keyPath: key] = false } })
     }
 
+    private func settingsBinding(fullScreen: Bool, mode: IOSLayoutMode) -> Binding<Bool> {
+        Binding(
+            get: { IOSPadSettingsNav.usesFullScreen(mode) == fullScreen && presentation.showSettings },
+            set: { if !$0 { presentation.showSettings = false } })
+    }
     private func detailBinding(pad: Bool, mode: IOSLayoutMode) -> Binding<OccurrenceItem?> {
         Binding(
             get: { mode.isPad == pad ? presentation.detail : nil },
@@ -173,6 +187,8 @@ struct IOSSignedInRoot: View {
         let launch = IOSLaunchSheet.current
         if launch?.hasPrefix("settings") == true { presentation.openSettings() }
         if launch?.hasPrefix("smart-add") == true { presentation.openAI() }
+        if launch == "delete-single" { model.deleteRequest = model.snapshot.item(occurrenceID: "od2") }
+        if launch == "delete-repeat" { model.deleteRequest = model.snapshot.item(occurrenceID: "od3") }
         if launch?.hasSuffix("popover") == true || launch == "detail",
            let item = model.snapshot.item(occurrenceID: "od1") {
             presentation.openDetail(item)
@@ -306,6 +322,9 @@ private struct IOSLayoutModeKey: EnvironmentKey {
 private struct IOSShowSettingsKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
+private struct IOSRequestDeleteKey: EnvironmentKey {
+    static let defaultValue: (OccurrenceItem) -> Void = { _ in }
+}
 private struct IOSShowAIKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
@@ -319,6 +338,11 @@ extension EnvironmentValues {
     var iosShowSettings: () -> Void {
         get { self[IOSShowSettingsKey.self] }
         set { self[IOSShowSettingsKey.self] = newValue }
+    }
+    /// 详情页请求删除：先收起详情，再弹出删除确认。
+    var iosRequestDelete: (OccurrenceItem) -> Void {
+        get { self[IOSRequestDeleteKey.self] }
+        set { self[IOSRequestDeleteKey.self] = newValue }
     }
     /// 打开智能添加 sheet。
     var iosShowAI: () -> Void {

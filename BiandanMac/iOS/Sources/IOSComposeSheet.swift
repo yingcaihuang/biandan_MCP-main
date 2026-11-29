@@ -213,6 +213,14 @@ extension View {
     /// 操作失败提示。弹层里的页面必须自己挂一个：根视图的提示无法盖在已显示的弹层上。
     func iosOperationAlert() -> some View { modifier(IOSOperationAlert()) }
 
+    /// iPad 上用页面式大弹层（iOS 18+，约占窗口 9 成）：只给字段多的导入向导 / 编辑来源 / 日志 / 预览用：详情、新建、智能添加、导入向导等字段多的页面用它。
+    @ViewBuilder func iosLargeSheetSizing() -> some View {
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            self.presentationSizing(.page)
+        } else {
+            self
+        }
+    }
     /// iPad 上用表单式居中弹层（iOS 18+）；iPhone 保持半屏 / 全屏。
     @ViewBuilder func iosFormSheetSizing() -> some View {
         if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {

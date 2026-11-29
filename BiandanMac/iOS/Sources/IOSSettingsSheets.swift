@@ -3,21 +3,15 @@ import SwiftUI
 /// 设置里三个二级页面：AI 智能识别、账号与云同步、本地备份与导出。字段和逻辑沿用 macOS SettingsView 的同名分区。
 private struct IOSSubSheet<Content: View>: View {
     let title: String
-    @Environment(\.dismiss) private var dismiss
     @ViewBuilder var content: Content
     var body: some View {
-        NavigationStack {
+        IOSSettingsPage(title: title) {
             Form { content }
                 .scrollContentBackground(.hidden)
                 .iosBackground()
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
-        .tint(Theme.accent)
     }
 }
-
 struct IOSAISettingsSheet: View {
     @Environment(AppModel.self) private var model
     @State private var keyDraft = ""
