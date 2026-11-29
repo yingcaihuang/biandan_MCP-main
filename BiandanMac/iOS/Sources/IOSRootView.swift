@@ -179,6 +179,10 @@ struct IOSSignedInRoot: View {
         }
         if launch == "pomodoro-toast" { toast.show("已开始 25 分钟专注", anchor: model.pomodoro?.link?.occurrenceID ?? "od1") }
         if launch == "pomodoro-toast-bottom" { toast.show("已开始 25 分钟专注") }
+        // 配合 BIANDAN_IOS_POMODORO=running：对另一条事项再点开始，截图被拦截的提示。
+        if launch == "pomodoro-blocked", let other = model.snapshot.item(occurrenceID: "od2") {
+            startPomodoro(minutes: 25, item: other, anchor: nil)
+        }
         #endif
     }
 }

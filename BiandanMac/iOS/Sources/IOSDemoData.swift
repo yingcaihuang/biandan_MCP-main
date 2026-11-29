@@ -15,7 +15,7 @@ enum IOSDemo {
     /// BIANDAN_IOS_SHEET=compose|compose-full|detail|list-popover|quadrant-popover|settings|settings-ai|smart-add|smart-add-result：启动时直接打开对应界面。
     static var sheet: String? { env["BIANDAN_IOS_SHEET"] }
     /// BIANDAN_IOS_POMODORO=running|paused：启动时就有一个关联「整理季度汇报」的 25 分钟番茄钟（已走 7 分钟，不启动计时器）。
-    /// BIANDAN_IOS_SHEET=pomodoro-panel 打开控制面板，pomodoro-toast 在关联卡片上显示启动提示，pomodoro-toast-bottom 强制底部横幅。
+    /// BIANDAN_IOS_SHEET=pomodoro-panel 打开控制面板，pomodoro-toast 在关联卡片上显示启动提示，pomodoro-toast-bottom 强制底部横幅，pomodoro-blocked（需配合 running）对另一条事项点开始以显示拦截提示。
     static var pomodoro: String? { env["BIANDAN_IOS_POMODORO"] }
     /// BIANDAN_IOS_CAL=month|year|week 选日历范围；BIANDAN_IOS_CAL_PANEL=1 展开日面板。
     static var calendarScale: String? { env["BIANDAN_IOS_CAL"] }
