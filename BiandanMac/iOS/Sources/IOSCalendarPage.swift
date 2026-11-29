@@ -108,7 +108,7 @@ struct IOSCalendarPage: View {
         VStack(spacing: 0) {
             Button { panelOverride = !panelExpanded } label: {
                 HStack(spacing: 6) {
-                    Text("\(selected.month)/\(selected.day) \(LocalDate.weekdayNames[selected.weekday]) · \(dayItems.count) 条")
+                    Text("\(IOSDateFormat.monthDay(selected)) \(LocalDate.weekdayNames[selected.weekday]) · \(dayItems.count) 条")
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
                     Spacer(minLength: 0)
                     Image(systemName: panelExpanded ? "chevron.down" : "chevron.up")
@@ -139,7 +139,7 @@ struct IOSCalendarPage: View {
     private var controls: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(String(format: "%d/%02d", selected.year, selected.month))
+                Text(IOSDateFormat.monthTitle(selected))
                     .font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.text)
                 if let lunar = LunarCalendar.lunarDay(for: selected) {
                     Text(LunarCalendar.ganzhi(year: lunar.year) + LunarCalendar.monthName(lunar.month, leap: lunar.isLeap))
@@ -211,7 +211,7 @@ struct IOSCalendarPage: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(day.month)月\(day.day)日，\(c.total) 条待办")
+        .accessibilityLabel("\(IOSDateFormat.monthDay(day))，\(c.total) 条待办")
     }
     private func weekStrip(_ all: [OccurrenceItem]) -> some View {
         let start = weekStart(of: selected)
@@ -315,7 +315,7 @@ struct IOSCalendarPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(day.month)月\(day.day)日，\(items.count) 条待办")
+        .accessibilityLabel("\(IOSDateFormat.monthDay(day))，\(items.count) 条待办")
     }
     // MARK: 年视图
     private func yearGrid(_ items: [OccurrenceItem], width: CGFloat) -> some View {
@@ -404,12 +404,12 @@ struct IOSCalendarPage: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(day.month)月\(day.day)日，\(count) 条待办")
+        .accessibilityLabel("\(IOSDateFormat.monthDay(day))，\(count) 条待办")
     }
     private func dayHeading(count: Int) -> some View {
         let lunar = LunarCalendar.headerText(for: selected)
-        let text = String(format: "%d/%02d/%02d", selected.year, selected.month, selected.day)
-            + (lunar.isEmpty ? "" : " \(lunar)") + "·" + LocalDate.weekdayNames[selected.weekday].replacingOccurrences(of: "周", with: "周")
+        let text = IOSDateFormat.fullHeader(selected)
+            + (lunar.isEmpty ? "" : " \(lunar)")
         return HStack {
             Text(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
             Spacer()

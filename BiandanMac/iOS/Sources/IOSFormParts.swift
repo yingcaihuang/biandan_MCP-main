@@ -3,16 +3,22 @@ import SwiftUI
 
 /// 添加 / 编辑表单共用的小组件。只读写 `IOSTaskDraft`，不直接调用核心写入。
 enum IOSFormTime {
+    private static var calendar: Calendar { IOSDateFormat.calendar(weekStart: 0) }
+    /// 固定在 2001-01-01 这一天上设置时刻，避免随当前日期漂移（夏令时等）。
     static func date(_ time: LocalTime) -> Date {
-        Calendar.current.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: Date()) ?? Date()
+        let base = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1)) ?? Date(timeIntervalSinceReferenceDate: 0)
+        return calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: base) ?? base
     }
     static func time(_ date: Date) -> LocalTime {
-        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let c = calendar.dateComponents([.hour, .minute], from: date)
         return LocalTime(hour: c.hour ?? 0, minute: c.minute ?? 0) ?? .startOfDay
     }
     static func binding(_ date: Binding<LocalDate?>, fallback: LocalDate) -> Binding<Date> {
         Binding(get: { (date.wrappedValue ?? fallback).date() },
                 set: { date.wrappedValue = IOSCalendarView.localDate($0) })
+    }
+    static func dateBinding(_ date: Binding<LocalDate>) -> Binding<Date> {
+        Binding(get: { date.wrappedValue.date() }, set: { date.wrappedValue = IOSCalendarView.localDate($0) })
     }
 }
 
@@ -224,15 +230,8 @@ struct IOSDateMenu: View {
     }
 
     static func title(_ date: LocalDate?, today: LocalDate) -> String {
-        guard let date else { return "无日期" }
-        switch today.days(to: date) {
-        case 0: return "今天"
-        case 1: return "明天"
-        case 2: return "后天"
-        default: return "\(date.month)月\(date.day)日"
-        }
+        IOSDateFormat.menuTitle(date, today: today)
     }
-
     var body: some View {
         Menu {
             Button("今天") { set(today) }
@@ -248,12 +247,48 @@ struct IOSDateMenu: View {
                 DatePicker("日期", selection: IOSFormTime.binding(Binding(get: { draft.startDate }, set: { set($0) }), fallback: today),
                            displayedComponents: .date)
                     .datePickerStyle(.graphical)
+                    .iosChineseDatePicker()
                     .padding()
                     .navigationTitle("选择日期")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { picking = false } } }
             }
             .presentationDetents([.medium])
+        }
+    }
+}
+
+/// 日期行：显示「11月24日 周二」+ 相对日期标签，点击弹出（隐形的）系统日期选择器。
+struct IOSDateRow: View {
+    let title: String
+    let day: LocalDate
+    let today: LocalDate
+    let selection: Binding<Date>
+    var minimum: Date?
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer(minLength: 8)
+            Text(IOSDateFormat.day(day, today: today))
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .overlay { picker.opacity(0.015) }
+            Text(IOSDateFormat.relative(day, today: today))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(IOSColors.selectedOrange)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(IOSColors.selectedOrange.opacity(0.14), in: Capsule())
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var picker: some View {
+        if let minimum {
+            DatePicker(title, selection: selection, in: minimum..., displayedComponents: .date).labelsHidden()
+        } else {
+            DatePicker(title, selection: selection, displayedComponents: .date).labelsHidden()
         }
     }
 }
@@ -273,9 +308,11 @@ struct IOSScheduleEditor: View {
                 Text("无日期。选择日期后可以设置时间和重复。").font(.footnote).foregroundStyle(.secondary)
             } else {
                 Toggle("全天", isOn: $draft.allDay.onChange(onChange)).tint(IOSColors.selectedOrange)
-                DatePicker("开始日期", selection: IOSFormTime.binding(startBinding, fallback: today), displayedComponents: .date)
-                DatePicker("结束日期", selection: IOSFormTime.binding(endBinding, fallback: draft.startDate ?? today),
-                           in: (draft.startDate ?? today).date()..., displayedComponents: .date)
+                IOSDateRow(title: "开始日期", day: draft.startDate ?? today, today: today,
+                           selection: IOSFormTime.binding(startBinding, fallback: today))
+                IOSDateRow(title: "结束日期", day: draft.endDate ?? draft.startDate ?? today, today: today,
+                           selection: IOSFormTime.binding(endBinding, fallback: draft.startDate ?? today),
+                           minimum: (draft.startDate ?? today).date())
                 if !draft.allDay {
                     DatePicker("开始时间", selection: Binding(get: { IOSFormTime.date(draft.startTime) },
                                                                set: { draft.startTime = IOSFormTime.time($0); onChange() }),
@@ -306,8 +343,8 @@ struct IOSScheduleEditor: View {
     /// 摘要，例如「今天全天（仅一次）」。
     static func summary(_ draft: IOSTaskDraft, today: LocalDate) -> String {
         guard let start = draft.startDate else { return "无日期" }
-        var text = IOSDateMenu.title(start, today: today)
-        if let end = draft.endDate, end != start { text += " – " + IOSDateMenu.title(end, today: today) }
+        var text = IOSDateFormat.menuTitle(start, today: today)
+        if let end = draft.endDate, end != start { text += " – " + IOSDateFormat.menuTitle(end, today: today) }
         text += draft.allDay ? "全天" : " " + draft.startTime.shortText + "–" + draft.endTime.shortText
         text += "（" + IOSRepeatPicker.title(draft.repeatRule) + "）"
         return text

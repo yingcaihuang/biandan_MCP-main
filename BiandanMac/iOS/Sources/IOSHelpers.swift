@@ -36,8 +36,7 @@ enum SolarTerm {
 enum IOSDateText {
     private static func dayText(_ date: LocalDate, today: LocalDate) -> String {
         if date == today { return "今天" }
-        if date.year != today.year { return "\(date.year)年\(date.month)月\(date.day)日" }
-        return "\(date.month)月\(date.day)日"
+        return IOSDateFormat.shortDay(date, today: today)
     }
 
     private static func isAllDay(_ item: OccurrenceItem) -> Bool {

@@ -80,7 +80,7 @@ struct IOSStatsBarChart: View {
     }
     private var caption: String {
         guard let first = picked.first else { return "点柱子查看数值" }
-        let date = first.date.formatted(.dateTime.month().day())
+        let date = IOSDateFormat.monthDay(IOSCalendarView.localDate(first.date))
         let values = picked.map { "\($0.series) \(Int($0.value.rounded())) \(unit)" }.joined(separator: " · ")
         return (weekly ? "\(date) 起一周 · " : "\(date) · ") + values
     }

@@ -189,7 +189,7 @@ struct IOSSyncSettingsSheet: View {
                 LabeledContent("昵称", value: model.profile.displayName)
             }
             Section("同步") {
-                LabeledContent("上次同步", value: model.lastSyncedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "尚未同步")
+                LabeledContent("上次同步", value: model.lastSyncedAt.map { IOSDateFormat.timestamp($0) } ?? "尚未同步")
                 Picker("同步间隔", selection: $model.syncIntervalMinutes) {
                     ForEach([1, 5, 15, 30, 60], id: \.self) { Text($0 == 60 ? "1 小时" : "\($0) 分钟").tag($0) }
                 }
@@ -226,7 +226,7 @@ struct IOSBackupSettingsSheet: View {
                 Text("文件保存在「文件」App 的「在我的 iPhone/iPad 上 → 便单」。导出是只读的，不会改动云端数据。")
             }
             Section {
-                LabeledContent("上次备份", value: model.lastBackupAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "还没有备份")
+                LabeledContent("上次备份", value: model.lastBackupAt.map { IOSDateFormat.timestamp($0) } ?? "还没有备份")
                 Button(backingUp ? "备份中…" : "立即备份") {
                     Task {
                         backingUp = true

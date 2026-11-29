@@ -326,7 +326,7 @@ private struct IOSCandidateCard: View {
             }
         }
         .padding(14)
-        .environment(\.locale, Locale(identifier: "zh_CN"))
+        .iosChineseDatePicker()
         .iosGlassCard(cornerRadius: 18)
         .opacity(candidate.include ? 1 : 0.55)
     }

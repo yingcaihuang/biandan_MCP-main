@@ -19,8 +19,8 @@ final class IOSRowPickerTests: XCTestCase {
     }
 
     func testDateSubtitle() {
-        XCTAssertEqual(IOSQuickActionRules.dateSubtitle(today), "11/27 周五")
-        XCTAssertEqual(IOSQuickActionRules.dateSubtitle(today.adding(days: 3)), "11/30 周一")
+        XCTAssertEqual(IOSQuickActionRules.dateSubtitle(today), "11月27日 周五")
+        XCTAssertEqual(IOSQuickActionRules.dateSubtitle(today.adding(days: 3)), "11月30日 周一")
     }
 
     func testRescheduleOptionsKeepCurrentAndMarkIt() throws {
@@ -28,7 +28,7 @@ final class IOSRowPickerTests: XCTestCase {
         let a = try item(model, task: "d1")
         let options = IOSQuickActionRules.rescheduleOptions(a, today: today)
         XCTAssertEqual(options.map(\.title), ["今天", "明天", "下周一"])
-        XCTAssertEqual(options.map(\.subtitle), ["11/27 周五", "11/28 周六", "11/30 周一"])
+        XCTAssertEqual(options.map(\.subtitle), ["11月27日 周五", "11月28日 周六", "11月30日 周一"])
         XCTAssertEqual(options.filter(\.isCurrent).count, a.occurrence.startDate.map { d in [today, today.adding(days: 1), today.adding(days: 3)].contains(d) ? 1 : 0 })
         // 选当前日期不动作，选其他日期改期。
         for option in options {

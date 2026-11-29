@@ -41,7 +41,7 @@ struct IOSSettingsView: View {
                     .font(.footnote).foregroundStyle(Theme.subtext)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6).padding(.top, -12)
                 IOSSettingsCard(title: "数据与同步") {
-                    IOSSettingsRow(spec: spec(.cloudSync), detail: model.lastSyncedAt.map { $0.formatted(date: .omitted, time: .shortened) } ?? "尚未同步",
+                    IOSSettingsRow(spec: spec(.cloudSync), detail: model.lastSyncedAt.map { IOSDateFormat.clock($0) } ?? "尚未同步",
                                    chevron: true) { sheet = .sync }
                     IOSSettingsDivider()
                     IOSSettingsRow(spec: spec(.importSources), detail: IOSImportRules.hubDetail(model.importSources.count), chevron: true) { sheet = .importHub }

@@ -23,7 +23,7 @@ enum IOSPomodoroPickerState: Equatable {
 extension IOSQuickActionRules {
     /// 「11/30 周一」。
     static func dateSubtitle(_ date: LocalDate) -> String {
-        "\(date.month)/\(date.day) \(LocalDate.weekdayNames[date.weekday])"
+        "\(date.month)月\(date.day)日 \(LocalDate.weekdayNames[date.weekday])"
     }
 
     /// 行内改期选择块：今天 / 明天 / 下周一（日期相同只留第一个），当前日期标记高亮而不是被排除。

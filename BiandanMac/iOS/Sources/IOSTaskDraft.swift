@@ -23,7 +23,7 @@ enum IOSReminderOffset: Hashable, Sendable {
         case .before(let minutes) where minutes % 1440 == 0: return "提前\(minutes / 1440)天"
         case .before(let minutes) where minutes % 60 == 0: return "提前\(minutes / 60)小时"
         case .before(let minutes): return "提前\(minutes)分钟"
-        case .absolute(let date, let time): return "\(date.month)月\(date.day)日 \(time.shortText)"
+        case .absolute(let date, let time): return IOSDateFormat.dateTime(date, time, today: .today())
         }
     }
 

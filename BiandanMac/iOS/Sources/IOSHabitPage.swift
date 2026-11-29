@@ -50,7 +50,7 @@ struct IOSHabitPage: View {
                         .frame(width: 14, height: 14)
                         .overlay { if offset == 0 { Circle().strokeBorder(tint, lineWidth: 1.5).frame(width: 18, height: 18) } }
                         .frame(maxWidth: .infinity)
-                        .accessibilityLabel("\(day.month)月\(day.day)日" + (checked ? "已打卡" : "未打卡"))
+                        .accessibilityLabel(IOSDateFormat.monthDay(day) + (checked ? "已打卡" : "未打卡"))
                 }
             }
         }
