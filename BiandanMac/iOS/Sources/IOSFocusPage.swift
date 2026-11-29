@@ -42,7 +42,9 @@ struct IOSFocusPage: View {
             }
         }
         .iosPadReadingWidth()
-        .sheet(isPresented: $showPicker) { picker }
+        .sheet(isPresented: $showPicker) {
+            IOSLinkPickerSheet(selected: linked) { linked = $0 }
+        }
         .iosPomodoroEndConfirmation(isPresented: $confirmEnd, model: model)
         .onChange(of: keepAwake) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; keepAwake = false }
@@ -176,19 +178,5 @@ struct IOSFocusPage: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .iosGlassCard(cornerRadius: 14)
-    }
-
-    private var picker: some View {
-        NavigationStack {
-            List {
-                Button("不关联") { linked = nil; showPicker = false }
-                ForEach(model.items(for: .today).filter { $0.status == .pending }) { item in
-                    Button(item.task.taskTitle) { linked = item; showPicker = false }
-                }
-            }
-            .navigationTitle("关联事项").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { showPicker = false } } }
-        }
-        .presentationDetents([.medium, .large])
     }
 }

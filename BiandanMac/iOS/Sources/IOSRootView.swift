@@ -63,6 +63,7 @@ struct IOSSignedInRoot: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var presentation = IOSPresentationState()
     @State private var toast = IOSToastCenter()
+    @State private var viewContext = IOSViewContext()
     @State private var showPomodoroPanel = false
     @State private var pomodoroBlocked: String?
     @AppStorage(IOSFabPlacement.storageKey) private var fabStored = ""
@@ -75,6 +76,8 @@ struct IOSSignedInRoot: View {
             }
             .environment(\.iosLayoutMode, mode)
             .environment(\.iosToast, toast)
+            .environment(viewContext)
+            .onChange(of: model.sidebarSelection) { _, new in viewContext.noteSelection(new) }
             .environment(\.iosOpenFocusPage) { model.sidebarSelection = .focus }
             .environment(\.iosStartPomodoro) { minutes, item, anchor in startPomodoro(minutes: minutes, item: item, anchor: anchor) }
             .environment(\.iosShowPomodoroPanel) { showPomodoroPanel = true }
@@ -128,7 +131,10 @@ struct IOSSignedInRoot: View {
                 IOSTaskDetailView(item: item, presentation: .fullScreen, openTime: presentation.opensRepeat)
                     .environment(model)
             }
-            .onAppear { applyLaunchPresets() }
+            .onAppear {
+                viewContext.noteSelection(model.sidebarSelection)
+                applyLaunchPresets()
+            }
         }
     }
 

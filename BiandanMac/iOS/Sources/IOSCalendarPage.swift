@@ -3,6 +3,7 @@ import SwiftUI
 struct IOSCalendarPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.iosLayoutMode) private var layoutMode
+    @Environment(IOSViewContext.self) private var viewContext
     var onMenu: () -> Void = {}
     var onAI: () -> Void = {}
     var onAvatar: () -> Void = {}
@@ -10,7 +11,6 @@ struct IOSCalendarPage: View {
     enum Scale: String, CaseIterable { case year = "年", month = "月", week = "周" }
     enum StatusFilter: String, CaseIterable { case all = "全部", pending = "待完成", done = "已完成" }
     @State private var scale: Scale = .week
-    @State private var selected: LocalDate = .today()
     @State private var status: StatusFilter = .all
     @State private var importantOnly = false
     @State private var panelOverride: Bool?
@@ -20,6 +20,11 @@ struct IOSCalendarPage: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// 日面板是否展开：宽屏默认展开，用户点过之后以用户为准。
     private var panelExpanded: Bool { panelOverride ?? layoutMode.isPad }
+    /// 选中日放在 IOSViewContext 里，切标签 / 侧栏重建页面后仍保留。
+    private var selected: LocalDate {
+        get { viewContext.calendarDay }
+        nonmutating set { viewContext.calendarDay = newValue }
+    }
     private var filterActive: Bool { status != .all || importantOnly }
     /// 与 IOSCalendarView 相同的重叠判断：开始日 ≤ 当天 ≤ 结束日。
     static func covers(_ item: OccurrenceItem, _ day: LocalDate) -> Bool {
@@ -61,6 +66,8 @@ struct IOSCalendarPage: View {
                 model.newTaskPreset = NewTaskPreset(date: selected)
             }
             .iosHidesPhoneNavBar()
+            .onAppear { viewContext.calendarVisible = true }
+            .onDisappear { viewContext.calendarVisible = false }
             #if DEBUG
             .onAppear {
                 guard IOSDemo.isEnabled else { return }
