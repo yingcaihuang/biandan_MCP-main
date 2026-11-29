@@ -118,3 +118,34 @@ iPhone 其他 Tab（运行中）：[日历](screenshots/ios-pomodoro-global/ipho
 - 截图（均在 `screenshots/ios-pomodoro-polish/`）：`panel-iphone-running/paused.png`、`panel-ipad-running/paused.png`、`focus-page-{iphone,ipad}-{idle,running,paused}.png`、`iphone-pomodoro-toast.png`、`iphone-pomodoro-toast-bottom.png`、`toast-ipad-anchored.png`、`pomodoro-blocked-{iphone,ipad}.png`、`rows-7icons-{iphone,ipad}.png`。
 - 验证：iPhone 17 Pro 与 iPad 13 各 502 个测试（1 跳过）0 失败；macOS `swift test` 433 个测试（1 跳过）0 失败。
 - 未验证：触觉反馈、系统 `Menu` 的真实点按、App 在后台时的真实计时与到点通知（只有规则单测）、窄宽度图标收纳的截图。
+## 关联事项选择器与「只看今天」排查（ios-fields-and-dates）
+### 问题
+番茄钟页的关联选择器固定调用 `model.items(for: .today)`，用户在侧栏 / 日历里切到别的视图或日期后，打开番茄钟页只能选今天的事项。打开番茄钟页本身还会把 `sidebarSelection` 覆盖成番茄钟，原视图信息丢失。
+### 设计
+- `IOSViewContext`（`@Observable`，跨页保存，不持久化）记住日历选中日 `calendarDay` 和最近一次停留的清单类视图 `lastFilter`。
+- 选择器 `IOSLinkPickerSheet`：顶部搜索（标题、备注、分类，不分大小写），下面一排范围胶囊，列表按日分组，每组标题是中文日期 + 橙色相对标签（`11月27日 周五 2天前`），第一行「不关联」。全天事项不显示 00:00。
+- 范围：今天 / 近 7 天 / 当前视图（仅当最近停留的视图不是今天、近 7 天、全部时出现）/ 日历所选（选中日不是今天时出现）/ 全部待办。默认范围：最近视图是近 7 天或其他清单就沿用它，否则今天。
+- 只列待完成事项（与原来一致，`canPomodoro`），按开始日、开始时刻升序，无日期排最后。范围内没有结果时显示空状态并提示换范围。
+- 截图：`screenshots/ios-fields-and-dates/{iphone,ipad13}-focus-picker-next7.png`。启动：`BIANDAN_IOS_DEMO=1 BIANDAN_IOS_TAB=4 BIANDAN_IOS_SHEET=focus-picker BIANDAN_IOS_LINK_SCOPE=next7`（也可 `all`、`day` 配 `BIANDAN_IOS_CAL_DAY=YYYY-MM-DD`、`view` 配 `BIANDAN_IOS_SELECT`，`BIANDAN_IOS_LINK_SEARCH=文字`）。
+### 「写死今天」排查表
+| # | 位置 | 结论 | 处理 |
+|---|---|---|---|
+| 1 | 番茄钟关联选择器 | 缺陷 | 上面的新选择器 |
+| 2 | 日历页选中日只存在页面 `@State` | 缺陷：切标签后重置 | 上移到 `IOSViewContext.calendarDay` |
+| 3 | 日历页「+」预设日期 | 已跟随选中日 | 保持，加测试 |
+| 4 | 其他页「+」、iPad 快捷键新建 | 清单页沿用 macOS（今天）；当前页是日历时用选中日 | `IOSNewTaskDefaults.preset` + 测试 |
+| 5 | 四象限「+」与表头 | 今天正确（四象限没有日期选择） | 保持，仅换格式化 |
+| 6 | 四象限「近 N 天」范围 | 从今天起算正确 | 保持 |
+| 7 | 改期快捷项（今天 / 明天 / 下周一） | 相对今天正确 | 保持；新增「选日期…」自选绝对日期（zh_CN 图形选择器） |
+| 8 | 时光轴 | 「从现在起」进度条，今天正确 | 保持 |
+| 9 | 打卡页近 14 天、今日打卡 | 打卡按真实日期，今天正确 | 保持 |
+| 10 | 智能添加默认日期 | 解析基准是真实今天；文字里没有日期时应取日历选中日 | 日历在屏幕上时用选中日，其余今天 |
+| 11 | 新建面板文字没有日期 | 面板预设日期优先 | 保持并加测试 |
+| 12 | 重复任务改规则 `fromDate` | 从今天起生效，与 macOS 一致 | 保持 |
+| 13 | 番茄钟页「今日」记录与统计 | 标签就是今日 | 保持 |
+| 14 | 统计页范围 | 以今天结束，正确 | 保持 |
+| 15 | 设置里的备份 / 同步时间 | 显示时间戳，不是今天语义 | 只换成中文时间格式 |
+| 16 | 重复规则选择器里的 `LocalDate.today()` | 有 model 时应用 `model.today` | 已改 |
+| 17 | 导入页默认日期 | 没有 `Date()` / today 默认值 | 无需改 |
+### 原则
+**「今天」在事情由真实时钟定义时是对的**：今日统计、打卡、逾期判断、时光轴、四象限近 N 天、改期快捷项今天 / 明天 / 下周一、解析相对词、重复规则从今天起生效。**用户选了日期或视图时以用户的选择为准**：日历选中日决定新建默认日期和「+」；番茄钟关联选择器按当前视图 / 日期 / 搜索筛选。

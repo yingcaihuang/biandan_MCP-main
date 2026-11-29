@@ -107,3 +107,42 @@ macOS 版（`Sources/BiandanMac/Views`）不改；共享的 macOS 样式视图�
 - 添加待办没有复制按钮、附件、图片；详见上一节。
 - 玻璃效果在 iOS 26 用 glassEffect，更低版本用 ultraThinMaterial，观感与参考图略有差别。
 - 系统日历表单是 macOS 版共享视图，iPhone 上等比缩小显示，字号偏小。
+## 字段对照表：macOS 检查器 ↔ iOS / iPadOS 新建与详情（ios-fields-and-dates）
+macOS 以 `Views/InspectorEditing.swift`、`InspectorView.swift`、`NewTaskSheet.swift`、`RecurrenceEditor.swift` 为准。iOS 不照搬「每组一个保存」：新建一次性「添加」，详情沿用顶部「保存」与「放弃修改」确认。字段多时用折叠行，新建只放常用，详情放全。
+| macOS 字段（核心键） | iOS 此前 | 本次 | 位置与交互 |
+|---|---|---|---|
+| 标题 taskTitle | 有 | - | 新建输入框 / 详情标题 |
+| 备注 remark | 有 | - | 「备注」折叠行 |
+| 分类 id3 | 有 | - | 分类胶囊 popover。iPhone 新建里默认分类只显示图标，避免胶囊被挤成「未…」 |
+| 重要 / 紧急 | 有 | - | 象限胶囊 popover |
+| 收藏 isCollectible | 有 | - | 星标胶囊 |
+| 指定日期 haveNoTime | 只有「无日期」菜单项 | 补齐 | 「时间」组首行「指定日期」开关，关闭即清除日程；重复任务不可关 |
+| 开始 / 结束 startTime / endTime | 英文系统日期选择器 | 重做 | 中文日期 + 橙色相对标签，选择器 zh_CN；结束不早于开始 |
+| 指定时刻 validStart/EndTime | 「全天」开关 | 改名 | 「指定时刻」开关（开 = 非全天），开始 / 结束时刻 24 小时制 |
+| 设为重复… loopSet 等 | 有（预设 + 自定义规则表单） | - | 「时间」组内的「重复」菜单；自定义复用共享 `RepeatRuleEditor`（单位、间隔、星期、日期筛选、持续天数、习惯） |
+| 习惯 isLoop=2 | 有 | - | 选了重复规则后出现「标记为习惯（打卡）」开关 |
+| 时间提醒 isRemind bit0 | 只有预设偏移菜单 | 补齐 | 新建「更多选项」/ 详情「时间提醒」组：开关 + 提醒于（日期）+ 提醒时刻；顶部提醒胶囊仍是预设（准时 / 提前 N）快捷入口 |
+| 地点 location | 有 | - | 「地点」组 |
+| 地图选点 | 有 | - | 「重新选点」按钮 |
+| 纬度 / 经度 | 只能地图选 | 补齐 | 「地点」组（新建在「更多选项」）两个数字输入，GCJ-02 提示；只填一个报「纬度和经度需要一起填写，并且是数字。」且禁用保存 / 添加；两个都清空表示没有坐标（写 -1） |
+| 地点提醒 isRemind bit1 | 有 | - | 「到达地点时提醒」开关，没有有效坐标时不可开 |
+| 完成目标方式 unitTimeNumber | 无（只有子任务） | 补齐 | 「完成目标」组：分段「按次数 / 子任务」 |
+| 每次次数 | 无 | 补齐 | 按次数模式下的步进器（1–99 次） |
+| 子任务 subtasks | 有 | 并入完成目标 | 仅在「子任务」模式显示，最多 20 项 |
+| 本次进度 | 无 | 补齐 | 详情顶部步进器，立即生效；「清零进度」在 ... 菜单 |
+| 完成 / 放弃 / 恢复 | 有 | - | 详情 ... 菜单 |
+| 附件 | 只读 | 不做 | 核心没有写入接口，详情只读列出，标注「（只读）」 |
+| 高级 / 原始 JSON | - | 不做 | macOS 调试用，iOS 不提供 |
+### 联动规则
+- 时间提醒的值是 `IOSReminderOffset`：`before(N)`（相对开始时刻）或 `absolute(日期, 时刻)`。打开提醒且没有值时取 `before(0)`，即准时（全天 = 09:00，与核心 `ReminderPolicy.fillDefault` 一致）。
+- 改开始日期 / 时刻时，`before(N)` 随之重算；用户手改过提醒日期或时刻就变成 `absolute`，不再跟着开始时间走。
+- 提醒需要开始日期：没有日期时开关不可开；关闭「指定日期」会同时清掉重复、习惯和提醒。
+### 完成目标与子任务
+同一个核心字段 `unitTimeNumber`：按次数存次数（1–99），子任务存位掩码 × 100。所以两者互斥：保存时「按次数」调用 `editGoal(targetCount:)`，「子任务」调用 `editGoal(subtasks:)`。切换方式会丢弃另一种的内容；macOS 也只在子任务模式显示子任务。
+### 新建与详情的取舍
+新建面板常驻：分类 / 象限 / 星标 / 提醒预设 / 日期胶囊，下面折叠行为完成目标、时间、地点、备注，再加一个默认收起的「更多选项」（提醒日期时刻、纬度经度）。详情把时间、时间提醒、地点、完成目标、备注全部做成折叠行，重复和习惯放在「时间」组里（不单独成组）。
+### 截图
+`screenshots/ios-fields-and-dates/`：`{iphone,ipad13}-compose-dates.png`、`-compose-more.png`、`-detail-{time,remind,location,goal,repeat}.png`。DEBUG 下 `BIANDAN_IOS_DEMO=1`，`BIANDAN_IOS_SHEET=compose-dates|compose-more|detail-fields:time|remind|location|goal|repeat|repeat-rule`。详情预设会多放两条演示待办 `od70`（带提醒、坐标、子任务）和 `od71`（每周重复），只在 `detail-fields` 预设下加入，不影响默认数据的计数。
+### 未验证 / 已知
+- 模拟器无法点按，日期选择器弹出层、地图选点没有截图；开关与步进器的写入只有单元测试。
+- 「自定义重复」表单是 macOS 共享视图，iPhone 窄屏下分段控件的「农历月」会换行，字段旁带有 `loopUnit` 之类的内部键名，本次没有改共享视图，所以没有登记这张截图。
