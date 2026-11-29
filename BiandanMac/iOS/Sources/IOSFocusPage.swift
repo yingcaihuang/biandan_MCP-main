@@ -45,6 +45,10 @@ struct IOSFocusPage: View {
         .sheet(isPresented: $showPicker) {
             IOSLinkPickerSheet(selected: linked) { linked = $0 }
         }
+        .onAppear {
+            // 仅 Debug：BIANDAN_IOS_SHEET=focus-picker 直接打开关联事项选择器。
+            if IOSLaunchSheet.current == "focus-picker" { showPicker = true }
+        }
         .iosPomodoroEndConfirmation(isPresented: $confirmEnd, model: model)
         .onChange(of: keepAwake) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; keepAwake = false }

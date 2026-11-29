@@ -61,7 +61,7 @@ struct IOSExpandRow<Content: View>: View {
                     Image(systemName: icon).frame(width: 22).foregroundStyle(.secondary)
                     Text(title).foregroundStyle(.primary)
                     Spacer(minLength: 8)
-                    if let value { Text(value).foregroundStyle(.secondary).lineLimit(1) }
+                    if let value { Text(value).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }
                     Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                 }
@@ -174,6 +174,7 @@ struct IOSQuadrantPopover: View {
 // MARK: - 提醒
 
 struct IOSReminderMenu: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Binding var draft: IOSTaskDraft
     var onChange: () -> Void = {}
 
@@ -195,12 +196,20 @@ struct IOSReminderMenu: View {
             }
         } label: {
             IOSChip(icon: draft.reminder == .none ? "bell" : "bell.fill",
-                    title: draft.reminder == .none ? nil : draft.reminder.title,
+                    title: draft.reminder == .none ? nil : chipTitle,
                     active: draft.reminder != .none)
         }
         .disabled(draft.startDate == nil && !isAbsolute)
     }
 
+    /// 胶囊里用短写法（不带星期），窄屏不被截断。
+    private var chipTitle: String {
+        if case .absolute(let date, let time) = draft.reminder {
+            if sizeClass == .compact { return time.shortText }
+            return IOSDateFormat.shortDay(date, today: .today()) + " " + time.shortText
+        }
+        return draft.reminder.title
+    }
     private var isAbsolute: Bool {
         if case .absolute = draft.reminder { return true }
         return false
@@ -274,7 +283,8 @@ struct IOSDateRow: View {
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
-                .overlay { picker.opacity(0.015) }
+                .overlay { picker.colorMultiply(.clear).opacity(0.02) }
+                .clipShape(RoundedRectangle(cornerRadius: 8))
             Text(IOSDateFormat.relative(day, today: today))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(IOSColors.selectedOrange)
@@ -423,9 +433,16 @@ struct IOSRepeatPicker: View {
             }
             .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         if draft.repeatRule != nil {
             Toggle("标记为习惯（打卡）", isOn: $draft.habit.onChange(onChange)).tint(IOSColors.selectedOrange)
         }
+        }
+        .onAppear {
+            // 仅 Debug：BIANDAN_IOS_SHEET=detail-fields:repeat-rule 时自动打开自定义重复。
+            if IOSLaunchSheet.current == "detail-fields:repeat-rule", editing == nil {
+                editing = RuleDraft(rule: draft.repeatRule ?? preset(.week, start: start), start: start, habit: draft.habit)
+            }
         }
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             IOSRepeatRuleSheet(draft: Binding(get: { editing ?? RuleDraft(start: start) }, set: { editing = $0 }),

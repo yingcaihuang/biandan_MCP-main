@@ -44,6 +44,9 @@ struct IOSRootView: View {
             case "compose-full":
                 composeDetent = .large
                 model.newTaskPreset = model.makeNewTaskPreset()
+            case "compose-dates", "compose-more":
+                composeDetent = .large
+                model.newTaskPreset = model.makeNewTaskPreset()
             default: break
             }
         }
@@ -195,6 +198,12 @@ struct IOSSignedInRoot: View {
         let launch = IOSLaunchSheet.current
         if launch?.hasPrefix("settings") == true { presentation.openSettings() }
         if launch?.hasPrefix("smart-add") == true { presentation.openAI() }
+        if let day = IOSDemo.calendarDay { viewContext.calendarDay = day }
+        if let filter = IOSDemo.selectedItem { viewContext.noteSelection(filter) }
+        if launch?.hasPrefix("detail-fields:") == true,
+           let item = model.snapshot.item(occurrenceID: launch == "detail-fields:repeat" || launch == "detail-fields:repeat-rule" ? "od71" : "od70") {
+            presentation.openDetail(item)
+        }
         if launch == "delete-single" { model.deleteRequest = model.snapshot.item(occurrenceID: "od2") }
         if launch == "delete-repeat" { model.deleteRequest = model.snapshot.item(occurrenceID: "od3") }
         if launch?.hasSuffix("popover") == true || launch == "detail",

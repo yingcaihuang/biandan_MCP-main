@@ -50,6 +50,11 @@ enum IOSDemo {
     static var timelineExpanded: Bool? { env["BIANDAN_IOS_TIMELINE_EXPANDED"].map { $0 == "1" } }
     static var timelineBubble: Bool { env["BIANDAN_IOS_TIMELINE_BUBBLE"] == "1" }
     static var timelineOff: Bool { env["BIANDAN_IOS_TIMELINE_OFF"] == "1" }
+    /// BIANDAN_IOS_SHEET=focus-picker 打开番茄钟页并弹出关联事项选择器；BIANDAN_IOS_LINK_SCOPE=today|next7|day|view|all 选范围（day 用 BIANDAN_IOS_CAL_DAY=YYYY-MM-DD，view 用 BIANDAN_IOS_SELECT），BIANDAN_IOS_LINK_SEARCH=文字 预填搜索。
+    /// BIANDAN_IOS_SHEET=compose-dates|compose-more 打开新建面板（大尺寸）并展开时间 / 更多选项；detail-fields:time|remind|location|goal|repeat|repeat-rule 打开带完整字段的演示待办详情并展开对应分组。
+    static var linkScope: String? { env["BIANDAN_IOS_LINK_SCOPE"] }
+    static var linkSearch: String? { env["BIANDAN_IOS_LINK_SEARCH"] }
+    static var calendarDay: LocalDate? { LocalDate(iso: env["BIANDAN_IOS_CAL_DAY"]) }
     /// BIANDAN_IOS_WIDTH=500|800|…：覆盖根视图用来选布局模式的窗口宽度（验证窄宽度布局）。
     static var width: CGFloat? { env["BIANDAN_IOS_WIDTH"].flatMap(Double.init).map { CGFloat($0) } }
     /// BIANDAN_IOS_SIDEBAR=1：收起模式下启动时打开侧栏。
@@ -103,19 +108,37 @@ enum IOSDemo {
         var done = false
         var progress = 0
         var undated = false
+        var remindBits: Int?
+        var remindDate: LocalDate?
+        var remindTime = "09:00:00"
+        var location = ""
+        var coordinate: (lat: Double, lon: Double)?
+        var subtasks: [String] = []
+        var loopUnit = 0
+        var loopDates = ""
     }
 
+    /// 只有设了提醒日期 / 地点的演示待办才带这些字段，其余保持原样。
+    private static func extraAttributes(_ spec: TaskSpec) -> JSONObject {
+        var extra: JSONObject = [:]
+        if let day = spec.remindDate { extra["remindDate"] = .string(day.iso); extra["remindTime"] = .string(spec.remindTime) }
+        if !spec.location.isEmpty { extra["location"] = .string(spec.location) }
+        if let coordinate = spec.coordinate { extra["latitude"] = .double(coordinate.lat); extra["longitude"] = .double(coordinate.lon) }
+        return extra
+    }
     private static func records(_ spec: TaskSpec) -> (task: RawRecord, occurrence: RawRecord) {
-        let content = TaskContent(remark: spec.remark).encoded()
-        let task = record(.task, "t\(spec.id)", [
-            "id1": .string(spec.id), "taskTitle": .string(spec.title), "taskContent": .string(spec.remark.isEmpty ? "" : content),
+        let content = TaskContent(remark: spec.remark, subtasks: spec.subtasks).encoded()
+        let base: JSONObject = [
+            "id1": .string(spec.id), "taskTitle": .string(spec.title), "taskContent": .string(spec.remark.isEmpty && spec.subtasks.isEmpty ? "" : content),
             "id3": .string("\(spec.list)"), "isImportant": jint(spec.important ? 1 : 0), "isUrgency": jint(spec.urgent ? 1 : 0),
             "isCollectible": jint(spec.collected ? 1 : 0), "startTime": .string(spec.start.iso), "endTime": .string(spec.end.iso),
-            "isLoop": jint(spec.loop), "loopSet": jint(spec.loopSet), "loopBaseNumber": jint(1), "loopUnit": jint(0),
-            "haveNoTime": jint(spec.undated ? 1 : 0), "unitTimeNumber": jint(spec.goal),
+            "isLoop": jint(spec.loop), "loopSet": jint(spec.loopSet), "loopBaseNumber": jint(1), "loopUnit": jint(spec.loopUnit), "loopDate": .string(spec.loopDates),
+            "haveNoTime": jint(spec.undated ? 1 : 0),
+            "unitTimeNumber": jint(spec.subtasks.isEmpty ? spec.goal : ((1 << spec.subtasks.count) - 1) * 100),
             "validStartTime": .string(spec.from), "validEndTime": .string(spec.to),
-            "isRemind": jint(spec.remind ? 1 : 0), "isFinish": jint(0),
-        ])
+            "isRemind": jint(spec.remindBits ?? (spec.remind ? 1 : 0)), "isFinish": jint(0),
+        ]
+        let task = record(.task, "t\(spec.id)", base.merging(extraAttributes(spec)) { $1 })
         let occurrence = record(.showTask, "o\(spec.id)", [
             "id1": .string(spec.id), "id2": .string("o" + spec.id),
             "startTime": .string(spec.start.iso), "endTime": .string(spec.end.iso),
@@ -135,7 +158,8 @@ enum IOSDemo {
     }
 
     /// 以 today 为基准生成：6 个待办单、13 个待办（含重复、重要、已完成、打卡、多次目标）和专注记录。
-    static func snapshot(today: LocalDate) -> DataSnapshot {
+    /// extras 为 true 时多加两条字段齐全的待办（od70 / od71），只给 detail-fields 截图预设用，默认数据与计数不变。
+    static func snapshot(today: LocalDate, extras: Bool = false) -> DataSnapshot {
         func d(_ offset: Int) -> LocalDate { today.adding(days: offset) }
         let lists = [
             list(1, "未分类", colorIndex: 0), list(2, "工作", colorIndex: 1), list(3, "生活", colorIndex: 2),
@@ -207,7 +231,16 @@ enum IOSDemo {
             TaskSpec(id: "d18", title: "退订旧会员", list: 6, start: d(-3), end: d(-3), progress: -1),
             TaskSpec(id: "d13", title: "季度报税", list: 6, start: d(9), end: d(9), important: true),
         ]
-        let pairs = specs.map(records)
+        var all = specs
+        if extras {
+            all.append(TaskSpec(id: "d70", title: "项目评审与复盘", list: 2, start: d(3), end: d(5), from: "14:00:00", to: "15:30:00",
+                                remark: "带上上季度的数据", important: true, collected: true, remindBits: 3, remindDate: d(2), remindTime: "18:30:00",
+                                location: "上海市徐汇区漕河泾开发区", coordinate: (31.1757, 121.3968),
+                                subtasks: ["整理数据", "准备演示稿", "确认参会人"]))
+            all.append(TaskSpec(id: "d71", title: "每周例会", list: 2, start: d(1), end: d(1), from: "10:00:00", to: "11:00:00",
+                                loop: 1, loopSet: 1, loopUnit: 1, loopDates: "1,3"))
+        }
+        let pairs = all.map(records)
         let focusRecords = [
             focus(today, hour: 9, good: 2, minutes: 50), focus(today, hour: 14, good: 1, bad: 1, minutes: 25),
             focus(d(-1), hour: 10, good: 3, minutes: 75),
@@ -217,10 +250,35 @@ enum IOSDemo {
     }
 }
 
+extension IOSDemo {
+    /// 新建面板截图预设：compose-dates 给一个不是今天、结束日跨年的日期区；compose-more 给提醒与坐标。
+    static func decorateCompose(_ draft: inout IOSTaskDraft) {
+        let today = LocalDate.today()
+        switch IOSLaunchSheet.current {
+        case "compose-dates":
+            draft.startDate = today.adding(days: 3)
+            draft.endDate = LocalDate(year: today.year + 1, month: 1, day: 3)!
+            draft.allDay = false
+            draft.startTime = LocalTime(hour: 14, minute: 0)!
+            draft.endTime = LocalTime(hour: 15, minute: 30)!
+        case "compose-more":
+            draft.startDate = today.adding(days: 2)
+            draft.endDate = today.adding(days: 2)
+            draft.allDay = false
+            draft.startTime = LocalTime(hour: 9, minute: 30)!
+            draft.endTime = LocalTime(hour: 10, minute: 30)!
+            draft.setReminder(date: today.adding(days: 1), time: LocalTime(hour: 18, minute: 0)!)
+            draft.locationName = "上海市徐汇区漕河泾开发区"
+            draft.latitudeText = "31.1757"
+            draft.longitudeText = "121.3968"
+        default: break
+        }
+    }
+}
 extension AppModel {
     /// 把示例数据装进模型并置为已登录，不碰任何真实账号。
     func installDemoData() {
-        snapshot = IOSDemo.snapshot(today: today)
+        snapshot = IOSDemo.snapshot(today: today, extras: IOSLaunchSheet.current?.hasPrefix("detail-fields") == true)
         profile = .placeholder
         authState = .signedIn
         let prefs = IOSTimelinePrefs()

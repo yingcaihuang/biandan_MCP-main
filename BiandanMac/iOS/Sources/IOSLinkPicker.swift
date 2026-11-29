@@ -140,8 +140,22 @@ struct IOSLinkPickerSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索标题、备注、分类")
         }
+        #if DEBUG
+        .onAppear {
+            // 仅 Debug：BIANDAN_IOS_LINK_SCOPE / BIANDAN_IOS_LINK_SEARCH 预置范围和搜索词（截图用）。
+            guard IOSLaunchSheet.current == "focus-picker" else { return }
+            switch IOSDemo.linkScope {
+            case "next7": scope = .next7
+            case "all": scope = .all
+            case "day": scope = .day(context.calendarDay)
+            case "view": if let filter = context.lastFilter { scope = .view(filter) }
+            default: break
+            }
+            if let text = IOSDemo.linkSearch { search = text }
+        }
+        #endif
         .iosChineseDatePicker()
-        .presentationDetents([.medium, .large])
+        .presentationDetents(IOSLaunchSheet.current == "focus-picker" ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
     }
 
@@ -186,7 +200,7 @@ struct IOSLinkPickerSheet: View {
 
     private func row(_ item: OccurrenceItem) -> some View {
         let color = model.snapshot.list(item.task.id3)?.swatch ?? IOSColors.selectedOrange
-        let time = item.occurrence.startClock.map { $0.shortText }
+        let time = item.occurrence.startClock.flatMap { $0 == .startOfDay ? nil : $0.shortText }
         return Button { onPick(item); dismiss() } label: {
             HStack(spacing: 10) {
                 Circle().fill(color).frame(width: 10, height: 10)

@@ -27,7 +27,14 @@ struct IOSComposeView: View {
     init(preset: NewTaskPreset, detent: Binding<PresentationDetent>) {
         self.preset = preset
         _detent = detent
-        _draft = State(initialValue: IOSTaskDraft(preset: preset))
+        var initial = IOSTaskDraft(preset: preset)
+        #if DEBUG
+        if IOSDemo.isEnabled { IOSDemo.decorateCompose(&initial) }
+        #endif
+        _draft = State(initialValue: initial)
+        let launch = IOSLaunchSheet.current
+        _timeOpen = State(initialValue: launch == "compose-dates")
+        _moreOpen = State(initialValue: launch == "compose-more")
     }
 
     private var expanded: Bool { detent == .large }
@@ -139,7 +146,8 @@ struct IOSComposeView: View {
         HStack(spacing: 8) {
             Button { showList = true } label: {
                 let list = model.snapshot.list(draft.listID)
-                IOSChip(icon: "folder.fill", title: list?.displayName ?? "未分类", tint: list?.swatch ?? .secondary)
+                IOSChip(icon: "folder.fill", title: list?.isDefault == false ? list?.displayName : nil, tint: list?.swatch ?? .secondary)
+                    .accessibilityLabel("分类：\(list?.displayName ?? "未分类")")
             }
             .buttonStyle(.plain)
             .popover(isPresented: $showList) {
@@ -162,8 +170,8 @@ struct IOSComposeView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(draft.collected ? "取消收藏" : "收藏")
             Spacer(minLength: 4)
-            IOSReminderMenu(draft: $draft) { touched.insert(.reminder) }
-            IOSDateMenu(draft: $draft, today: model.today) { touched.insert(.date) }
+            IOSReminderMenu(draft: $draft) { touched.insert(.reminder) }.layoutPriority(2)
+            IOSDateMenu(draft: $draft, today: model.today) { touched.insert(.date) }.layoutPriority(2)
         }
     }
 

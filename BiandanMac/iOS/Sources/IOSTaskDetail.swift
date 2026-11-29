@@ -76,7 +76,10 @@ struct IOSTaskDetailView: View {
         _draft = State(initialValue: initial)
         let launch = IOSLaunchSheet.current
         _subtasksOpen = State(initialValue: launch == "detail" && !initial.subtasks.isEmpty)
-        _timeOpen = State(initialValue: launch == "detail" || openTime)
+        _timeOpen = State(initialValue: launch == "detail" || openTime || launch == "detail-fields:time" || launch?.hasPrefix("detail-fields:repeat") == true)
+        _remindOpen = State(initialValue: launch == "detail-fields:remind")
+        _locationOpen = State(initialValue: launch == "detail-fields:location")
+        if launch == "detail-fields:goal" { _subtasksOpen = State(initialValue: true) }
     }
 
     private var current: OccurrenceItem { model.snapshot.item(occurrenceID: item.id) ?? item }
