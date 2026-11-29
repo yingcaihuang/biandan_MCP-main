@@ -25,12 +25,35 @@ enum IOSSwipeButton: Hashable {
 
 /// 行内按钮条上的图标，从左到右。
 enum IOSInlineAction: Hashable {
-    case reschedule, list, star, quadrant, more
+    case reschedule, list, star, quadrant, pomodoro, delete, more
 }
 /// 快捷操作的可用性与文案。纯函数，便于单测。
 enum IOSQuickActionRules {
-    /// 行内图标顺序：改期、移到分类、收藏、移到象限、更多。
-    static let inlineActions: [IOSInlineAction] = [.reschedule, .list, .star, .quadrant, .more]
+    /// 行内图标的点击区宽度（pt）。
+    static let inlineSlot: CGFloat = 44
+    /// 删除图标与前一个图标之间的间隙（pt），宽度不够时最先去掉。
+    static let inlineDeleteGap: CGFloat = 4
+    /// 宽度不够时依次收进「更多」面板的图标。
+    private static let inlineHideOrder: [IOSInlineAction] = [.quadrant, .reschedule, .list, .star, .pomodoro]
+    /// 行内图标布局。顺序：改期、移到分类、收藏、移到象限、番茄钟、删除、更多。
+    /// 番茄钟只对待完成且已登录的事项出现；删除和更多不会被收起。
+    /// 先去掉删除前的 4pt 间隙，再按 `inlineHideOrder` 收起图标；收起的仍可在「更多」面板里操作。
+    static func inlineLayout(item: OccurrenceItem, availableWidth: CGFloat, signedIn: Bool)
+        -> (visible: [IOSInlineAction], overflow: [IOSInlineAction], deleteGap: CGFloat) {
+        var visible: [IOSInlineAction] = [.reschedule, .list, .star, .quadrant]
+        if canPomodoro(item), signedIn { visible.append(.pomodoro) }
+        visible += [.delete, .more]
+        var overflow: [IOSInlineAction] = []
+        func fits(_ gap: CGFloat) -> Bool {
+            Int(((availableWidth - gap) / inlineSlot).rounded(.down)) >= visible.count
+        }
+        for hidden in inlineHideOrder where !fits(0) {
+            guard let index = visible.firstIndex(of: hidden) else { continue }
+            visible.remove(at: index)
+            overflow.append(hidden)
+        }
+        return (visible, overflow, fits(inlineDeleteGap) ? inlineDeleteGap : 0)
+    }
     /// 行内「移到象限」菜单选中某象限时要执行的动作；选当前象限不动作。
     static func quadrantChoice(_ item: OccurrenceItem, selecting quadrant: Quadrant) -> IOSQuickAction? {
         quadrant == item.task.quadrant ? nil : .quadrant(quadrant)
@@ -162,6 +185,8 @@ struct LiveQuickActionRunner: IOSQuickActionPerforming {
             break // 由界面打开详情的「时间/重复」区，不经过执行器。
         case .pomodoro(let minutes):
             guard IOSQuickActionRules.canPomodoro(item) else { return }
+            // 兜底：已有番茄钟时不能被覆盖。
+            guard IOSPomodoroStartGuard.decide(session: model.pomodoro, target: item, now: Date()) == .start else { return }
             model.startPomodoro(minutes: minutes, item: item)
         }
     }
@@ -239,6 +264,8 @@ struct DemoQuickActionRunner: IOSQuickActionPerforming {
             break
         case .pomodoro(let minutes):
             guard IOSQuickActionRules.canPomodoro(item) else { return }
+            // 兜底：已有番茄钟时不能被覆盖。
+            guard IOSPomodoroStartGuard.decide(session: model.pomodoro, target: item, now: Date()) == .start else { return }
             model.startPomodoro(minutes: minutes, item: item)
         }
     }

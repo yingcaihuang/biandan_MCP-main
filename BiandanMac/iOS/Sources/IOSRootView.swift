@@ -63,6 +63,8 @@ struct IOSSignedInRoot: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var presentation = IOSPresentationState()
     @State private var toast = IOSToastCenter()
+    @State private var showPomodoroPanel = false
+    @State private var pomodoroBlocked: String?
 
     var body: some View {
         GeometryReader { geo in
@@ -73,6 +75,22 @@ struct IOSSignedInRoot: View {
             .environment(\.iosLayoutMode, mode)
             .environment(\.iosToast, toast)
             .environment(\.iosOpenFocusPage) { model.sidebarSelection = .focus }
+            .environment(\.iosStartPomodoro) { minutes, item, anchor in startPomodoro(minutes: minutes, item: item, anchor: anchor) }
+            .environment(\.iosShowPomodoroPanel) { showPomodoroPanel = true }
+            .sheet(isPresented: $showPomodoroPanel) {
+                IOSPomodoroControlPanel(isPresented: $showPomodoroPanel)
+                    .environment(model)
+                    .environment(\.iosToast, toast)
+                    .presentationDetents([.height(300)])
+                    .presentationDragIndicator(.visible)
+            }
+            .alert("无法开始番茄钟", isPresented: Binding(get: { pomodoroBlocked != nil },
+                                                      set: { if !$0 { pomodoroBlocked = nil } })) {
+                Button("查看当前番茄钟") { showPomodoroPanel = true }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text(pomodoroBlocked ?? "")
+            }
             .overlay { IOSToastBanner(center: toast) }
             .onChange(of: model.pomodoro) { old, new in pomodoroChanged(old: old, new: new) }
             .environment(\.iosShowSettings) { presentation.openSettings() }
@@ -102,6 +120,20 @@ struct IOSSignedInRoot: View {
                     .environment(model)
             }
             .onAppear { applyLaunchPresets() }
+        }
+    }
+
+    /// 所有番茄钟启动入口的唯一实现：先判定，一次只允许一个番茄钟。
+    private func startPomodoro(minutes: Int, item: OccurrenceItem?, anchor: String?) {
+        switch IOSPomodoroStartGuard.decide(session: model.pomodoro, target: item, now: Date()) {
+        case .start:
+            model.startPomodoro(minutes: minutes, item: item)
+            IOSHaptics.impact(.medium)
+            toast.show("已开始 \(minutes) 分钟专注：\(model.pomodoro?.title ?? "")")
+        case .showCurrent:
+            showPomodoroPanel = true
+        case .blockedByOther(let title, let remaining, let paused):
+            pomodoroBlocked = IOSPomodoroStartGuard.blockedMessage(title: title, remaining: remaining, paused: paused)
         }
     }
 

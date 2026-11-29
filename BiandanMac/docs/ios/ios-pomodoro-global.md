@@ -77,3 +77,10 @@ iPhone 其他 Tab（运行中）：[日历](screenshots/ios-pomodoro-global/ipho
 
 - iOS：iPhone 17 Pro `xcodebuild test`，453 个测试 0 失败；iPad 13 `xcodebuild build` 成功。
 - macOS：`swift build && swift test`，424 个测试，1 个跳过，0 失败。
+
+## 一次只能进行一个番茄钟（FEAT-001）
+
+- 所有启动入口统一走环境值 `iosStartPomodoro`，由根视图用纯函数 `IOSPomodoroStartGuard.decide` 判定：没有计时 → 开始；进行中/暂停的就是这一项 → 打开控制面板；其他情况（别的事项或自由专注）→ 弹出提示「已有番茄钟进行中：<标题>（剩余 mm:ss）。一次只能进行一个番茄钟，请先结束当前番茄钟。」，按钮「查看当前番茄钟」「取消」。暂停中的计时在标题后显示「已暂停」。
+- 不提供「结束并开始新的」，避免多一条确认路径和误丢记录；用户在控制面板里自行结束。
+- 执行器（Live/Demo `.pomodoro`）也调用 `decide`，只在 `.start` 时才调用 `model.startPomodoro`，因此任何入口都不能覆盖已有计时。
+- 核心 `AppModel.startPomodoro` 会直接覆盖 `pomodoro`，macOS 菜单（CardQuickActions、PomodoroPanel）依赖该行为，所以不改核心，macOS 保持原样。

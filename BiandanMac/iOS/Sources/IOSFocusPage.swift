@@ -4,6 +4,7 @@ import UIKit
 /// 休息/暂停时长目前只是显示用的本机设置，核心没有对应计时。
 struct IOSFocusPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.iosStartPomodoro) private var startPomodoro
     var onMenu: () -> Void = {}
     var onAI: () -> Void = {}
     var onAvatar: () -> Void = {}
@@ -93,7 +94,7 @@ struct IOSFocusPage: View {
                 } label: { bigLabel("结束", filled: false) }
             } else {
                 Button {
-                    model.startPomodoro(minutes: model.pomodoroMinutes, item: linked)
+                    startPomodoro(model.pomodoroMinutes, linked, nil)
                 } label: { bigLabel("开始专注") }
             }
             circleButton("bell", label: "今日专注记录") { showRecords = true }
