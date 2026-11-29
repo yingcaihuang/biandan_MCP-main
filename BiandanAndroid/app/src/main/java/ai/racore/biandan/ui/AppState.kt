@@ -39,6 +39,8 @@ class AppState(
     var panelId by mutableStateOf<String?>(null)
     var composing by mutableStateOf<NewTaskPreset?>(null)
     var panelOpen by mutableStateOf(false)
+    /** True while the "one pomodoro at a time" dialog is shown. */
+    var startBlocked by mutableStateOf(false)
     var session by mutableStateOf<PomodoroSession?>(null)
         private set
     /** Bumped when an action should buzz (complete, delete); the shell turns it into haptic feedback. */
@@ -228,7 +230,18 @@ class AppState(
     }
     /** Re-arms the foreground service while the app is visible (a restored session has no service yet). */
     fun resumeFocusService() { session?.let { focusHooks?.changed(it) } }
-    fun startFocus(minutes: Int, title: String, item: OccurrenceItem?) {
+    /** Single entry for starting a pomodoro: starts, opens the panel for the same item, or raises [startBlocked]. */
+    fun startFocus(minutes: Int, title: String, item: OccurrenceItem?): PomodoroStartDecision {
+        val t0 = clock()
+        val decision = PomodoroStartGuard.decide(session, t0, item?.id)
+        when (decision) {
+            PomodoroStartDecision.Start -> beginFocus(minutes, title, item)
+            PomodoroStartDecision.ShowCurrent -> { now = t0; panelOpen = true }
+            is PomodoroStartDecision.Blocked -> { now = t0; startBlocked = true; buzz() }
+        }
+        return decision
+    }
+    private fun beginFocus(minutes: Int, title: String, item: OccurrenceItem?) {
         val link = item?.let { FocusLink(it.id, it.task.id3.toIntOrNull() ?: 1, it.task.taskTitle) }
         val t = clock()
         now = t

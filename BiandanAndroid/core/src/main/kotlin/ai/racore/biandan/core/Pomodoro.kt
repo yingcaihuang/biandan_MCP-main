@@ -89,3 +89,28 @@ data class PomodoroSession(
         return FocusInput(startedAtMillis, minutes.toDouble(), title, if (completed) 1 else 0, if (completed) 0 else 1, link)
     }
 }
+
+/** Outcome of asking to start a pomodoro. Swift: IOSPomodoroStartGuard. */
+sealed interface PomodoroStartDecision {
+    /** Nothing running: start. */
+    data object Start : PomodoroStartDecision
+    /** The running or paused session is already this item: open the control panel. */
+    data object ShowCurrent : PomodoroStartDecision
+    /** Another item or a free focus is running or paused: refuse. [remaining] is in seconds. */
+    data class Blocked(val title: String, val remaining: Double, val paused: Boolean) : PomodoroStartDecision
+}
+
+/** One pomodoro at a time. Every start entry must go through [decide]. [targetItemId] is null for a free focus. */
+object PomodoroStartGuard {
+    fun decide(session: PomodoroSession?, nowMillis: Long, targetItemId: String?): PomodoroStartDecision {
+        if (session == null) return PomodoroStartDecision.Start
+        if (targetItemId != null && session.link?.occurrenceId == targetItemId) return PomodoroStartDecision.ShowCurrent
+        return PomodoroStartDecision.Blocked(session.title, session.remaining(nowMillis), session.isPaused)
+    }
+
+    fun blockedMessage(title: String, remaining: Double, paused: Boolean): String {
+        val name = title.ifEmpty { "专注" }
+        val state = if (paused) "已暂停，" else ""
+        return "已有番茄钟进行中：$name（${state}剩余 ${PomodoroSession.clock(remaining)}）。一次只能进行一个番茄钟，请先结束当前番茄钟。"
+    }
+}

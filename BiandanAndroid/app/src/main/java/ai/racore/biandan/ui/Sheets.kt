@@ -153,7 +153,7 @@ fun ItemSheet(st: AppState, id: String) {
                 Chip(if (done) "恢复为待完成" else "完成", onClick = { st.toggleDone(item); st.buzz() })
                 Chip(if (d.collected) "取消收藏" else "收藏", selected = d.collected, onClick = { d = d.copy(collected = !d.collected) })
                 if (item.status == OccurrenceStatus.PENDING) Chip("放弃", color = DangerRed, onClick = { st.abandon(item); st.detailId = null })
-                Chip("专注 25 分钟", onClick = { st.startFocus(25, "", item); st.detailId = null })
+                Chip("专注 25 分钟", onClick = { if (st.startFocus(25, "", item) !is PomodoroStartDecision.Blocked) st.detailId = null })
                 Chip("复制标题", onClick = { clipboard.setText(AnnotatedString(task.taskTitle)); st.toast = "已复制标题" })
                 Chip("删除", color = DangerRed, onClick = { deleting = true })
             }
@@ -216,5 +216,20 @@ fun PomodoroPanel(st: AppState) {
         text = { Text(if (s.canFinishEarly(st.now)) "提前结束会记录已专注的分钟数。" else "专注不足 1 分钟，不会记录。") },
         confirmButton = { TextButton({ confirm = false; st.finishFocus(false) }) { Text(if (s.canFinishEarly(st.now)) "提前结束并记录" else "放弃") } },
         dismissButton = { TextButton({ confirm = false }) { Text("取消") } },
+    )
+}
+
+/** Shown when a start is refused because a pomodoro is already running or paused. */
+@Composable
+fun PomodoroBlockedDialog(st: AppState) {
+    val s = st.session
+    if (s == null) { st.startBlocked = false; return }
+    AlertDialog(
+        onDismissRequest = { st.startBlocked = false },
+        title = { Text("无法开始番茄钟") },
+        text = { Text(PomodoroStartGuard.blockedMessage(s.title, s.remaining(st.now), s.isPaused)) },
+        confirmButton = { TextButton({ st.startBlocked = false; st.panelOpen = true }) { Text("查看当前番茄钟", color = BiandanAccent) } },
+        dismissButton = { TextButton({ st.startBlocked = false }) { Text("取消") } },
+        containerColor = BackgroundTop,
     )
 }

@@ -246,6 +246,7 @@ private fun TabContent(st: AppState, session: ai.racore.biandan.session.Session,
     st.detailId?.let { ItemSheet(st, it) }
     st.panelId?.let { QuickActionPanel(st, it) }
     if (st.panelOpen) PomodoroPanel(st)
+    if (st.startBlocked) PomodoroBlockedDialog(st)
     if (st.smartAdding) SmartAddSheet(st)
 }
 

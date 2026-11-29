@@ -139,3 +139,10 @@ See "Decisions needed from the user" in `research/login-sync.md` (login option, 
 - 修复：改为 `AvatarCache.readUpTo` 手动循环读取；修复后日志为 `bytes=5623 decoded=162x162`。
 - 新增：仅 Debug 的脱敏诊断（`AvatarDiag`：阶段、状态码、JSON 键名、scheme+host、字节数、位图尺寸），失败写入诊断页“最近错误”；`refreshProfile` 不再吞异常。
 - 测试：readUpTo 回归、AvatarDiag 脱敏、http 头像被丢弃且日志无昵称/令牌/路径。
+
+## M7 一次只能进行一个番茄钟（与 iOS FEAT-001 同规则）
+- 纯函数 `PomodoroStartGuard.decide(session, nowMillis, targetItemId)`（core/Pomodoro.kt）：无会话 → Start；进行中/暂停中的就是该项 → ShowCurrent（打开控制面板）；其他（别的事项、自由专注）→ Blocked(title, remaining, paused)。
+- `AppState.startFocus` 是唯一启动入口并内置守卫，返回判定结果；被拦截时 `buzz()` 一次并弹出 `PomodoroBlockedDialog`（标题「无法开始番茄钟」，按钮「查看当前番茄钟」「取消」，暂停中显示「已暂停」）。不提供「结束并开始新的」。
+- 全部启动入口（`git grep startFocus`）：快捷操作面板 15/25/45/60（QuickActions.kt）、详情页「专注 25 分钟」（Sheets.kt）、番茄钟页「开始专注」（FocusPages.kt，自由专注）。前台服务/通知只暂停与结束，没有启动入口。
+- 测试：PomodoroTest 新增 6 条（无会话、进行中同项、暂停中同项、进行中别项、暂停中别项、自由专注、番茄钟页无关联开始、文案）。全量 477 个测试 0 失败。
+- 模拟器（emulator-5554，演示数据）截图：`android-screenshots/m7-single-pomodoro/01-blocked-other-item.png`、`02-same-item-opens-panel.png`。
