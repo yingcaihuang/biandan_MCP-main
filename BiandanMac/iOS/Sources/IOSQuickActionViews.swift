@@ -15,6 +15,21 @@ extension EnvironmentValues {
 }
 
 // MARK: - 行内图标
+/// 行内图标弹出的选择块种类。
+enum IOSRowPicker: Hashable {
+    case reschedule, list, quadrant, pomodoro
+    #if DEBUG
+    init?(launch: String?) {
+        switch launch {
+        case "row-date": self = .reschedule
+        case "row-list": self = .list
+        case "row-quadrant": self = .quadrant
+        case "row-pomodoro": self = .pomodoro
+        default: return nil
+        }
+    }
+    #endif
+}
 /// 待办行底部的快捷图标：改期、移到分类、收藏、移到象限、番茄钟、删除、更多。
 /// 可见 28pt，点击区 44pt；宽度不够时按 `IOSQuickActionRules.inlineLayout` 收进「更多」面板。
 struct IOSRowActionBar: View {
@@ -25,6 +40,8 @@ struct IOSRowActionBar: View {
     @Environment(\.iosShowPomodoroPanel) private var showPomodoroPanel
     let item: OccurrenceItem
     @State private var barWidth: CGFloat = 400
+    @State private var picker: IOSRowPicker?
+    @State private var showAddList = false
     private var hasDate: Bool { !item.task.undated }
     var body: some View {
         let layout = IOSQuickActionRules.inlineLayout(item: item, availableWidth: barWidth,
@@ -37,8 +54,21 @@ struct IOSRowActionBar: View {
             }
         }
         .buttonStyle(.plain)
-        .menuStyle(.button)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+        .sheet(isPresented: $showAddList) {
+            IOSAddListSheet()
+                .environment(model)
+                .iosFormSheetSizing()
+        }
+        .task {
+            #if DEBUG
+            // 仅 Debug：BIANDAN_IOS_SHEET=row-pomodoro|row-date|row-list|row-quadrant 时，目标行（BIANDAN_IOS_ROW，默认第一个出现的行）自动打开对应选择块。
+            if let kind = IOSRowPicker(launch: IOSLaunchSheet.current), IOSRowPickerPreset.claim(item.id) {
+                try? await Task.sleep(for: .seconds(1.2))
+                picker = kind
+            }
+            #endif
+        }
     }
     @ViewBuilder private func icon(_ action: IOSInlineAction) -> some View {
         switch action {
@@ -61,71 +91,68 @@ struct IOSRowActionBar: View {
         }
     }
     private var rescheduleMenu: some View {
-        Menu {
-            ForEach(IOSQuickActionRules.rescheduleChoices(item, today: model.today), id: \.date) { choice in
-                Button(choice.title) { run(.reschedule(choice.date)) }
-            }
-            if IOSQuickActionRules.canClearDate(item) {
-                Button("无日期", role: .destructive) { run(.clearDate) }
-            }
-        } label: {
-            glyph("calendar", tint: hasDate ? IOSColors.selectedOrange : Theme.subtext)
+        pickerButton(.reschedule, "calendar", tint: hasDate ? IOSColors.selectedOrange : Theme.subtext, label: "改期") {
+            IOSReschedulePicker(item: item) { pick($0) }
         }
-        .accessibilityLabel("改期")
     }
     private var listMenu: some View {
-        Menu {
-            ForEach(model.snapshot.lists, id: \.id) { list in
-                Button {
-                    run(.list(list.id))
-                } label: {
-                    if list.id == item.task.id3 {
-                        Label(list.displayName, systemImage: "checkmark")
-                    } else {
-                        Text(list.displayName)
-                    }
-                }
-            }
-        } label: {
-            glyph("folder", tint: Theme.subtext)
+        pickerButton(.list, "folder", tint: Theme.subtext, label: "移到分类") {
+            IOSListPicker(item: item, onRun: { pick($0) }, onNewList: {
+                picker = nil
+                later { showAddList = true }
+            })
         }
-        .accessibilityLabel("移到分类")
     }
     private var quadrantMenu: some View {
-        Menu {
-            ForEach(Quadrant.allCases, id: \.self) { quadrant in
-                Button {
-                    if let action = IOSQuickActionRules.quadrantChoice(item, selecting: quadrant) { run(action) }
-                } label: {
-                    Label(quadrant.title,
-                          systemImage: quadrant == item.task.quadrant ? "checkmark.circle.fill" : "circle.fill")
-                }
-                .tint(quadrant.tint)
-            }
-        } label: {
-            glyph("square.grid.2x2.fill", tint: item.task.quadrant.tint)
+        pickerButton(.quadrant, "square.grid.2x2.fill", tint: item.task.quadrant.tint,
+                     label: IOSQuickActionRules.quadrantAccessibilityLabel(item)) {
+            IOSQuadrantPicker(item: item) { pick($0) }
         }
-        .accessibilityLabel(IOSQuickActionRules.quadrantAccessibilityLabel(item))
     }
-    /// 没有番茄钟：选时长的菜单；就是这一项：打开控制面板；别的事项在进行：点一下只会弹出冲突提示。
-    @ViewBuilder private var pomodoroIcon: some View {
-        switch IOSPomodoroStartGuard.decide(session: model.pomodoro, target: item, now: Date()) {
-        case .start:
-            Menu {
-                ForEach(PomodoroSession.presets, id: \.self) { minutes in
-                    Button("\(minutes) 分钟") { startPomodoro(minutes, item, item.id) }
-                }
-            } label: {
-                glyph("timer", tint: Theme.subtext)
+    /// 番茄钟：三种状态都打开选择块（可开始 / 本项进行中 / 被其他事项占用），守卫规则不变。
+    private var pomodoroIcon: some View {
+        let here = IOSPomodoroStartGuard.decide(session: model.pomodoro, target: item, now: Date()) == .showCurrent
+        return pickerButton(.pomodoro, "timer", tint: here ? IOSColors.selectedOrange : Theme.subtext, label: "番茄钟",
+                            hint: here ? "打开选择块，可打开控制面板" : nil) {
+            IOSPomodoroPicker(item: item, onStart: { minutes in
+                picker = nil
+                IOSHaptics.impact(.light)
+                later { startPomodoro(minutes, item, item.id) }
+            }, onOpenPanel: {
+                picker = nil
+                later { showPomodoroPanel() }
+            })
+        }
+    }
+    /// 小图标 + 锚定在它上面的 popover 选择块（iPhone 上也不变成 sheet）。
+    private func pickerButton<Content: View>(_ kind: IOSRowPicker, _ symbol: String, tint: Color, label: String,
+                                             hint: String? = nil,
+                                             @ViewBuilder content: @escaping () -> Content) -> some View {
+        Button { picker = kind } label: { glyph(symbol, tint: tint) }
+            .accessibilityLabel(label)
+            .accessibilityHint(hint ?? "")
+            .popover(isPresented: Binding(get: { picker == kind }, set: { if !$0, picker == kind { picker = nil } })) {
+                content().environment(model)
             }
-            .accessibilityLabel("番茄钟")
-        case .showCurrent:
-            Button { showPomodoroPanel() } label: { glyph("timer", tint: IOSColors.selectedOrange) }
-                .accessibilityLabel("番茄钟")
-                .accessibilityHint("打开控制面板")
-        case .blockedByOther:
-            Button { startPomodoro(model.pomodoroMinutes, item, item.id) } label: { glyph("timer", tint: Theme.subtext) }
-                .accessibilityLabel("番茄钟")
+    }
+    /// 选中：执行动作，成功后收起并给轻触感；失败时留在选择块里，由里面的 `iosOperationAlert` 提示。
+    private func pick(_ action: IOSQuickAction?) {
+        guard let action else { picker = nil; return }
+        let runner = makeRunner(model)
+        let item = item
+        Task { @MainActor in
+            await runner.perform(action, on: item)
+            if model.operationError == nil {
+                IOSHaptics.impact(.light)
+                picker = nil
+            }
+        }
+    }
+    /// 等 popover 收起后再弹下一层界面（sheet / 提示 不能叠在 popover 上）。
+    private func later(_ work: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            work()
         }
     }
     private func glyph(_ name: String, tint: Color) -> some View {
@@ -224,47 +251,21 @@ struct IOSQuickActionPanel: View {
     }
 
     private func rescheduleSection(_ item: OccurrenceItem) -> some View {
-        let choices = IOSQuickActionRules.rescheduleChoices(item, today: model.today)
-        return section(IOSQuickActionRules.rescheduleHeader(item)) {
-            HStack(spacing: 8) {
-                ForEach(choices, id: \.date) { choice in
-                    chip(choice.title, systemImage: "calendar") { run(.reschedule(choice.date)) }
-                }
-                if IOSQuickActionRules.canClearDate(item) {
-                    chip("无日期", systemImage: "calendar.badge.minus") { run(.clearDate) }
-                }
-            }
+        section(IOSQuickActionRules.rescheduleHeader(item)) {
+            IOSRescheduleBlocks(
+                options: IOSQuickActionRules.rescheduleOptions(item, today: model.today),
+                canClear: IOSQuickActionRules.canClearDate(item),
+                onPick: { if let action = IOSQuickActionRules.rescheduleChoice(item, $0) { run(action) } else { dismiss() } },
+                onClear: { run(.clearDate) })
         }
     }
-
     private func quadrantSection(_ item: OccurrenceItem) -> some View {
         section("移到象限") {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(Quadrant.allCases, id: \.self) { quadrant in
-                    Button { run(.quadrant(quadrant)) } label: {
-                        HStack(spacing: 4) {
-                            Text(quadrant.title)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(quadrant.titleColor)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                            if item.task.quadrant == quadrant {
-                                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(quadrant.tint)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(quadrant.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(quadrant.tint, lineWidth: item.task.quadrant == quadrant ? 1.5 : 0))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("移到" + quadrant.title)
-                }
+            IOSQuadrantBlocks(current: item.task.quadrant) { quadrant in
+                if let action = IOSQuickActionRules.quadrantChoice(item, selecting: quadrant) { run(action) } else { dismiss() }
             }
         }
     }
-
     private func listSection(_ item: OccurrenceItem) -> some View {
         section("移到分类") {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
@@ -301,14 +302,11 @@ struct IOSQuickActionPanel: View {
 
     private var pomodoroSection: some View {
         section("番茄钟") {
-            HStack(spacing: 8) {
-                ForEach(PomodoroSession.presets, id: \.self) { minutes in
-                    chip("\(minutes) 分钟", systemImage: "timer") { run(.pomodoro(minutes: minutes)) }
-                }
+            IOSDurationBlocks(defaultMinutes: IOSQuickActionRules.defaultPomodoroMinutes(preferred: model.pomodoroMinutes)) {
+                run(.pomodoro(minutes: $0))
             }
         }
     }
-
     private func bottomRow(_ item: OccurrenceItem) -> some View {
         HStack(spacing: 8) {
             toolButton(item.task.collected ? "star.fill" : "star", IOSQuickActionRules.starTitle(item),
@@ -326,19 +324,6 @@ struct IOSQuickActionPanel: View {
             Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.subtext)
             content()
         }
-    }
-
-    private func chip(_ title: String, systemImage: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: systemImage).font(.system(size: 12))
-                Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-            }
-            .foregroundStyle(Theme.text)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 
     private func toolButton(_ icon: String, _ title: String, tint: Color, _ action: @escaping () -> Void) -> some View {
@@ -512,6 +497,15 @@ struct IOSRowMoreButton: View {
 }
 
 #if DEBUG
+enum IOSRowPickerPreset {
+    private static var claimedID: String?
+    /// 指定了 BIANDAN_IOS_ROW 就只认那一行；否则第一个出现的行。
+    @MainActor static func claim(_ id: String) -> Bool {
+        if let target = ProcessInfo.processInfo.environment["BIANDAN_IOS_ROW"] { return id == target }
+        if claimedID == nil { claimedID = id }
+        return claimedID == id
+    }
+}
 enum IOSQuickPanelPreset {
     private static var claimedID: String?
     /// 第一个出现的行记下自己的 id；该行被重建时仍可再次打开。
