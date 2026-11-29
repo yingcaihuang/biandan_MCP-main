@@ -21,7 +21,7 @@
 | 宽 ≥ 1100 | `.padPinned` | 横屏全屏，侧栏常驻 |
 只用宽度是因为 Stage Manager 下窗口宽度连续变化，宽度能同时处理 11" 与 13"。DEBUG 下 `BIANDAN_IOS_WIDTH` 覆盖宽度，用来验证窄宽度回退。
 ### 2.2 导航
-`NavigationSplitView(columnVisibility:)` 两栏，可见性由 `IOSSidebarPolicy` 决定。侧栏（`IOSPadSidebar`）保留视图、打卡/番茄钟、分类、角标与告警色、底部设置，并在分类末尾加了「添加待办单」。页面顶部用系统导航栏：左侧栏开关，右侧搜索（清单）、智能添加彩环、「+」、头像（设置）。iPad 不画自绘页头和悬浮 FAB。
+`NavigationSplitView(columnVisibility:)` 两栏，可见性由 `IOSSidebarPolicy` 决定。侧栏（`IOSPadSidebar`）保留视图、打卡/番茄钟、分类、角标与告警色、底部设置，并在分类末尾加了「添加待办单」。页面顶部用系统导航栏：左侧栏开关，右侧搜索（清单）、智能添加彩环、头像（设置）。iPad 不画自绘页头；「新建」不在导航栏，见文末「统一悬浮 +」。
 没有采用 iPadOS 18 的 `TabView(.sidebarAdaptable)`：部署目标是 iOS 17.0，且侧栏要带数量角标、分类分组、红色告警，Tab 模型表达不了。也没有在 iPad 用底部胶囊：宽屏下手够不到，且与侧栏重复。
 ### 2.3 详情：居中表单 sheet，不用 popover 或覆盖面板
 点卡片弹 `.sheet` + `presentationSizing(.form)`（`iosFormSheetSizing()`）。
@@ -114,3 +114,26 @@
 - iPad 竖屏以外（横屏、Split View 窄窗口）的设置和删除确认没有截图。
 - 导入向导 / 编辑来源 / 日志 / 预览的 `.page` 尺寸没有截图（只能点按触发）。
 - iPhone 删除确认下方有约 40pt 底部留白（home 指示条安全区）。
+
+## 统一的可拖动悬浮「+」
+### 为什么 iPad 改回悬浮按钮
+最初 iPad 把「+」放进导航栏右侧工具栏，结果它挨着最上面的彩环，位置跑偏；用户也希望 iPhone / iPad 风格统一，并且「+」能拖开，避免遮挡内容。现在 iPad（`padCollapsed` / `padPinned`）与 iPhone 共用同一个橙色圆形 `IOSFab`（iPhone 56pt，iPad 60pt），导航栏里只剩番茄钟胶囊、彩环、头像。⌘N 不变。
+### 行为
+- 有「+」的页面：清单、日历、四象限（iPad 的清单页 `IOSPadListPage` 也有）。打卡、番茄钟原本就没有，保持没有。
+- 点击新建；拖动 6pt 以上才算拖动（`DragGesture(minimumDistance: 6)`，手势只挂在「+」自身，不影响列表滚动、左右滑和边缘返回）。拖动时放大 1.1 倍、阴影加深、轻触感；松手吸附到更近的左 / 右边缘，垂直位置保留，spring 动画（减弱动态效果时改为淡入淡出）。VoiceOver 提供「移到左侧 / 移到右侧」动作。
+- 清单页的日历小按钮：与「+」成组（在「+」上方），一起移动；组高 110pt，随组计算活动范围。
+- 四象限：拖放悬停某个象限时，按钮变为 35% 透明且不接收事件。
+- 活动范围：页面内容区（系统导航栏、iPhone 悬浮标签栏、iPad 侧栏都在它之外）再减去 iPhone 自绘页眉（顶部 64pt）；日历月 / 年视图再减去日面板高度（收起或展开，用 `onGeometryChange` 量），所以不会盖住面板和展开箭头。
+- 持久化：UserDefaults 键 `iosFabPlacement`，值 `吸附边:垂直比例`（`IOSFabPlacement`）。只存相对值，换算由 `IOSFabArea` 完成，旋转、窗口缩放、compact 与 pad 布局切换后都落在合法位置。iPhone、iPad 与各页面共用一份：比例本来就与设备无关，且 Split View 在 compact / pad 间切换时位置保持一致。
+- 恢复默认位置：设置 → 外观与显示 →「恢复「+」默认位置」（iPhone 设置页与 iPad 全屏设置都有）。默认是右下角。
+### 其他布局跟随
+- 列表、日历周视图当天列表、年视图网格的底部留白：「+」停在靠底区域（垂直比例 ≥ 0.7）时让出整组高度，否则只留 16pt（`IOSFabMetrics.contentInset`）。
+- 番茄钟底部横幅：「+」靠底时横幅两侧各多留 68pt，长文案不会压到按钮（`IOSToastBanner.sideInset`）。卡片内的锚定提示不受影响。
+### 纯函数与测试
+`IOSFabLayout.swift`：`IOSFabPlacement`（解析 / 序列化 / 容错）、`IOSFabArea`（`center(for:)` 相对 → 绝对、`clamp`、`snap`）、`IOSFabMetrics`（尺寸、留白）。`IOSFabLayoutTests` 13 个用例覆盖默认位置、页眉 / 底部面板限制、吸附与边选择、旋转后比例保持、空间不足退化、存取容错、留白。
+### Debug 预置与截图
+`BIANDAN_IOS_FAB=left-0.4`（`left|right-<比例>`）。截图在 `docs/ios/screenshots/ios-draggable-fab/`，并复制到 `docs/android/ui-reference` 的 02-list、14-ipad-tablet 并登记。
+### 未验证
+- simctl 不能合成拖动：拖动手势本身、点击与拖动的区分、触感、吸附 spring 动画、与系统边缘返回手势的冲突，都没有在模拟器上验证，需要真机检查。位置靠预置模拟，吸附与限制靠单元测试。
+- 横屏、Split View 缩放后的位置没有截图。
+- 手势被系统取消（来电、手势冲突）时没有单独收尾，下次拖动才会重置状态。
