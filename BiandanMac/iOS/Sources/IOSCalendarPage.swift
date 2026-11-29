@@ -14,6 +14,9 @@ struct IOSCalendarPage: View {
     @State private var status: StatusFilter = .all
     @State private var importantOnly = false
     @State private var panelOverride: Bool?
+    /// 日面板实际高度（月/年视图），悬浮「+」据此避让。
+    @State private var panelHeight: CGFloat = IOSCalendarPage.stripHeight
+    @AppStorage(IOSFabPlacement.storageKey) private var fabStored = ""
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// 日面板是否展开：宽屏默认展开，用户点过之后以用户为准。
     private var panelExpanded: Bool { panelOverride ?? layoutMode.isPad }
@@ -35,30 +38,27 @@ struct IOSCalendarPage: View {
                 if scale == .week {
                     weekStrip(all)
                     dayHeading(count: dayItems.count)
-                    dayList(dayItems)
+                    dayList(dayItems, bottomInset: fabInset)
                 } else {
                     GeometryReader { geo in
                         let expandedHeight = (geo.size.height * (layoutMode.isPad ? 0.38 : 0.42)).rounded()
-                        let panelHeight = panelExpanded ? expandedHeight : Self.stripHeight
+                        let panelFrame = panelExpanded ? expandedHeight : Self.stripHeight
                         VStack(spacing: 0) {
                             Group {
                                 if scale == .month { monthGrid(all.filter(passes)) } else { yearGrid(all.filter(passes), width: geo.size.width) }
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             dayPanel(dayItems)
-                                .frame(height: panelHeight)
+                                .frame(height: panelFrame)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { self.panelHeight = $0 }
                         }
                         .animation(.easeInOut(duration: 0.2), value: panelExpanded)
                     }
                 }
             }
             .iosBackground()
-            .overlay(alignment: .bottomTrailing) {
-                if !layoutMode.isPad {
-                    IOSFab { model.newTaskPreset = NewTaskPreset(date: selected) }
-                        .padding(.trailing, 20)
-                        .padding(.bottom, fabBottomPadding)
-                }
+            .iosFloatingAdd(bottomReserve: scale == .week ? 0 : panelHeight) {
+                model.newTaskPreset = NewTaskPreset(date: selected)
             }
             .iosHidesPhoneNavBar()
             #if DEBUG
@@ -71,9 +71,9 @@ struct IOSCalendarPage: View {
         }
     }
     static let stripHeight: CGFloat = 44
-    /// 月/年视图下面板收起时，+ 按钮要抬到面板条上方，避免盖住展开箭头。
-    private var fabBottomPadding: CGFloat {
-        scale != .week && !panelExpanded ? Self.stripHeight + 12 : 16
+    /// 悬浮「+」在月/年视图里只在日面板上方活动，面板收起 / 展开都不会被盖住。
+    private var fabInset: CGFloat {
+        IOSFabMetrics.contentInset(.parse(fabStored), pad: layoutMode.isPad, hasAccessory: false)
     }
     private var isRegular: Bool { sizeClass == .regular }
     private func selectDay(_ day: LocalDate) {
@@ -82,10 +82,10 @@ struct IOSCalendarPage: View {
     }
     // MARK: 当天待办列表
     /// iPhone 与 iPad 都是一行一张卡片的单列 List；iPad 宽屏下居中并限制最大宽度。
-    private func dayList(_ dayItems: [OccurrenceItem]) -> some View {
-        singleColumnDayList(dayItems).iosPadListWidth()
+    private func dayList(_ dayItems: [OccurrenceItem], bottomInset: CGFloat = 16) -> some View {
+        singleColumnDayList(dayItems, bottomInset: bottomInset).iosPadListWidth()
     }
-    private func singleColumnDayList(_ dayItems: [OccurrenceItem]) -> some View {
+    private func singleColumnDayList(_ dayItems: [OccurrenceItem], bottomInset: CGFloat) -> some View {
         List {
             if dayItems.isEmpty {
                 Text("这一天没有待办").font(.system(size: 14)).foregroundStyle(Theme.subtext)
@@ -101,7 +101,7 @@ struct IOSCalendarPage: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .contentMargins(.bottom, 72, for: .scrollContent)
+        .contentMargins(.bottom, bottomInset, for: .scrollContent)
     }
     // MARK: 日面板（月/年视图）
     private func dayPanel(_ dayItems: [OccurrenceItem]) -> some View {
@@ -352,8 +352,8 @@ struct IOSCalendarPage: View {
                         }
                     }
                     .padding(.horizontal, 12)
-                    // 给右下角 + 按钮留出空间，12 月那一行可以滚到按钮上方。
-                    .padding(.bottom, 88)
+                    // 按钮靠底时给它留出空间，12 月那一行可以滚到按钮上方。
+                    .padding(.bottom, fabInset)
                 }
             }
         }

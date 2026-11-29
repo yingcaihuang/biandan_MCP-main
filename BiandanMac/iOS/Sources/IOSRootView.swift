@@ -65,6 +65,7 @@ struct IOSSignedInRoot: View {
     @State private var toast = IOSToastCenter()
     @State private var showPomodoroPanel = false
     @State private var pomodoroBlocked: String?
+    @AppStorage(IOSFabPlacement.storageKey) private var fabStored = ""
 
     var body: some View {
         GeometryReader { geo in
@@ -92,7 +93,8 @@ struct IOSSignedInRoot: View {
             } message: {
                 Text(pomodoroBlocked ?? "")
             }
-            .overlay { IOSToastBanner(center: toast, bottomInset: mode == .compact ? 96 : 12) }
+            .overlay { IOSToastBanner(center: toast, bottomInset: mode == .compact ? 96 : 12,
+                                           sideInset: IOSFabMetrics.bannerSideInset(.parse(fabStored), pad: mode.isPad)) }
             .onChange(of: model.pomodoro) { old, new in pomodoroChanged(old: old, new: new) }
             .environment(\.iosShowSettings) { presentation.openSettings() }
             .environment(\.iosShowAI) { presentation.openAI() }

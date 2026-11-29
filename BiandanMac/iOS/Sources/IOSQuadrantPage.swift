@@ -55,12 +55,9 @@ struct IOSQuadrantPage: View {
                 .padding(.bottom, 8)
             }
             .iosBackground()
-            .overlay(alignment: .bottomTrailing) {
-                if !layoutMode.isPad {
-                    IOSFab { model.newTaskPreset = NewTaskPreset(important: false, urgent: false, date: today) }
-                        .padding(.trailing, 20)
-                        .padding(.bottom, 16)
-                }
+            // 拖放悬停时按钮半透明且不接收事件，避免挡住象限。
+            .iosFloatingAdd(dimmed: targeted != nil) {
+                model.newTaskPreset = NewTaskPreset(important: false, urgent: false, date: today)
             }
             .iosHidesPhoneNavBar()
             .sensoryFeedback(.impact, trigger: targeted) { _, new in new != nil }

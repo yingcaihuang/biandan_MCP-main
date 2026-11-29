@@ -9,6 +9,11 @@ struct BiandanIOSApp: App {
     @UIApplicationDelegateAdaptor(IOSAppDelegate.self) private var delegate
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    init() {
+        #if DEBUG
+        IOSDemo.applyFabPreset()
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {

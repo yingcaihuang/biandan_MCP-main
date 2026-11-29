@@ -92,6 +92,8 @@ struct IOSToastBanner: View {
     let center: IOSToastCenter
     /// 底部留白：iPhone 要躲开悬浮标签栏，iPad 只留安全区。
     var bottomInset: CGFloat = 12
+    /// 左右额外留白：悬浮「+」靠底时让横幅不压到它。
+    var sideInset: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -106,7 +108,7 @@ struct IOSToastBanner: View {
                     .background(.regularMaterial, in: Capsule())
                     .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
                     .padding(.bottom, bottomInset)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 20 + sideInset)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                     .accessibilityElement(children: .combine)
             }

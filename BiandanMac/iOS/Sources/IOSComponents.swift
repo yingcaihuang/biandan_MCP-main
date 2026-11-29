@@ -68,25 +68,28 @@ struct IOSSearchField: View {
     }
 }
 
-/// 右下角悬浮的圆形主按钮。
+/// 悬浮的圆形主按钮（外观）。点击用 onTapGesture，方便外层叠加拖动手势而不与 Button 抢事件。
 struct IOSFab: View {
     var systemImage = "plus"
     var size: CGFloat = 56
+    /// 拖动中：阴影加深。
+    var lifted = false
     let action: () -> Void
-
     var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: size * 0.4, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: size, height: size)
-                .background(IOSColors.selectedOrange, in: Circle())
-                .shadow(color: IOSColors.selectedOrange.opacity(0.4), radius: 8, y: 3)
-        }
-        .accessibilityLabel(systemImage == "plus" ? "新建待办" : "操作")
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.4, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(IOSColors.selectedOrange, in: Circle())
+            .shadow(color: IOSColors.selectedOrange.opacity(lifted ? 0.55 : 0.4), radius: lifted ? 14 : 8, y: lifted ? 7 : 3)
+            .contentShape(Circle())
+            .onTapGesture(perform: action)
+            .accessibilityElement()
+            .accessibilityLabel(systemImage == "plus" ? "新建待办" : "操作")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, action)
     }
 }
-
 /// 清单里的待办卡片。
 struct IOSTodoCard: View {
     let item: OccurrenceItem

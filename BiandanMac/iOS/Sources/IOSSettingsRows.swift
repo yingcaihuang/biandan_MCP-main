@@ -16,6 +16,7 @@ enum IOSSettingsCapability: String, CaseIterable {
     case timelineList      // IOSTimelinePrefs.Page.list
     case timelineCalendar  // IOSTimelinePrefs.Page.calendar
     case timelineQuadrant  // IOSTimelinePrefs.Page.quadrant
+    case fabPosition       // IOSFabPlacement：恢复悬浮「+」默认位置
     case appVersion        // Bundle 版本
     case signOut           // signOut(keepCache: true)
 }
@@ -57,6 +58,7 @@ enum IOSSettingsCatalog {
             IOSSettingsRowSpec(capability: .timelineList, title: "清单显示时光轴", icon: "chart.line.uptrend.xyaxis", tint: Color(hex: 0x3AA0FF)),
             IOSSettingsRowSpec(capability: .timelineCalendar, title: "日历显示时光轴", icon: "chart.line.uptrend.xyaxis", tint: Color(hex: 0x4BD08B)),
             IOSSettingsRowSpec(capability: .timelineQuadrant, title: "四象限显示时光轴", icon: "chart.line.uptrend.xyaxis", tint: Color(hex: 0xA56BFF)),
+            IOSSettingsRowSpec(capability: .fabPosition, title: "恢复「+」默认位置", icon: "plus.circle.fill", tint: IOSColors.selectedOrange),
         ]),
         IOSSettingsGroupSpec(id: "about", title: "关于", rows: [
             IOSSettingsRowSpec(capability: .appVersion, title: "版本", icon: "info.circle.fill", tint: Color(hex: 0x8E5BD6)),

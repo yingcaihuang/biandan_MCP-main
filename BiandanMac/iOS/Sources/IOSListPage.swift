@@ -7,6 +7,7 @@ struct IOSListPage: View {
     var onCalendar: () -> Void
     var onAI: () -> Void
     var onAvatar: () -> Void
+    @AppStorage(IOSFabPlacement.storageKey) private var fabStored = ""
 
     var body: some View {
         @Bindable var model = model
@@ -37,7 +38,7 @@ struct IOSListPage: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .contentMargins(.bottom, 72, for: .scrollContent)
+                .contentMargins(.bottom, IOSFabMetrics.contentInset(.parse(fabStored), pad: false, hasAccessory: true), for: .scrollContent)
                 .refreshable {
                     #if DEBUG
                     if IOSDemo.isEnabled { return }
@@ -47,21 +48,16 @@ struct IOSListPage: View {
                 }
             }
             .iosBackground()
-            .overlay(alignment: .bottomTrailing) {
-                VStack(spacing: 12) {
-                    Button(action: onCalendar) {
-                        Image(systemName: "calendar")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(Theme.text)
-                            .frame(width: 44, height: 44)
-                            .iosGlassCapsule()
-                    }
-                    .accessibilityLabel("日历")
-                    IOSFab { model.newTaskPreset = model.makeNewTaskPreset() }
+            .iosFloatingAdd(accessory: { _ in
+                Button(action: onCalendar) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .frame(width: IOSFabMetrics.accessorySize, height: IOSFabMetrics.accessorySize)
+                        .iosGlassCapsule()
                 }
-                .padding(.trailing, 20)
-                .padding(.bottom, 16)
-            }
+                .accessibilityLabel("日历")
+            }, action: { model.newTaskPreset = model.makeNewTaskPreset() })
             .toolbar(.hidden, for: .navigationBar)
         }
     }

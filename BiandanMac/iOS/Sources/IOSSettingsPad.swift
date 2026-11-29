@@ -138,6 +138,7 @@ struct IOSPadSettingsView: View {
     @AppStorage(IOSTimelinePrefs.Page.list.key) private var timelineList = true
     @AppStorage(IOSTimelinePrefs.Page.calendar.key) private var timelineCalendar = true
     @AppStorage(IOSTimelinePrefs.Page.quadrant.key) private var timelineQuadrant = true
+    @AppStorage(IOSFabPlacement.storageKey) private var fabStored = ""
 
     private func spec(_ capability: IOSSettingsCapability) -> IOSSettingsRowSpec {
         IOSSettingsCatalog.allRows.first { $0.capability == capability }!
@@ -277,6 +278,10 @@ struct IOSPadSettingsView: View {
                 IOSSettingsRow(spec: spec(.timelineCalendar)) { Toggle("", isOn: $timelineCalendar).labelsHidden() }
                 IOSSettingsDivider()
                 IOSSettingsRow(spec: spec(.timelineQuadrant)) { Toggle("", isOn: $timelineQuadrant).labelsHidden() }
+                IOSSettingsDivider()
+                IOSSettingsRow(spec: spec(.fabPosition), detail: IOSFabPlacement.parse(fabStored) == .default ? "已在默认位置" : nil) {
+                    withAnimation { fabStored = "" }
+                }
                 Text("时光轴默认在小屏上折叠，点卡片右侧箭头展开。")
                     .font(.footnote).foregroundStyle(Theme.subtext)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.bottom, 10)

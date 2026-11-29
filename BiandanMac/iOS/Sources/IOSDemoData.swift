@@ -62,6 +62,16 @@ enum IOSDemo {
         let mask: UIInterfaceOrientationMask = o == "landscape" ? .landscape : .portrait
         scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
     }
+    /// BIANDAN_IOS_FAB=left-0.4：模拟悬浮「+」已被拖到左侧中部；演示模式下没设置就重置为默认位置。
+    static func applyFabPreset() {
+        guard isEnabled else { return }
+        let defaults = UserDefaults.standard
+        if let raw = env["BIANDAN_IOS_FAB"], let placement = IOSFabPlacement.parseShorthand(raw) {
+            defaults.set(placement.storageValue, forKey: IOSFabPlacement.storageKey)
+        } else {
+            defaults.removeObject(forKey: IOSFabPlacement.storageKey)
+        }
+    }
     static var drawerOpen: Bool { env["BIANDAN_IOS_DRAWER"] == "1" }
 
     private static func record(_ kind: RecordKind, _ id: String, _ attributes: JSONObject) -> RawRecord {

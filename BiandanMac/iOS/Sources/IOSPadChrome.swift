@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// iPad 页面的系统导航栏：标题 + 右侧「智能添加 / 新建 / 头像」。侧栏开关由 NavigationSplitView 提供。
+/// iPad 页面的系统导航栏：标题 + 右侧「番茄钟 / 智能添加 / 头像」；新建改为右下角可拖动的悬浮「+」。侧栏开关由 NavigationSplitView 提供。
 struct IOSPadChrome: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.iosShowAI) private var showAI
@@ -20,9 +20,6 @@ struct IOSPadChrome: ViewModifier {
                             .frame(width: 24, height: 24)
                     }
                     .accessibilityLabel("智能添加")
-                    Button { model.newTaskPreset = model.makeNewTaskPreset() } label: {
-                        Label("新建待办", systemImage: "plus")
-                    }
                     Button(action: showSettings) {
                         AccountAvatar(profile: model.profile, size: 28)
                     }

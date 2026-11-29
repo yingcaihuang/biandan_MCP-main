@@ -99,6 +99,7 @@ struct IOSPadListPage: View {
     @Environment(AppModel.self) private var model
     let item: SidebarItem
     @Binding var searchPresented: Bool
+    @AppStorage(IOSFabPlacement.storageKey) private var fabStored = ""
     var body: some View {
         @Bindable var model = model
         let hideListID: String? = { if case .list(let id) = item { return id }; return nil }()
@@ -131,7 +132,7 @@ struct IOSPadListPage: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
-                    .contentMargins(.bottom, 16, for: .scrollContent)
+                    .contentMargins(.bottom, IOSFabMetrics.contentInset(.parse(fabStored), pad: true, hasAccessory: false), for: .scrollContent)
                 }
                 .padding(.top, 6)
                 .iosPadListWidth()
@@ -144,5 +145,6 @@ struct IOSPadListPage: View {
             _ = await model.syncNow()
         }
         .searchable(text: $model.searchText, isPresented: $searchPresented, prompt: "搜索标题、备注")
+        .iosFloatingAdd { model.newTaskPreset = model.makeNewTaskPreset() }
     }
 }
