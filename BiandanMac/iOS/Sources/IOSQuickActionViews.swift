@@ -113,7 +113,7 @@ struct IOSRowActionBar: View {
         case .start:
             Menu {
                 ForEach(PomodoroSession.presets, id: \.self) { minutes in
-                    Button("\(minutes) 分钟") { startPomodoro(minutes, item, nil) }
+                    Button("\(minutes) 分钟") { startPomodoro(minutes, item, item.id) }
                 }
             } label: {
                 glyph("timer", tint: Theme.subtext)
@@ -124,7 +124,7 @@ struct IOSRowActionBar: View {
                 .accessibilityLabel("番茄钟")
                 .accessibilityHint("打开控制面板")
         case .blockedByOther:
-            Button { startPomodoro(model.pomodoroMinutes, item, nil) } label: { glyph("timer", tint: Theme.subtext) }
+            Button { startPomodoro(model.pomodoroMinutes, item, item.id) } label: { glyph("timer", tint: Theme.subtext) }
                 .accessibilityLabel("番茄钟")
         }
     }
@@ -379,7 +379,7 @@ struct IOSQuickActionPanel: View {
             close()
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(450))
-                start(minutes, item, nil)
+                start(minutes, item, item.id)
             }
         default:
             Task { @MainActor in

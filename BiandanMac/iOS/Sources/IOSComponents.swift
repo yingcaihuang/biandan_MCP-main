@@ -98,8 +98,15 @@ struct IOSTodoCard: View {
     var focus: PomodoroSession? = nil
     var wideFocus = false
     var onToggle: () -> Void = {}
+    @Environment(\.iosToast) private var toast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var done: Bool { item.status != .pending }
+    /// 本卡片正在显示的锚定提示。
+    private var cardToast: String? {
+        guard let toast, let message = toast.message, toast.placement == .card(item.id) else { return nil }
+        return message
+    }
     private var remark: String { item.task.content.remark }
 
     var body: some View {
@@ -136,7 +143,7 @@ struct IOSTodoCard: View {
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.subtext)
                         if let category { IOSCategoryTag(name: category.name, color: category.color) }
-                        if let focus, !done { IOSPomodoroRowBadge(session: focus, wide: wideFocus) }
+                        if let focus, !done { IOSPomodoroRowBadge(session: focus, wide: wideFocus, popIn: cardToast != nil) }
                     }
                     if !remark.isEmpty {
                         Text(remark).font(.system(size: 13)).foregroundStyle(Theme.subtext).lineLimit(2)
@@ -153,6 +160,24 @@ struct IOSTodoCard: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .iosGlassCard()
+        .overlay {
+            if cardToast != nil {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(IOSColors.selectedOrange, lineWidth: 1.5)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let cardToast {
+                IOSCardToastBubble(message: cardToast)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(.easeOut(duration: 0.25), value: cardToast)
+        .onAppear { toast?.cardAppeared(item.id) }
+        .onDisappear { toast?.cardDisappeared(item.id) }
         .accessibilityElement(children: .contain)
     }
 

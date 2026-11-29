@@ -36,7 +36,7 @@ private struct IOSShowPomodoroPanelKey: EnvironmentKey {
 
 extension EnvironmentValues {
     /// 唯一的番茄钟启动入口，由根视图注入：判定后开始 / 打开控制面板 / 弹出冲突提示。
-    /// `anchor` 预留给提示的锚点（当前条目）。
+    /// `anchor` 是提示要贴着的条目 id（可见时显示在卡片上，否则落到底部横幅）。
     var iosStartPomodoro: (_ minutes: Int, _ item: OccurrenceItem?, _ anchor: String?) -> Void {
         get { self[IOSStartPomodoroKey.self] }
         set { self[IOSStartPomodoroKey.self] = newValue }

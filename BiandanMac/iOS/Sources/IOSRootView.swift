@@ -91,7 +91,7 @@ struct IOSSignedInRoot: View {
             } message: {
                 Text(pomodoroBlocked ?? "")
             }
-            .overlay { IOSToastBanner(center: toast) }
+            .overlay { IOSToastBanner(center: toast, bottomInset: mode == .compact ? 96 : 12) }
             .onChange(of: model.pomodoro) { old, new in pomodoroChanged(old: old, new: new) }
             .environment(\.iosShowSettings) { presentation.openSettings() }
             .environment(\.iosShowAI) { presentation.openAI() }
@@ -129,7 +129,7 @@ struct IOSSignedInRoot: View {
         case .start:
             model.startPomodoro(minutes: minutes, item: item)
             IOSHaptics.impact(.medium)
-            toast.show("已开始 \(minutes) 分钟专注：\(model.pomodoro?.title ?? "")")
+            toast.show("已开始 \(minutes) 分钟专注", anchor: anchor)
         case .showCurrent:
             showPomodoroPanel = true
         case .blockedByOther(let title, let remaining, let paused):
@@ -144,7 +144,7 @@ struct IOSSignedInRoot: View {
         IOSPomodoroAlertScheduler.apply(IOSPomodoroAlert.plan(session: new, now: now, authorized: authorized))
         if let old, new == nil, !old.isPaused, old.isFinished(at: now) {
             IOSHaptics.success()
-            toast.show("「\(old.title)」专注完成")
+            toast.show("「\(old.title)」专注完成", anchor: old.link?.occurrenceID)
         }
     }
 
@@ -176,7 +176,8 @@ struct IOSSignedInRoot: View {
            let item = model.snapshot.item(occurrenceID: "od1") {
             presentation.openDetail(item)
         }
-        if launch == "pomodoro-toast" { toast.show("已开始 25 分钟专注：整理季度汇报") }
+        if launch == "pomodoro-toast" { toast.show("已开始 25 分钟专注", anchor: model.pomodoro?.link?.occurrenceID ?? "od1") }
+        if launch == "pomodoro-toast-bottom" { toast.show("已开始 25 分钟专注") }
         #endif
     }
 }

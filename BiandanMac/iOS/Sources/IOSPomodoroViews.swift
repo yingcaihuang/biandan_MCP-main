@@ -59,7 +59,10 @@ struct IOSPomodoroRowBadge: View {
     let session: PomodoroSession
     var wide = true
     var size: CGFloat = 16
+    /// 刚被启动时弹一下（减少动态效果时只淡入）。
+    var popIn = false
     @State private var showPanel = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button { showPanel = true } label: {
@@ -81,6 +84,8 @@ struct IOSPomodoroRowBadge: View {
             }
         }
         .buttonStyle(.plain)
+        .scaleEffect(popIn && !reduceMotion ? 1.15 : 1)
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.5), value: popIn)
         .accessibilityLabel("番茄钟专注中")
         .accessibilityValue(IOSPomodoroState(session: session, now: Date()).accessibilityValue)
         .accessibilityHint("点按管理")
@@ -130,8 +135,8 @@ struct IOSPomodoroControlPanel: View {
                     .accessibilityValue(state.accessibilityValue)
                     HStack(spacing: 12) {
                         Button {
-                            if actions.toggle == .pause { model.pausePomodoro(); toast?.show("番茄钟已暂停") }
-                            else { model.resumePomodoro(); toast?.show("番茄钟继续计时") }
+                            if actions.toggle == .pause { model.pausePomodoro(); toast?.show("番茄钟已暂停", anchor: session.link?.occurrenceID, duration: IOSToastCenter.shortDuration) }
+                            else { model.resumePomodoro(); toast?.show("番茄钟继续计时", anchor: session.link?.occurrenceID, duration: IOSToastCenter.shortDuration) }
                             IOSHaptics.impact(.light)
                         } label: {
                             Label(actions.toggleTitle, systemImage: actions.toggle == .pause ? "pause.fill" : "play.fill")
