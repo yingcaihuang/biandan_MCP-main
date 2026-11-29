@@ -226,7 +226,7 @@ struct IOSTabView: View {
                     switch tab {
                     case 0:
                         IOSListPage(onMenu: { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = true } },
-                                    onCalendar: { tab = 1 }, onAI: showAI, onAvatar: showSettings)
+                                    onAI: showAI, onAvatar: showSettings)
                     case 1:
                         IOSCalendarPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings)
                     case 2:

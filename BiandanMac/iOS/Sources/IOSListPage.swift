@@ -4,7 +4,6 @@ import SwiftUI
 struct IOSListPage: View {
     @Environment(AppModel.self) private var model
     var onMenu: () -> Void
-    var onCalendar: () -> Void
     var onAI: () -> Void
     var onAvatar: () -> Void
     @AppStorage(IOSFabPlacement.storageKey) private var fabStored = ""
@@ -38,7 +37,7 @@ struct IOSListPage: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .contentMargins(.bottom, IOSFabMetrics.contentInset(.parse(fabStored), pad: false, hasAccessory: true), for: .scrollContent)
+                .contentMargins(.bottom, IOSFabMetrics.contentInset(.parse(fabStored), pad: false, hasAccessory: false), for: .scrollContent)
                 .refreshable {
                     #if DEBUG
                     if IOSDemo.isEnabled { return }
@@ -48,16 +47,8 @@ struct IOSListPage: View {
                 }
             }
             .iosBackground()
-            .iosFloatingAdd(accessory: { _ in
-                Button(action: onCalendar) {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Theme.text)
-                        .frame(width: IOSFabMetrics.accessorySize, height: IOSFabMetrics.accessorySize)
-                        .iosGlassCapsule()
-                }
-                .accessibilityLabel("日历")
-            }, action: { model.newTaskPreset = model.makeNewTaskPreset() })
+            // 只保留「+」：原先上方的日历小按钮会跳到日历标签，和底部标签栏重复，用户认为是误导，已移除。
+            .iosFloatingAdd(action: { model.newTaskPreset = model.makeNewTaskPreset() })
             .toolbar(.hidden, for: .navigationBar)
         }
     }
