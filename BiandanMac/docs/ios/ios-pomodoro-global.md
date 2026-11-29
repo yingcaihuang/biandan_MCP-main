@@ -59,7 +59,7 @@ iOS 对应：页眉倒计时 chip = 工具栏按钮；关联行的 badge = `Card
 Debug 构建，`BIANDAN_IOS_DEMO=1`，不使用任何真实账号：
 
 - `BIANDAN_IOS_POMODORO=running|paused`：启动时有一个关联「整理季度汇报」的 25 分钟会话（已过 7 分钟，不启动 ticker，所以时钟随真实时间走）。
-- `BIANDAN_IOS_SHEET=pomodoro-panel`：打开控制面板；`pomodoro-toast`：显示启动 toast。
+- `BIANDAN_IOS_SHEET=pomodoro-panel`：打开控制面板；`pomodoro-toast`：在关联卡片上显示启动提示；`pomodoro-toast-bottom`：强制显示底部横幅（锚点不可见时的落点）。
 - `BIANDAN_IOS_TAB=0…4` 选 Tab。
 
 截图在 `screenshots/ios-pomodoro-global/`（iPhone 17 Pro 与 iPad 13）：
@@ -84,3 +84,13 @@ iPhone 其他 Tab（运行中）：[日历](screenshots/ios-pomodoro-global/ipho
 - 不提供「结束并开始新的」，避免多一条确认路径和误丢记录；用户在控制面板里自行结束。
 - 执行器（Live/Demo `.pomodoro`）也调用 `decide`，只在 `.start` 时才调用 `model.startPomodoro`，因此任何入口都不能覆盖已有计时。
 - 核心 `AppModel.startPomodoro` 会直接覆盖 `pomodoro`，macOS 菜单（CardQuickActions、PomodoroPanel）依赖该行为，所以不改核心，macOS 保持原样。
+
+## 提示锚定到卡片（FEAT-002）
+
+- 顶部不再显示任何番茄钟提示。启动、暂停/继续、自然结束的提示都带一个锚点（条目 id）：
+  - 锚点卡片当前可见：在该卡片下沿内侧显示胶囊气泡（「已开始 25 分钟专注」），卡片加 1.5pt 橙色描边，番茄钟徽标弹一下；气泡盖住操作栏而不是标题，且不超出行边界（List 行会裁剪）。
+  - 锚点不可见或没有锚点（番茄钟页、详情页启动）：落到底部横幅，iPhone 在悬浮标签栏上方，iPad 贴底部安全区。
+- 落点由纯函数 `IOSToastPlacement.resolve(anchor:visible:)` 决定，卡片出现/消失时登记到 `IOSToastCenter`。提示显示期间卡片滚出屏幕，会自动改为底部横幅。
+- 时长：启动、结束 2.5 秒；暂停/继续 1.8 秒。减少动态效果时只做淡入淡出。VoiceOver 播报由 `IOSToastCenter.show` 统一发出。
+- 象限页的卡片只有徽标，没有 `IOSTodoCard`，因此始终落到底部横幅。
+- 截图：`screenshots/ios-pomodoro-polish/iphone-pomodoro-toast.png`、`iphone-pomodoro-toast-bottom.png`。
