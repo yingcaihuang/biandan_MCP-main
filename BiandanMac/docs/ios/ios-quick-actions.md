@@ -24,7 +24,11 @@
 | 失败提示 | `model.operationError` | 根视图 alert；面板内 `.iosOperationAlert()` | |
 
 ## 行内 / 滑动 / 面板的分配
-- **行内 4 个图标**（卡片底部右对齐，可见 28pt 圆形，点击区 44×44）：改期、移到分类、收藏、更多（打开面板）。iPhone 卡片宽约 330pt，4 个已是上限，所以象限和番茄钟不放行内。改期图标在有日期时为橙色。点图标不会进入详情；点卡片其余地方照旧进详情。
+- **行内 7 个图标**（FEAT-002 起，卡片底部右对齐，可见 28pt 圆形，点击区 44×44）：改期、移到分类、收藏、移到象限、番茄钟、删除、更多（打开面板）。移到象限的图标位置与行为不变，象限页（四象限 tab）不变。点图标不会进入详情；点卡片其余地方照旧进详情。
+  - 番茄钟只对「待办中且已登录」的事项出现，所以其他状态是 6 个。
+  - 删除图标红色，走 `.delete` → `model.deleteRequest` → 根视图 `DeleteTaskSheet`（重复任务在弹窗里选范围）。删除与前一个图标之间留 4pt 间隙（`inlineDeleteGap`），防止误点；宽度不够时最先去掉这 4pt。
+  - 窄宽度收纳：可用宽度除以 44 取整放不下时，按 `inlineHideOrder` 依次收进「更多」面板：象限 → 改期 → 分类 → 收藏 → 番茄钟。删除和更多永不收起。被收起的操作仍可在面板里做。规则是纯函数 `IOSQuickActionRules.inlineLayout`，有单元测试。
+  - 番茄钟图标：没有计时时是选 15/25/45/60 分钟的系统 `Menu`；已有计时且就是这一项时点开控制面板；别的事项在计时时点一下弹出冲突提示（见 ios-pomodoro-global.md）。
 - **右滑**：完成 / 撤销完成 / 恢复（绿色，可整行滑到底），待办中再加灰色「放弃」。
 - **左滑**：删除（红）、收藏 / 取消收藏（橙）、更多（灰，打开面板）。删除不允许整行滑到底，避免误删。
 - **面板**（参考图 2 的顺序）：标题 + 时间摘要 → 完成本次 / 放弃本次（已完成换成「撤销完成」，已放弃换成「恢复」）→ 改期 → 移到象限 → 移到分类 → 番茄钟 → 底部四钮（收藏、重复规则、复制标题、删除）。iPad 为 popover（箭头指向该行）；iPhone 自动变为半屏 sheet（`.presentationCompactAdaptation(.sheet)`，medium / large 两档）。
@@ -94,3 +98,7 @@ xcrun simctl io <udid> screenshot out.png
 - iPad 清单改回 `List` 单列后，行也用 `.full` 模式（左右滑 + 行内图标 + 面板）。`IOSQuickActionMode.noSwipe` 与长按菜单已删除。
 - 截图：`screenshots/ios-inline-quadrant/`（`iphone-list.png`、`ipad13-list.png`、`ipad13-calendar-day-panel.png`，`BIANDAN_IOS_DEMO=1`，iPad 用 `BIANDAN_IOS_TAB=0|1`）。
 - 未验证：象限菜单展开态（simctl 不能点按）、菜单中色点的实际着色、较窄机型（iPhone SE）未在模拟器上看，只按宽度推算；iPad 上 List 的左右滑手势未实测。
+## 变更：行内 7 图标、删除与番茄钟（ios-pomodoro-polish）
+- 上面「行内 4 个图标」「行内加移到象限」两段中的图标数量和顺序已被本节取代，现行顺序见「行内 7 个图标」。
+- 截图（`BIANDAN_IOS_DEMO=1`，`BIANDAN_IOS_TAB=0`）：`screenshots/ios-pomodoro-polish/rows-7icons-iphone.png`、`rows-7icons-ipad.png`。
+- 未验证：窄宽度收纳只有单元测试，没有截图。`BIANDAN_IOS_WIDTH` 只覆盖根视图选布局模式的宽度，不改变卡片实际宽度，在 iPhone 17 Pro 与 iPad 13 上试过，画面与不加变量相同，所以没有可用的收纳截图（需 iPhone SE 级设备或分屏）。系统 `Menu`（番茄钟时长、改期、分类、象限）的展开态、触觉反馈无法用 `simctl` 点按，未验证。

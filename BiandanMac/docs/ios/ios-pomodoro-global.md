@@ -37,7 +37,7 @@ iOS 对应：页眉倒计时 chip = 工具栏按钮；关联行的 badge = `Card
 
 1. **chip 宽度 / 降级阈值**：见上表，纯函数并有单元测试。
 2. **Live Activity / 灵动岛**：不做，见下节。
-3. **启动反馈形式**：面板关闭 + 中等力度触觉（`UIImpactFeedbackGenerator`）+ 顶部 toast「已开始 N 分钟专注：标题」，2.5 秒后自动消失。放在面板的 `run(.pomodoro)` 里，Live 与 Demo runner 一致，runner 不改。toast 暂停 / 结束时也复用。toast 显示期间会盖住页眉（iPhone 上盖住标题和 AI 圆环），2.5 秒后恢复。
+3. **启动反馈形式**：面板关闭 + 中等力度触觉（`UIImpactFeedbackGenerator`）+ 顶部 toast「已开始 N 分钟专注：标题」，2.5 秒后自动消失（**已过时**：顶部 toast 已被「提示锚定到卡片」一节取代）。放在面板的 `run(.pomodoro)` 里，Live 与 Demo runner 一致，runner 不改。toast 暂停 / 结束时也复用。toast 显示期间会盖住页眉（iPhone 上盖住标题和 AI 圆环），2.5 秒后恢复。
 4. **结束专注确认**：提前结束一律用 `confirmationDialog` 确认：「提前结束并记录 N 分钟」（专注满 1 分钟才可用，即 `canFinishEarly`）、「放弃，不记录」、取消。暂停 / 继续不需要确认。
 5. **结束通知的排定**：开始 / 继续时排一条 `UNTimeIntervalNotificationTrigger`，时间 = 剩余 + 1 秒，id `biandan.pomodoro.end`；暂停、取消、结束时取消，继续时重排。+1 秒是为了让前台时核心的通知（500ms 内触发）先到并取消它，避免重复。仅在系统通知可用且 `model.reminderStatus` 已授权时排，从不弹授权请求，失败静默。自然结束时前台补一次成功触觉和 toast「「标题」专注完成」。决策由纯函数 `IOSPomodoroAlert.plan(session:now:authorized:)` 给出并有测试。
 6. **iPad chip 位置**：页眉工具栏的 `primaryAction` 组首位（AI 圆环左侧），不用右侧栏，沿用之前对 iPad 交互的决定。控制面板在 iPad 是 popover，iPhone 是半高 sheet（detent 300，`presentationCompactAdaptation(.sheet)`）。
@@ -100,3 +100,21 @@ iPhone 其他 Tab（运行中）：[日历](screenshots/ios-pomodoro-global/ipho
 - 控制面板：关联事项行（列表色点，点按关闭面板并打开详情；无关联显示「自由专注」）、大圆环 + mm:ss + 状态、橙色「暂停/继续」、红字描边「结束」（保留确认）、「今日 N 颗 · M 分钟」；右上角「番茄钟页」小按钮。iPhone 高度档位 `[.height(440), .large]`，内容可滚动。
 - 番茄钟页：空闲 / 进行 / 暂停三种版式；时长快捷 15/25/45/60 加「专注」步进；开始专注走 `iosStartPomodoro`；结束同样需要确认；下方内嵌「今日记录」卡片。
 - 移除了「休息」「暂停」时长步进：核心没有休息/暂停计时，保留的 `biandan.ios.breakMinutes` / `pauseMinutes` 存储值不再使用，也不会假装有这些功能。
+## 一次只能一个番茄钟：规则表与截图（FEAT-004 补充）
+| 当前状态 | 点开始（目标事项） | 结果 |
+|---|---|---|
+| 没有计时 | 任意 | 开始，提示「已开始 N 分钟专注」 |
+| 进行中/暂停，且就是该事项 | 任意 | 打开控制面板 |
+| 进行中/暂停，是别的事项或自由专注 | 任意 | 弹出 alert「无法开始番茄钟」：已有番茄钟进行中：<标题>（剩余 mm:ss）。一次只能进行一个番茄钟，请先结束当前番茄钟。按钮「查看当前番茄钟」「取消」 |
+- 不做「结束并开始新的」：多一条确认路径，且容易误丢正在进行的记录。
+- 核心 `AppModel.startPomodoro` 未改，仍会覆盖；macOS 菜单依赖该行为，保持不变。Android 有同样问题，由之后的工作流处理，本次不碰 Android 代码。
+- 截图：`screenshots/ios-pomodoro-polish/pomodoro-blocked-iphone.png`、`pomodoro-blocked-ipad.png`。Debug 预置 `BIANDAN_IOS_POMODORO=running` + `BIANDAN_IOS_SHEET=pomodoro-blocked`（对另一条事项点开始）。
+
+## ios-pomodoro-polish 汇总
+- 提示：锚定在被启动的卡片内沿（气泡 + 1.5pt 橙描边），卡片不可见或无锚点时落到底部横幅（iPhone 在悬浮标签栏上方）。时长：启动/结束 2.5 秒，暂停/继续 1.8 秒。顶部提示不再使用。
+- 控制面板 iPhone 高度档位 `[.height(440), .large]`：440pt 刚好放下关联行、圆环、两个按钮与今日统计，不需要半屏 medium 那样留一大片空白；内容超出时可滚动。iPad 为指向触发元素的 popover。
+- 番茄钟页重做为空闲/进行/暂停三种版式；去掉「休息」「暂停」步进，因为核心没有休息或暂停时长的计时，留着是假功能。
+- 新增 Debug 环境变量：`BIANDAN_IOS_SHEET=pomodoro-toast`（锚定提示）、`pomodoro-toast-bottom`（强制底部横幅）、`pomodoro-blocked`（拦截 alert）；`BIANDAN_IOS_POMODORO=running|paused`；`BIANDAN_IOS_WIDTH`（只覆盖布局模式宽度）。
+- 截图（均在 `screenshots/ios-pomodoro-polish/`）：`panel-iphone-running/paused.png`、`panel-ipad-running/paused.png`、`focus-page-{iphone,ipad}-{idle,running,paused}.png`、`iphone-pomodoro-toast.png`、`iphone-pomodoro-toast-bottom.png`、`toast-ipad-anchored.png`、`pomodoro-blocked-{iphone,ipad}.png`、`rows-7icons-{iphone,ipad}.png`。
+- 验证：iPhone 17 Pro 与 iPad 13 各 502 个测试（1 跳过）0 失败；macOS `swift test` 433 个测试（1 跳过）0 失败。
+- 未验证：触觉反馈、系统 `Menu` 的真实点按、App 在后台时的真实计时与到点通知（只有规则单测）、窄宽度图标收纳的截图。
