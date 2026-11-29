@@ -3,6 +3,15 @@ package ai.racore.biandan.shell
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import ai.racore.biandan.core.NewTaskPreset
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import ai.racore.biandan.ui.FabStore
+import ai.racore.biandan.ui.FabPlacement
+import ai.racore.biandan.ui.FabArea
 import ai.racore.biandan.core.SidebarItem
 import ai.racore.biandan.core.DrawerModel
 import ai.racore.biandan.ui.*
@@ -149,17 +158,13 @@ private fun ShellContent(
     Column(Modifier.fillMaxSize()) {
         TopBar(st, session, title, showMenu, onMenu)
         // Content ends above the floating bar, so nothing is visible beneath it when not scrolled.
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             TabContent(st, session, tab)
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, BackgroundBottom))),
             )
-            if (tab != Tab.Pomodoro) Box(
-                Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp).size(60.dp).clip(CircleShape)
-                    .background(BiandanAccent).clickable { st.composing = NewTaskPreset(date = st.newTaskDate()) },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Add, "添加", tint = Color.White, modifier = Modifier.size(32.dp)) }
+            if (tab != Tab.Pomodoro) DraggableFab(st)
             if (session.sync.running && !session.sync.first) Text("同步中…", color = InkSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 20.dp))
             if (st.bannerVisible()) st.toast?.let { msg ->
                 val pomodoroBanner = st.toastAnchor?.second == msg
@@ -361,4 +366,42 @@ private fun DrawerRow(
         Text(label, color = labelColor, fontSize = 20.sp, modifier = Modifier.weight(1f))
         if (count != null) Text("$count", color = countColor, fontSize = 17.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
     }
+}
+
+/** 可拖动的悬浮「+」：拖动超过触摸阈值才算拖动，松手吸附到更近的左/右边，位置以相对比例保存。 */
+@Composable
+private fun BoxWithConstraintsScope.DraggableFab(st: AppState) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var placement by remember { mutableStateOf(FabStore.load(context)) }
+    LaunchedEffect(st.fabResetTick) { placement = FabStore.load(context) }
+    val sizePx = with(density) { 60.dp.toPx() }
+    val marginPx = with(density) { 20.dp.toPx() }
+    val topPx = with(density) { 8.dp.toPx() }
+    val w = with(density) { maxWidth.toPx() }
+    val h = with(density) { maxHeight.toPx() }
+    var drag by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    val cx = drag?.x ?: FabArea.centerX(placement, w, sizePx, marginPx)
+    val cy = drag?.y ?: FabArea.centerY(placement, h, sizePx, topPx, marginPx)
+    Box(
+        Modifier.offset { androidx.compose.ui.unit.IntOffset((cx - sizePx / 2).toInt(), (cy - sizePx / 2).toInt()) }
+            .size(60.dp).graphicsLayer { val k = if (drag != null) 1.1f else 1f; scaleX = k; scaleY = k }
+            .clip(CircleShape).background(BiandanAccent)
+            .pointerInput(Unit) { detectTapGestures { st.composing = NewTaskPreset(date = st.newTaskDate()) } }
+            .pointerInput(w, h) {
+                detectDragGestures(
+                    onDragStart = { drag = androidx.compose.ui.geometry.Offset(FabArea.centerX(placement, w, sizePx, marginPx), FabArea.centerY(placement, h, sizePx, topPx, marginPx)); st.buzz() },
+                    onDragEnd = {
+                        drag?.let { d -> placement = FabArea.snap(d.x, d.y, w, h, sizePx, topPx, marginPx); FabStore.save(context, placement) }
+                        drag = null
+                    },
+                    onDragCancel = { drag = null },
+                ) { change, amount -> change.consume(); drag = drag?.let { it + amount } }
+            }
+            .semantics { contentDescription = "添加"; customActions = listOf(
+                CustomAccessibilityAction("移到左侧") { placement = placement.copy(left = true); FabStore.save(context, placement); true },
+                CustomAccessibilityAction("移到右侧") { placement = placement.copy(left = false); FabStore.save(context, placement); true },
+            ) },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Filled.Add, null, tint = Color.White, modifier = Modifier.size(32.dp)) }
 }

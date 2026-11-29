@@ -39,6 +39,8 @@ class AppState(
     var panelId by mutableStateOf<String?>(null)
     var composing by mutableStateOf<NewTaskPreset?>(null)
     var panelOpen by mutableStateOf(false)
+    /** 设置里恢复「+」默认位置后加一，让悬浮按钮重新读取。 */
+    var fabResetTick by mutableStateOf(0)
     /** 日历页选中的日期；新建待办和番茄钟关联事项筛选都跟随它。 */
     var calendarSelected by mutableStateOf<LocalDate?>(null)
     /** 番茄钟页预选的关联事项 id（null = 自由专注）。 */

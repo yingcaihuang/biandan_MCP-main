@@ -122,6 +122,8 @@ fun SettingsPage(st: AppState, session: Session) {
                 Chip("周一", selected = s.weekStart == 1, onClick = { st.updateSettings { it.copy(weekStart = 1) } })
             }
             SwitchRow("中国调休", "重复规则和日历按法定节假日调休", s.chinaMakeup) { on -> st.updateSettings { it.copy(chinaMakeup = on) } }
+            val fabContext = androidx.compose.ui.platform.LocalContext.current
+            TextButton({ FabStore.reset(fabContext); st.fabResetTick++; st.toast = "已恢复「+」默认位置" }) { Text("恢复「+」默认位置", color = BiandanAccent) }
             SwitchRow("显示已完成", null, s.showCompleted) { on -> st.updateSettings { it.copy(showCompleted = on) } }
             SwitchRow("列表时光轴", null, st.timelineEnabled(TimelinePrefs.Page.LIST)) { on -> st.updateSettings { it.copy(timelineList = on) } }
             SwitchRow("日历时光轴", null, st.timelineEnabled(TimelinePrefs.Page.CALENDAR)) { on -> st.updateSettings { it.copy(timelineCalendar = on) } }
