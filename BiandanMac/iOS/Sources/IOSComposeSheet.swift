@@ -21,6 +21,7 @@ struct IOSComposeView: View {
     @State private var timeOpen = false
     @State private var locationOpen = false
     @State private var remarkOpen = false
+    @State private var moreOpen = false
     @FocusState private var focused: Bool
 
     init(preset: NewTaskPreset, detent: Binding<PresentationDetent>) {
@@ -30,7 +31,7 @@ struct IOSComposeView: View {
     }
 
     private var expanded: Bool { detent == .large }
-    private var canSend: Bool { !draft.trimmedTitle.isEmpty && !sending }
+    private var canSend: Bool { !draft.trimmedTitle.isEmpty && draft.coordinateError == nil && !sending }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -170,9 +171,9 @@ struct IOSComposeView: View {
 
     private var rows: some View {
         VStack(spacing: 0) {
-            IOSExpandRow(icon: "checklist", title: "子任务", value: draft.cleanSubtasks.isEmpty ? nil : "\(draft.cleanSubtasks.count)",
+            IOSExpandRow(icon: "checklist", title: "完成目标", value: IOSGoalEditor<EmptyView>.summary(draft),
                          expanded: $subtasksOpen) {
-                IOSSubtaskEditor(subtasks: $draft.subtasks)
+                IOSGoalEditor(draft: $draft) { IOSSubtaskEditor(subtasks: $draft.subtasks) }
             }
             Divider()
             IOSExpandRow(icon: "clock", title: "时间", value: IOSScheduleEditor.summary(draft, today: model.today),
@@ -182,7 +183,7 @@ struct IOSComposeView: View {
             Divider()
             IOSExpandRow(icon: "mappin.and.ellipse", title: "地点", value: draft.hasLocation ? draft.locationName : "无地点",
                          expanded: $locationOpen) {
-                IOSLocationRow(draft: $draft) { touched.insert(.location); placeTask?.cancel() }
+                IOSLocationRow(draft: $draft, showsCoordinates: false) { touched.insert(.location); placeTask?.cancel() }
             }
             Divider()
             IOSExpandRow(icon: "text.alignleft", title: "备注", value: draft.remark.isEmpty ? nil : draft.remark,
@@ -190,6 +191,13 @@ struct IOSComposeView: View {
                 TextField("添加备注", text: $draft.remark, axis: .vertical)
                     .font(.system(size: 16))
                     .lineLimit(3...10)
+            }
+            Divider()
+            IOSExpandRow(icon: "ellipsis.circle", title: "更多选项",
+                         value: draft.remindEnabled || draft.hasCoordinate ? "已设置" : nil, expanded: $moreOpen) {
+                IOSReminderEditor(draft: $draft, today: model.today) { touched.insert(.reminder) }
+                Divider()
+                IOSCoordinateEditor(draft: $draft) { touched.insert(.location); placeTask?.cancel() }
             }
         }
     }

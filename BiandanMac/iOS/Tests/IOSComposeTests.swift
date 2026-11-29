@@ -43,6 +43,7 @@ final class IOSComposeTests: XCTestCase {
         draft.remark = "备注"
         draft.listID = "2"
         draft.quadrant = .importantUrgent
+        draft.goalMode = .checklist
         draft.subtasks = ["a", " ", "b"]
         draft.allDay = false
         draft.startTime = time(15, 30)
@@ -174,6 +175,7 @@ final class IOSComposeTests: XCTestCase {
 
         changed = old
         changed.listID = "4"
+        changed.goalMode = .checklist
         changed.subtasks = ["x"]
         XCTAssertEqual(IOSEditPlan.steps(old: old, new: changed), [.list, .goal])
 

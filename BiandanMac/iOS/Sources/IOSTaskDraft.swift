@@ -62,6 +62,8 @@ enum IOSReminderOffset: Hashable, Sendable {
     }
 }
 
+/// 完成目标的方式：按次数（每次需要完成 N 次）/ 子任务清单。
+enum IOSGoalMode: Hashable, Sendable { case count, checklist }
 /// 添加 / 编辑共用的表单草稿。纯数据，不依赖界面。
 struct IOSTaskDraft: Equatable, Sendable {
     var title = ""
@@ -80,9 +82,13 @@ struct IOSTaskDraft: Equatable, Sendable {
     var repeatRule: RepeatRule?
     var habit = false
     var subtasks: [String] = []
+    /// 完成目标方式与每次次数（1...99）。子任务只在 `.checklist` 下生效，切回按次数时保留输入但不写入。
+    var goalMode: IOSGoalMode = .count
+    var targetCount = 1
     var locationName = ""
-    var latitude: Double?
-    var longitude: Double?
+    /// 坐标文字缓冲：输入到一半（只填了一个、不是数字）时不写入，`coordinateError` 给出提示。
+    var latitudeText = ""
+    var longitudeText = ""
     var locationRemind = false
 
     init() {}
@@ -104,6 +110,8 @@ struct IOSTaskDraft: Equatable, Sendable {
         let content = task.content
         remark = content.remark
         subtasks = content.subtasks
+        goalMode = task.goal.isChecklist ? .checklist : .count
+        targetCount = task.goal.isChecklist ? 1 : min(max(task.goal.targetCount, 1), 99)
         listID = task.id3
         important = task.important
         urgent = task.urgent
@@ -141,7 +149,33 @@ struct IOSTaskDraft: Equatable, Sendable {
     var cleanSubtasks: [String] {
         subtasks.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
-    var hasCoordinate: Bool { latitude != nil && longitude != nil }
+    /// 完成目标里真正生效的子任务；按次数、或清单为空时为空。
+    var goalSubtasks: [String] { goalMode == .checklist ? cleanSubtasks : [] }
+    /// 按次数的目标次数；清单方式（含清单为空）固定为 1。
+    var goalCount: Int { goalMode == .count ? min(max(targetCount, 1), 99) : 1 }
+    var latitude: Double? {
+        get { Self.number(latitudeText) }
+        set { latitudeText = newValue.map(GeoText.format) ?? "" }
+    }
+    var longitude: Double? {
+        get { Self.number(longitudeText) }
+        set { longitudeText = newValue.map(GeoText.format) ?? "" }
+    }
+    private static func number(_ text: String) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : Double(trimmed)
+    }
+    /// 两个都为空，或两个都是范围内的数字时有效（与 macOS 检查坐标的规则一致）。
+    var coordinateError: String? {
+        let lat = latitudeText.trimmingCharacters(in: .whitespaces)
+        let lon = longitudeText.trimmingCharacters(in: .whitespaces)
+        if lat.isEmpty && lon.isEmpty { return nil }
+        guard GeoText.coordinate(latitude: lat, longitude: lon) != nil else {
+            return "纬度和经度需要一起填写，并且是数字。"
+        }
+        return nil
+    }
+    var hasCoordinate: Bool { coordinateError == nil && latitude != nil && longitude != nil }
     var hasLocation: Bool { !locationName.trimmingCharacters(in: .whitespaces).isEmpty || hasCoordinate }
     var quadrant: Quadrant {
         get { Quadrant(important: important, urgent: urgent) }
@@ -149,6 +183,34 @@ struct IOSTaskDraft: Equatable, Sendable {
     }
     var resolvedReminder: (date: LocalDate, time: LocalTime)? {
         IOSReminderOffset.resolve(reminder, startDate: startDate, startTime: allDay ? nil : startTime)
+    }
+    /// 「时间提醒」开关。提醒需要日期：没有开始日期时打不开；打开时默认「准时」（= 开始时刻，全天为 9:00）。
+    var remindEnabled: Bool {
+        get { reminder != .none }
+        set {
+            if !newValue { reminder = .none } else if reminder == .none, startDate != nil { reminder = .before(0) }
+        }
+    }
+    /// 提醒日期 / 时刻（偏移预设会换算成绝对值显示）。改其中任何一个都会变成固定的绝对提醒。
+    var reminderDate: LocalDate? { resolvedReminder?.date }
+    var reminderClock: LocalTime? { resolvedReminder?.time }
+    mutating func setReminder(date: LocalDate? = nil, time: LocalTime? = nil) {
+        guard let current = resolvedReminder ?? startDate.map({ ($0, ReminderPolicy.allDayTime) }) else { return }
+        reminder = .absolute(date ?? current.date, time ?? current.time)
+    }
+    /// 「指定日期」开关：关闭时同时清掉重复和提醒（它们都依赖日期）。
+    mutating func setHasDate(_ on: Bool, today: LocalDate) {
+        if on {
+            guard startDate == nil else { return }
+            startDate = today
+            endDate = today
+        } else {
+            startDate = nil
+            endDate = nil
+            repeatRule = nil
+            habit = false
+            reminder = .none
+        }
     }
 
     /// 把自然语言解析结果填进没手动改过的分组。标题总是取解析后的正文。
@@ -184,13 +246,14 @@ struct IOSTaskDraft: Equatable, Sendable {
 
     /// 新建参数；标题为空返回 nil。收藏没有对应字段，由写入器在创建后补一次 `updateTask(collected:)`。
     func createInput() -> CreateTaskInput? {
-        guard !trimmedTitle.isEmpty else { return nil }
+        guard !trimmedTitle.isEmpty, coordinateError == nil else { return nil }
         var input = CreateTaskInput(title: trimmedTitle)
         input.remark = remark
         input.listID = listID
         input.important = important
         input.urgent = urgent
-        input.subtasks = cleanSubtasks
+        input.subtasks = goalSubtasks
+        if goalMode == .count, goalCount > 1 { input.targetCount = goalCount }
         if let start = startDate {
             input.startDate = start
             input.endDate = max(endDate ?? start, start)
@@ -204,7 +267,7 @@ struct IOSTaskDraft: Equatable, Sendable {
                 input.endDate = QuickAddParser.seriesEnd(start, rule)
             }
         }
-        if let resolved = resolvedReminder {
+        if startDate != nil, let resolved = resolvedReminder {
             input.reminderDate = resolved.date
             input.reminderTime = resolved.time
         }
@@ -248,7 +311,7 @@ enum IOSEditPlan {
         } else if scheduleChanged, new.startDate != nil {
             steps.append(.schedule)
         }
-        if new.cleanSubtasks != old.cleanSubtasks { steps.append(.goal) }
+        if new.goalSubtasks != old.goalSubtasks || new.goalCount != old.goalCount { steps.append(.goal) }
         if new.hasLocation {
             let changed = new.locationName.trimmingCharacters(in: .whitespaces) != old.locationName.trimmingCharacters(in: .whitespaces)
                 || new.latitude != old.latitude || new.longitude != old.longitude || new.locationRemind != old.locationRemind

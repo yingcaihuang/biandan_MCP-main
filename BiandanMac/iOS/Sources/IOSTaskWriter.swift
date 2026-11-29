@@ -94,11 +94,15 @@ struct LiveTaskWriter: IOSTaskWriting {
             await model.updateRecurrence(taskID, rule: rule, fromDate: model.today, start: start, end: max(end, start),
                                          startTime: times.start, endTime: times.end, habit: draft.habit)
         case .goal:
-            let titles = draft.cleanSubtasks
-            await model.editGoal(taskID, subtasks: titles, targetCount: titles.isEmpty ? 1 : nil)
+            // 与 InspectorEditing 的「保存目标」相同：清单非空走子任务，否则走次数。
+            let titles = draft.goalSubtasks
+            await model.editGoal(taskID, subtasks: titles.isEmpty ? nil : titles, targetCount: titles.isEmpty ? draft.goalCount : nil)
         case .location:
             let name = draft.locationName.trimmingCharacters(in: .whitespaces)
-            await model.setLocation(taskID, name: name, latitude: draft.latitude, longitude: draft.longitude,
+            // 原来有坐标、现在清空：和 macOS 一样写回 -1, -1。
+            let clearing = old.hasCoordinate && !draft.hasCoordinate
+            await model.setLocation(taskID, name: name, latitude: clearing ? -1 : draft.latitude,
+                                    longitude: clearing ? -1 : draft.longitude,
                                     remind: draft.hasCoordinate ? draft.locationRemind : nil)
         case .clearLocation:
             await model.clearLocation(taskID)
@@ -160,9 +164,9 @@ struct DemoTaskWriter: IOSTaskWriting {
         task.taskTitle = draft.trimmedTitle
         var content = task.content
         content.remark = draft.remark
-        content.subtasks = draft.cleanSubtasks
+        content.subtasks = draft.goalSubtasks
         task.taskContent = content.encoded()
-        task.unitTimeNumber = draft.cleanSubtasks.isEmpty ? max(task.unitTimeNumber, 1) : TaskGoal(subtaskCount: draft.cleanSubtasks.count).raw
+        task.unitTimeNumber = draft.goalSubtasks.isEmpty ? draft.goalCount : TaskGoal(subtaskCount: draft.goalSubtasks.count).raw
         task.id3 = draft.listID
         task.isImportant = draft.important ? 1 : 0
         task.isUrgency = draft.urgent ? 1 : 0
@@ -181,7 +185,7 @@ struct DemoTaskWriter: IOSTaskWriting {
             task.isLoop = draft.habit ? 2 : 1
             task.loopSet = rule.mode.rawValue
         }
-        if let resolved = draft.resolvedReminder {
+        if draft.startDate != nil, let resolved = draft.resolvedReminder {
             task.remindDate = resolved.date.iso
             task.remindTime = BiandanService.clockText(resolved.time)
             task.isRemind |= 1
@@ -193,6 +197,9 @@ struct DemoTaskWriter: IOSTaskWriting {
             if let lat = draft.latitude, let lon = draft.longitude {
                 task.latitude = lat
                 task.longitude = lon
+            } else {
+                task.latitude = -1
+                task.longitude = -1
             }
             task.isRemind = draft.locationRemind && draft.hasCoordinate ? (task.isRemind | 2) : (task.isRemind & ~2)
         } else {

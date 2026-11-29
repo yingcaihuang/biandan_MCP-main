@@ -64,6 +64,7 @@ struct IOSTaskDetailView: View {
     @State private var showQuadrant = false
     @State private var subtasksOpen = false
     @State private var timeOpen = false
+    @State private var remindOpen = false
     @State private var locationOpen = false
     @State private var remarkOpen = false
 
@@ -80,7 +81,7 @@ struct IOSTaskDetailView: View {
 
     private var current: OccurrenceItem { model.snapshot.item(occurrenceID: item.id) ?? item }
     private var dirty: Bool { draft != base }
-    private var canSave: Bool { dirty && !draft.trimmedTitle.isEmpty && !saving }
+    private var canSave: Bool { dirty && !draft.trimmedTitle.isEmpty && draft.coordinateError == nil && !saving }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -92,6 +93,7 @@ struct IOSTaskDetailView: View {
                         .font(.system(size: 22, weight: .semibold))
                         .lineLimit(1...4)
                     chipRow
+                    progressSection
                     Divider()
                     rows
                 }
@@ -136,6 +138,9 @@ struct IOSTaskDetailView: View {
                 }
                 if current.status == .pending {
                     Button("放弃本次", systemImage: "forward.end") { Task { await model.abandon(current) } }
+                    if current.progress.completedCount > 0 {
+                        Button("清零进度", systemImage: "arrow.counterclockwise") { Task { await model.reopen(current) } }
+                    }
                 }
                 Button("删除…", systemImage: "trash", role: .destructive) { requestDelete() }
             } label: {
@@ -204,10 +209,11 @@ struct IOSTaskDetailView: View {
     private var rows: some View {
         let done = current.progress.completedSubtaskIndices
         return VStack(spacing: 0) {
-            IOSExpandRow(icon: "checklist", title: "子任务",
-                         value: draft.subtasks.isEmpty ? nil : "\(current.progress.completedCount)/\(draft.cleanSubtasks.count)",
+            IOSExpandRow(icon: "checklist", title: "完成目标",
+                         value: draft.goalMode == .checklist && !draft.cleanSubtasks.isEmpty
+                             ? "\(current.progress.completedCount)/\(draft.cleanSubtasks.count)" : IOSGoalEditor<EmptyView>.summary(draft),
                          expanded: $subtasksOpen) {
-                subtaskList(done: done)
+                IOSGoalEditor(draft: $draft) { subtaskList(done: done) }
             }
             Divider()
             IOSExpandRow(icon: "clock", title: "时间", value: IOSScheduleEditor.summary(draft, today: model.today),
@@ -216,6 +222,11 @@ struct IOSTaskDetailView: View {
                 if item.task.isRepeating {
                     Text("重复待办改日期只影响本次；改重复规则从今天起生效。").font(.footnote).foregroundStyle(.secondary)
                 }
+            }
+            Divider()
+            IOSExpandRow(icon: "bell", title: "时间提醒",
+                         value: draft.remindEnabled ? draft.reminder.title : "未开启", expanded: $remindOpen) {
+                IOSReminderEditor(draft: $draft, today: model.today)
             }
             Divider()
             IOSExpandRow(icon: "mappin.and.ellipse", title: "地点", value: draft.hasLocation ? draft.locationName : "无地点",
@@ -246,9 +257,21 @@ struct IOSTaskDetailView: View {
         }
     }
 
+    /// 本次进度：按次数的目标可以直接记次数（立即生效，与 macOS「本次操作」一致）。
+    @ViewBuilder private var progressSection: some View {
+        let progress = current.progress
+        if !current.task.goal.isChecklist, progress.targetCount > 1, current.status != .abandoned {
+            Stepper(value: Binding(get: { progress.completedCount },
+                                   set: { count in Task { await model.setCount(current, count: count) } }),
+                    in: 0...progress.targetCount) {
+                Text(verbatim: "已完成 \(progress.completedCount) / \(progress.targetCount) 次")
+            }
+            .font(.system(size: 16))
+        }
+    }
     /// 已保存的子任务可以直接勾选（立即生效）；有未保存的子任务改动时先保存再勾选。
     private func subtaskList(done: [Int]) -> some View {
-        let unchanged = draft.subtasks == base.subtasks
+        let unchanged = draft.subtasks == base.subtasks && draft.goalMode == base.goalMode
         return VStack(alignment: .leading, spacing: 8) {
             ForEach(draft.subtasks.indices, id: \.self) { index in
                 let checked = done.contains(index)

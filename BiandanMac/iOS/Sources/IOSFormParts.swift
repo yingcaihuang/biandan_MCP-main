@@ -304,20 +304,25 @@ struct IOSScheduleEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Toggle("指定日期", isOn: Binding(get: { draft.startDate != nil },
+                                              set: { draft.setHasDate($0, today: today); onChange() }))
+                .tint(IOSColors.selectedOrange)
+                .disabled(lockedRepeating)
             if draft.startDate == nil {
-                Text("无日期。选择日期后可以设置时间和重复。").font(.footnote).foregroundStyle(.secondary)
+                Text("无日期。打开「指定日期」后可以设置时刻、提醒和重复。").font(.footnote).foregroundStyle(.secondary)
             } else {
-                Toggle("全天", isOn: $draft.allDay.onChange(onChange)).tint(IOSColors.selectedOrange)
-                IOSDateRow(title: "开始日期", day: draft.startDate ?? today, today: today,
+                IOSDateRow(title: "开始", day: draft.startDate ?? today, today: today,
                            selection: IOSFormTime.binding(startBinding, fallback: today))
-                IOSDateRow(title: "结束日期", day: draft.endDate ?? draft.startDate ?? today, today: today,
+                IOSDateRow(title: "结束", day: draft.endDate ?? draft.startDate ?? today, today: today,
                            selection: IOSFormTime.binding(endBinding, fallback: draft.startDate ?? today),
                            minimum: (draft.startDate ?? today).date())
+                Toggle("指定时刻", isOn: Binding(get: { !draft.allDay }, set: { draft.allDay = !$0; onChange() }))
+                    .tint(IOSColors.selectedOrange)
                 if !draft.allDay {
-                    DatePicker("开始时间", selection: Binding(get: { IOSFormTime.date(draft.startTime) },
+                    DatePicker("开始时刻", selection: Binding(get: { IOSFormTime.date(draft.startTime) },
                                                                set: { draft.startTime = IOSFormTime.time($0); onChange() }),
                                displayedComponents: .hourAndMinute)
-                    DatePicker("结束时间", selection: Binding(get: { IOSFormTime.date(draft.endTime) },
+                    DatePicker("结束时刻", selection: Binding(get: { IOSFormTime.date(draft.endTime) },
                                                                set: { draft.endTime = IOSFormTime.time($0); onChange() }),
                                displayedComponents: .hourAndMinute)
                 }
@@ -395,6 +400,7 @@ struct IOSRepeatPicker: View {
 
     var body: some View {
         let start = draft.startDate ?? model.today
+        VStack(alignment: .leading, spacing: 10) {
         Menu {
             if !lockedRepeating {
                 Button("不重复") { draft.repeatRule = nil; draft.habit = false; onChange() }
@@ -416,6 +422,10 @@ struct IOSRepeatPicker: View {
                 Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.tertiary)
             }
             .contentShape(Rectangle())
+        }
+        if draft.repeatRule != nil {
+            Toggle("标记为习惯（打卡）", isOn: $draft.habit.onChange(onChange)).tint(IOSColors.selectedOrange)
+        }
         }
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             IOSRepeatRuleSheet(draft: Binding(get: { editing ?? RuleDraft(start: start) }, set: { editing = $0 }),
@@ -510,6 +520,8 @@ struct IOSSubtaskEditor: View {
 
 struct IOSLocationRow: View {
     @Binding var draft: IOSTaskDraft
+    /// 纬度 / 经度输入框：详情里直接显示；新建里放在「更多选项」。
+    var showsCoordinates = true
     var onChange: () -> Void = {}
     @State private var picking = false
 
@@ -536,11 +548,12 @@ struct IOSLocationRow: View {
                     .font(.system(size: 15))
                 }
             }
+            if showsCoordinates { IOSCoordinateEditor(draft: $draft, onChange: onChange) }
             Toggle("到达地点时提醒", isOn: $draft.locationRemind.onChange(onChange))
                 .tint(IOSColors.selectedOrange)
                 .disabled(!draft.hasCoordinate)
             if !draft.hasCoordinate {
-                Text("先在地图上选点，才能开启地点提醒。").font(.footnote).foregroundStyle(.secondary)
+                Text("先选点或填写经纬度，才能开启地点提醒。").font(.footnote).foregroundStyle(.secondary)
             }
         }
         .sheet(isPresented: $picking) {
