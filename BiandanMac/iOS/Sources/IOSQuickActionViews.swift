@@ -14,75 +14,120 @@ extension EnvironmentValues {
     }
 }
 
-// MARK: - 行内 4 个图标
-
-/// 待办行底部的快捷图标：改期、移到分类、收藏、更多。可见 28pt，点击区 44pt。
+// MARK: - 行内图标
+/// 待办行底部的快捷图标：改期、移到分类、收藏、移到象限、番茄钟、删除、更多。
+/// 可见 28pt，点击区 44pt；宽度不够时按 `IOSQuickActionRules.inlineLayout` 收进「更多」面板。
 struct IOSRowActionBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.iosQuickActionRunner) private var makeRunner
     @Environment(\.iosShowQuickPanel) private var showPanel
+    @Environment(\.iosStartPomodoro) private var startPomodoro
+    @Environment(\.iosShowPomodoroPanel) private var showPomodoroPanel
     let item: OccurrenceItem
-
+    @State private var barWidth: CGFloat = 400
     private var hasDate: Bool { !item.task.undated }
-
     var body: some View {
+        let layout = IOSQuickActionRules.inlineLayout(item: item, availableWidth: barWidth,
+                                                      signedIn: model.authState == .signedIn)
         HStack(spacing: 0) {
             Spacer(minLength: 0)
-            Menu {
-                ForEach(IOSQuickActionRules.rescheduleChoices(item, today: model.today), id: \.date) { choice in
-                    Button(choice.title) { run(.reschedule(choice.date)) }
-                }
-                if IOSQuickActionRules.canClearDate(item) {
-                    Button("无日期", role: .destructive) { run(.clearDate) }
-                }
-            } label: {
-                glyph("calendar", tint: hasDate ? IOSColors.selectedOrange : Theme.subtext)
+            ForEach(layout.visible, id: \.self) { action in
+                icon(action)
+                    .padding(.leading, action == .delete ? layout.deleteGap : 0)
             }
-            .accessibilityLabel("改期")
-            Menu {
-                ForEach(model.snapshot.lists, id: \.id) { list in
-                    Button {
-                        run(.list(list.id))
-                    } label: {
-                        if list.id == item.task.id3 {
-                            Label(list.displayName, systemImage: "checkmark")
-                        } else {
-                            Text(list.displayName)
-                        }
-                    }
-                }
-            } label: {
-                glyph("folder", tint: Theme.subtext)
-            }
-            .accessibilityLabel("移到分类")
+        }
+        .buttonStyle(.plain)
+        .menuStyle(.button)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+    }
+    @ViewBuilder private func icon(_ action: IOSInlineAction) -> some View {
+        switch action {
+        case .reschedule: rescheduleMenu
+        case .list: listMenu
+        case .star:
             Button { run(.toggleStar) } label: {
                 glyph(item.task.collected ? "star.fill" : "star",
                       tint: item.task.collected ? IOSColors.selectedOrange : Theme.subtext)
             }
             .accessibilityLabel(IOSQuickActionRules.starTitle(item))
-            Menu {
-                ForEach(Quadrant.allCases, id: \.self) { quadrant in
-                    Button {
-                        if let action = IOSQuickActionRules.quadrantChoice(item, selecting: quadrant) { run(action) }
-                    } label: {
-                        Label(quadrant.title,
-                              systemImage: quadrant == item.task.quadrant ? "checkmark.circle.fill" : "circle.fill")
+        case .quadrant: quadrantMenu
+        case .pomodoro: pomodoroIcon
+        case .delete:
+            Button { run(.delete) } label: { glyph("trash", tint: Theme.overdue) }
+                .accessibilityLabel("删除")
+        case .more:
+            Button { showPanel() } label: { glyph("ellipsis", tint: Theme.subtext) }
+                .accessibilityLabel("更多操作")
+        }
+    }
+    private var rescheduleMenu: some View {
+        Menu {
+            ForEach(IOSQuickActionRules.rescheduleChoices(item, today: model.today), id: \.date) { choice in
+                Button(choice.title) { run(.reschedule(choice.date)) }
+            }
+            if IOSQuickActionRules.canClearDate(item) {
+                Button("无日期", role: .destructive) { run(.clearDate) }
+            }
+        } label: {
+            glyph("calendar", tint: hasDate ? IOSColors.selectedOrange : Theme.subtext)
+        }
+        .accessibilityLabel("改期")
+    }
+    private var listMenu: some View {
+        Menu {
+            ForEach(model.snapshot.lists, id: \.id) { list in
+                Button {
+                    run(.list(list.id))
+                } label: {
+                    if list.id == item.task.id3 {
+                        Label(list.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(list.displayName)
                     }
-                    .tint(quadrant.tint)
+                }
+            }
+        } label: {
+            glyph("folder", tint: Theme.subtext)
+        }
+        .accessibilityLabel("移到分类")
+    }
+    private var quadrantMenu: some View {
+        Menu {
+            ForEach(Quadrant.allCases, id: \.self) { quadrant in
+                Button {
+                    if let action = IOSQuickActionRules.quadrantChoice(item, selecting: quadrant) { run(action) }
+                } label: {
+                    Label(quadrant.title,
+                          systemImage: quadrant == item.task.quadrant ? "checkmark.circle.fill" : "circle.fill")
+                }
+                .tint(quadrant.tint)
+            }
+        } label: {
+            glyph("square.grid.2x2.fill", tint: item.task.quadrant.tint)
+        }
+        .accessibilityLabel(IOSQuickActionRules.quadrantAccessibilityLabel(item))
+    }
+    /// 没有番茄钟：选时长的菜单；就是这一项：打开控制面板；别的事项在进行：点一下只会弹出冲突提示。
+    @ViewBuilder private var pomodoroIcon: some View {
+        switch IOSPomodoroStartGuard.decide(session: model.pomodoro, target: item, now: Date()) {
+        case .start:
+            Menu {
+                ForEach(PomodoroSession.presets, id: \.self) { minutes in
+                    Button("\(minutes) 分钟") { startPomodoro(minutes, item, nil) }
                 }
             } label: {
-                glyph("square.grid.2x2.fill", tint: item.task.quadrant.tint)
+                glyph("timer", tint: Theme.subtext)
             }
-            .accessibilityLabel(IOSQuickActionRules.quadrantAccessibilityLabel(item))
-            Button { showPanel() } label: {
-                glyph("ellipsis", tint: Theme.subtext)
-            }
-            .accessibilityLabel("更多操作")
+            .accessibilityLabel("番茄钟")
+        case .showCurrent:
+            Button { showPomodoroPanel() } label: { glyph("timer", tint: IOSColors.selectedOrange) }
+                .accessibilityLabel("番茄钟")
+                .accessibilityHint("打开控制面板")
+        case .blockedByOther:
+            Button { startPomodoro(model.pomodoroMinutes, item, nil) } label: { glyph("timer", tint: Theme.subtext) }
+                .accessibilityLabel("番茄钟")
         }
-        .buttonStyle(.plain)
-        .menuStyle(.button)
     }
-
     private func glyph(_ name: String, tint: Color) -> some View {
         Image(systemName: name)
             .font(.system(size: 14, weight: .semibold))
@@ -92,7 +137,6 @@ struct IOSRowActionBar: View {
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
     }
-
     private func run(_ action: IOSQuickAction) {
         let runner = makeRunner(model)
         Task { await runner.perform(action, on: item) }
@@ -106,7 +150,7 @@ struct IOSQuickActionPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.iosQuickActionRunner) private var makeRunner
     @Environment(\.iosOpenRepeat) private var openRepeat
-    @Environment(\.iosToast) private var toast
+    @Environment(\.iosStartPomodoro) private var startPomodoro
     let item: OccurrenceItem
     let dismiss: () -> Void
     @State private var showAddList = false
@@ -329,15 +373,13 @@ struct IOSQuickActionPanel: View {
                 if action == .openRepeat { openRepeat(item) } else { await runner.perform(action, on: item) }
             }
         case .pomodoro(let minutes):
-            let toast = toast
+            // 先收起面板，再由根视图判定并弹出提示（弹层不能叠在面板上）。
+            guard IOSQuickActionRules.canPomodoro(item) else { return }
+            let start = startPomodoro
+            close()
             Task { @MainActor in
-                await runner.perform(action, on: item)
-                guard model.operationError == nil else { return }
-                close()
-                if model.pomodoro != nil {
-                    IOSHaptics.impact(.medium)
-                    toast?.show("已开始 \(minutes) 分钟专注：\(item.task.taskTitle)")
-                }
+                try? await Task.sleep(for: .milliseconds(450))
+                start(minutes, item, nil)
             }
         default:
             Task { @MainActor in

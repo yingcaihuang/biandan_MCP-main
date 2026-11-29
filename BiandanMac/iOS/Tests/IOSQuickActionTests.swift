@@ -162,8 +162,55 @@ final class IOSQuickActionTests: XCTestCase {
         XCTAssertEqual(model.deleteRequest?.id, target.id)
     }
 
-    func testInlineActionOrder() {
-        XCTAssertEqual(IOSQuickActionRules.inlineActions, [.reschedule, .list, .star, .quadrant, .more])
+    func testInlineLayoutWidths() throws {
+        let model = demoModel()
+        let pending = try item(model, task: "d1")
+        let all: [IOSInlineAction] = [.reschedule, .list, .star, .quadrant, .pomodoro, .delete, .more]
+        func layout(_ width: CGFloat) -> (visible: [IOSInlineAction], overflow: [IOSInlineAction], deleteGap: CGFloat) {
+            IOSQuickActionRules.inlineLayout(item: pending, availableWidth: width, signedIn: true)
+        }
+        for width in [402, 343, 312] as [CGFloat] {
+            XCTAssertEqual(layout(width).visible, all, "\(width)")
+            XCTAssertTrue(layout(width).overflow.isEmpty)
+            XCTAssertEqual(layout(width).deleteGap, 4)
+        }
+        // 先去掉间隙，再收图标
+        XCTAssertEqual(layout(308).visible, all)
+        XCTAssertEqual(layout(308).deleteGap, 0)
+        // 315 放得下 7 个 + 间隙
+        XCTAssertEqual(layout(315).deleteGap, 4)
+        // 290：收起象限
+        XCTAssertEqual(layout(290).visible, [.reschedule, .list, .star, .pomodoro, .delete, .more])
+        XCTAssertEqual(layout(290).overflow, [.quadrant])
+        XCTAssertEqual(layout(290).deleteGap, 4)
+        // 260：再收起改期
+        XCTAssertEqual(layout(260).visible, [.list, .star, .pomodoro, .delete, .more])
+        XCTAssertEqual(layout(260).overflow, [.quadrant, .reschedule])
+        XCTAssertEqual(layout(260).deleteGap, 4)
+        // 200：只剩 4 个槽位
+        XCTAssertEqual(layout(200).visible, [.star, .pomodoro, .delete, .more])
+        XCTAssertEqual(layout(200).overflow, [.quadrant, .reschedule, .list])
+        // 极窄：删除和更多不会被收起
+        XCTAssertEqual(layout(10).visible, [.delete, .more])
+        XCTAssertEqual(layout(10).overflow, [.quadrant, .reschedule, .list, .star, .pomodoro])
+        XCTAssertEqual(layout(10).deleteGap, 0)
+    }
+    func testInlineLayoutStatusAndSignIn() throws {
+        let model = demoModel()
+        let pending = try item(model, task: "d1")
+        let done = try item(model, task: "d11")
+        let doneLayout = IOSQuickActionRules.inlineLayout(item: done, availableWidth: 402, signedIn: true)
+        XCTAssertEqual(doneLayout.visible, [.reschedule, .list, .star, .quadrant, .delete, .more])
+        XCTAssertTrue(doneLayout.overflow.isEmpty)
+        model.snapshot.editOccurrence(pending.id) { $0.completedCount = -1 }
+        let abandoned = try item(model, task: "d1")
+        let abandonedLayout = IOSQuickActionRules.inlineLayout(item: abandoned, availableWidth: 402, signedIn: true)
+        XCTAssertFalse(abandonedLayout.visible.contains(.pomodoro))
+        XCTAssertTrue(abandonedLayout.visible.contains(.delete))
+        let signedOut = IOSQuickActionRules.inlineLayout(item: pending, availableWidth: 402, signedIn: false)
+        XCTAssertFalse(signedOut.visible.contains(.pomodoro))
+        XCTAssertFalse(signedOut.overflow.contains(.pomodoro))
+        XCTAssertEqual(Array(signedOut.visible.suffix(2)), [.delete, .more])
     }
     func testInlineQuadrantChoiceAndLabel() throws {
         let model = demoModel()
