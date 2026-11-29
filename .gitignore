@@ -30,3 +30,26 @@ BiandanMac/dist/
 # 便单 iOS / iPadOS 工程（xcodegen 生成，不提交）
 BiandanMac/iOS/*.xcodeproj
 BiandanMac/iOS/.generated/
+
+# Xcode 用户状态
+*.xcuserstate
+xcuserdata/
+
+# 便单 Android（Gradle 产物与本机配置，切到 iOS 分支时也会残留在磁盘上）
+BiandanAndroid/**/build/
+BiandanAndroid/.gradle/
+BiandanAndroid/.kotlin/
+BiandanAndroid/.idea/
+BiandanAndroid/local.properties
+BiandanAndroid/captures/
+*.iml
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# AI 工作流的任务记录（本机过程文件，不入库）
+.agents/
+
+# 根目录的临时录屏 / 演示图（正式素材放 BiandanMac/Assets 或 docs）
+/*.gif
