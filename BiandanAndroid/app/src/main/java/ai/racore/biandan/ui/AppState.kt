@@ -48,6 +48,14 @@ class AppState(
     fun buzz() { hapticTick++ }
     var now by mutableLongStateOf(System.currentTimeMillis())
     var toast by mutableStateOf<String?>(null)
+    /** 番茄钟启动提示贴着的条目：(条目 id, 提示文字)。文字与当前 toast 一致时才生效。 */
+    var toastAnchor by mutableStateOf<Pair<String, String>?>(null)
+    /** 当前在屏幕上的、可显示锚定提示的条目 id。 */
+    val visibleAnchors = mutableStateListOf<String>()
+    /** 提示是否应显示在 [id] 这张卡片上。 */
+    fun anchoredHere(id: String): Boolean = toast != null && toastAnchor == (id to toast)
+    /** 全局横幅是否要显示：没有锚点，或锚点条目当前不可见。 */
+    fun bannerVisible(): Boolean = toast != null && (toastAnchor?.let { it.second != toast || it.first !in visibleAnchors } ?: true)
     var page by mutableStateOf(Page.None)
 
     var settings by mutableStateOf(AppSettings())
@@ -248,7 +256,9 @@ class AppState(
         val s = PomodoroSession.create(t, minutes, title.ifBlank { item?.task?.taskTitle ?: "专注" }, link)
         session = s
         persist(s)
-        toast = "已开始 $minutes 分钟专注"
+        val msg = "已开始 $minutes 分钟专注"
+        toast = msg
+        toastAnchor = item?.let { it.id to msg }
         buzz()
         startTicker()
         focusHooks?.changed(s)

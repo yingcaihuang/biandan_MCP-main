@@ -161,8 +161,9 @@ private fun ShellContent(
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Filled.Add, "添加", tint = Color.White, modifier = Modifier.size(32.dp)) }
             if (session.sync.running && !session.sync.first) Text("同步中…", color = InkSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 20.dp))
-            st.toast?.let { msg ->
-                Surface(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), shape = RoundedCornerShape(50), color = InkColor) {
+            if (st.bannerVisible()) st.toast?.let { msg ->
+                val pomodoroBanner = st.toastAnchor?.second == msg
+                Surface(Modifier.align(if (pomodoroBanner) Alignment.BottomCenter else Alignment.TopCenter).padding(top = 8.dp, bottom = 16.dp), shape = RoundedCornerShape(50), color = InkColor) {
                     Text(msg, color = Color.White, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), fontSize = 14.sp)
                 }
             }

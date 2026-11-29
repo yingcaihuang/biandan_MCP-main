@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -156,6 +157,11 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
     var menu by remember { mutableStateOf(false) }
     var dates by remember { mutableStateOf(false) }
     var quads by remember { mutableStateOf(false) }
+    var focus by remember { mutableStateOf(false) }
+    var deleteAsk by remember { mutableStateOf(false) }
+    DisposableEffect(item.id) { st.visibleAnchors.add(item.id); onDispose { st.visibleAnchors.remove(item.id) } }
+    val anchored = st.anchoredHere(item.id)
+    Box {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
@@ -200,55 +206,80 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box {
-                RoundIcon(Icons.Outlined.CalendarMonth, "改期", if (item.task.undated) InkSecondary else BiandanAccent) { dates = true }
-                DropdownMenu(dates, { dates = false }) {
-                    QuickDates.available(item, st.today).forEach { c ->
-                        DropdownMenuItem(
-                            text = { Text(c.title + if (item.task.isRepeating) "（只改这一次）" else "") },
-                            onClick = {
-                                val date = QuickDates.date(c, st.today)
-                                if (date == null) st.clearSchedule(item.task.id1) else st.rescheduleItem(item, date)
-                                dates = false
-                            },
-                        )
+        // iOS 行内顺序：改期、分类、收藏、象限、番茄钟、删除、更多；放不下时按 象限→改期→分类→收藏→番茄钟 收进「更多」面板，删除与更多不收。
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val canFocus = item.status == OccurrenceStatus.PENDING
+            val shown = InlineActions.layout(maxWidth.value, canFocus)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (InlineAction.Reschedule in shown) Box {
+                    RoundIcon(Icons.Outlined.CalendarMonth, "改期", if (item.task.undated) InkSecondary else BiandanAccent) { dates = true }
+                    DropdownMenu(dates, { dates = false }) {
+                        QuickDates.available(item, st.today).forEach { c ->
+                            DropdownMenuItem(
+                                text = { Text(c.title + if (item.task.isRepeating) "（只改这一次）" else "") },
+                                onClick = {
+                                    val date = QuickDates.date(c, st.today)
+                                    if (date == null) st.clearSchedule(item.task.id1) else st.rescheduleItem(item, date)
+                                    dates = false
+                                },
+                            )
+                        }
                     }
                 }
-            }
-            Box {
-                RoundIcon(Icons.Outlined.FolderOpen, "分类", InkSecondary) { menu = true }
-                DropdownMenu(menu, { menu = false }) {
-                    s.lists.forEach { l ->
-                        DropdownMenuItem(
-                            text = { Text(l.displayName) },
-                            leadingIcon = { Box(Modifier.size(14.dp).clip(CircleShape).background(listColorOf(s, l.id3))) },
-                            onClick = { st.setList(item.task.id1, l.id3); menu = false },
-                        )
+                if (InlineAction.Category in shown) Box {
+                    RoundIcon(Icons.Outlined.FolderOpen, "分类", InkSecondary) { menu = true }
+                    DropdownMenu(menu, { menu = false }) {
+                        s.lists.forEach { l ->
+                            DropdownMenuItem(
+                                text = { Text(l.displayName) },
+                                leadingIcon = { Box(Modifier.size(14.dp).clip(CircleShape).background(listColorOf(s, l.id3))) },
+                                onClick = { st.setList(item.task.id1, l.id3); menu = false },
+                            )
+                        }
                     }
                 }
-            }
-            RoundIcon(if (item.task.collected) Icons.Filled.Star else Icons.Outlined.StarOutline, "收藏", if (item.task.collected) Color(0xFFF5A623) else InkSecondary) { st.toggleCollected(item) }
-            // 移到象限：图标用当前象限的颜色，点开选四个象限之一（与快捷操作面板同一个 setQuadrant，受写入开关约束）。
-            Box {
-                val current = item.task.quadrant
-                RoundIcon(Icons.Outlined.GridView, "移到象限：${current.title}", quadrantColor(current)) { quads = true }
-                DropdownMenu(quads, { quads = false }) {
-                    Quadrant.entries.forEach { q ->
-                        DropdownMenuItem(
-                            text = { Text(q.title, fontWeight = if (q == current) FontWeight.SemiBold else FontWeight.Normal) },
-                            leadingIcon = { Box(Modifier.size(14.dp).clip(CircleShape).background(quadrantColor(q))) },
-                            trailingIcon = { if (q == current) Icon(Icons.Filled.Check, null, tint = BiandanAccent) },
-                            onClick = { if (q != current) st.setQuadrant(item.task.id1, q); quads = false },
-                        )
+                if (InlineAction.Star in shown) RoundIcon(if (item.task.collected) Icons.Filled.Star else Icons.Outlined.StarOutline, "收藏", if (item.task.collected) Color(0xFFF5A623) else InkSecondary) { st.toggleCollected(item) }
+                // 移到象限：图标用当前象限的颜色，点开选四个象限之一（与快捷操作面板同一个 setQuadrant，受写入开关约束）。
+                if (InlineAction.Quadrant in shown) Box {
+                    val current = item.task.quadrant
+                    RoundIcon(Icons.Outlined.GridView, "移到象限：${current.title}", quadrantColor(current)) { quads = true }
+                    DropdownMenu(quads, { quads = false }) {
+                        Quadrant.entries.forEach { q ->
+                            DropdownMenuItem(
+                                text = { Text(q.title, fontWeight = if (q == current) FontWeight.SemiBold else FontWeight.Normal) },
+                                leadingIcon = { Box(Modifier.size(14.dp).clip(CircleShape).background(quadrantColor(q))) },
+                                trailingIcon = { if (q == current) Icon(Icons.Filled.Check, null, tint = BiandanAccent) },
+                                onClick = { if (q != current) st.setQuadrant(item.task.id1, q); quads = false },
+                            )
+                        }
                     }
                 }
+                // 番茄钟：没有计时 → 选 15/25/45/60；就是这一项 → 打开面板；别的 → 守卫弹冲突提示。
+                if (InlineAction.Focus in shown) Box {
+                    val mine = st.session?.link?.occurrenceId == item.id
+                    RoundIcon(Icons.Outlined.Timer, "番茄钟", if (mine) BiandanAccent else InkSecondary) {
+                        if (st.session == null) focus = true else st.startFocus(25, "", item)
+                    }
+                    DropdownMenu(focus, { focus = false }) {
+                        PomodoroSession.presets.forEach { m -> DropdownMenuItem(text = { Text("$m 分钟") }, onClick = { focus = false; st.startFocus(m, "", item) }) }
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                RoundIcon(Icons.Outlined.Delete, "删除", DangerRed) { deleteAsk = true }
+                RoundIcon(Icons.Filled.MoreHoriz, "更多", InkSecondary) { st.panelId = item.id }
             }
-            RoundIcon(Icons.Filled.MoreHoriz, "更多", InkSecondary) { st.panelId = item.id }
         }
     }
+    // 启动提示：贴在该卡片下沿内侧（盖住操作栏，不盖标题），卡片加橙色描边。
+    if (anchored) {
+        Box(Modifier.matchParentSize().border(1.5.dp, BiandanAccent, RoundedCornerShape(28.dp)))
+        Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), shape = RoundedCornerShape(50), color = InkColor) {
+            Text(st.toast ?: "", color = Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 14.sp)
+        }
+    }
+    }
+    if (deleteAsk) DeleteDialog(st, item, onDismiss = { deleteAsk = false }, onDeleted = {})
 }
-
 @Composable
 private fun FlowRowCompat(content: @Composable () -> Unit) {
     @OptIn(ExperimentalLayoutApi::class)
@@ -257,7 +288,7 @@ private fun FlowRowCompat(content: @Composable () -> Unit) {
 
 @Composable
 fun RoundIcon(icon: ImageVector, desc: String, tint: Color, onClick: () -> Unit) {
-    Box(Modifier.padding(start = 8.dp).size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.8f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, desc, tint = tint, modifier = Modifier.size(22.dp))
+    Box(Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.8f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, desc, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
