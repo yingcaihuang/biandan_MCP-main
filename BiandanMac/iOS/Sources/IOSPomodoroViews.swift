@@ -99,16 +99,18 @@ extension View {
         popover(isPresented: isPresented) {
             IOSPomodoroControlPanel(isPresented: isPresented)
                 .presentationCompactAdaptation(.sheet)
-                .presentationDetents([.height(300)])
+                .presentationDetents([.height(440), .large])
+                .presentationDragIndicator(.visible)
         }
     }
 }
 
-/// 暂停 / 继续、结束（需确认）、打开番茄钟页。
+/// 控制面板：关联事项、大圆环、暂停 / 继续、结束（需确认）、今日统计，右上角跳转番茄钟页。
 struct IOSPomodoroControlPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.iosToast) private var toast
     @Environment(\.iosOpenFocusPage) private var openFocusPage
+    @Environment(\.iosOpenDetail) private var openDetail
     @Binding var isPresented: Bool
     @State private var confirmEnd = false
 
@@ -116,69 +118,80 @@ struct IOSPomodoroControlPanel: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let state = IOSPomodoroState(session: model.pomodoro, now: context.date)
             if let session = state.session, let actions = IOSPomodoroPanelActions.actions(for: state) {
-                VStack(spacing: 16) {
-                    HStack(spacing: 14) {
-                        PomodoroDial(session: session, now: context.date, size: 52, lineWidth: 6)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(state.title.isEmpty ? "专注" : state.title)
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(Theme.text)
-                                .lineLimit(2)
-                            Text(state.clock + (session.isPaused ? "（已暂停）" : ""))
-                                .font(.system(size: 28, weight: .bold))
-                                .monospacedDigit()
-                                .foregroundStyle(PomodoroPalette.color(session, at: context.date))
+                ScrollView {
+                    VStack(spacing: 18) {
+                        HStack(alignment: .top) {
+                            Spacer(minLength: 0)
+                            if actions.canJump {
+                                Button {
+                                    isPresented = false
+                                    openFocusPage()
+                                } label: {
+                                    Label("番茄钟页", systemImage: "arrow.up.forward.square")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(Theme.subtext)
+                                        .padding(.horizontal, 10).frame(minHeight: 32)
+                                        .iosGlassCapsule()
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("打开番茄钟页")
+                            }
                         }
-                        Spacer(minLength: 0)
+                        linkedRow(session)
+                        IOSPomodoroDialBlock(session: session, now: context.date)
+                        VStack(spacing: 10) {
+                            IOSPomodoroPrimaryButton(title: actions.toggleTitle,
+                                                     systemImage: actions.toggle == .pause ? "pause.fill" : "play.fill") {
+                                if actions.toggle == .pause { model.pausePomodoro(); toast?.show("番茄钟已暂停", anchor: session.link?.occurrenceID, duration: IOSToastCenter.shortDuration) }
+                                else { model.resumePomodoro(); toast?.show("番茄钟继续计时", anchor: session.link?.occurrenceID, duration: IOSToastCenter.shortDuration) }
+                                IOSHaptics.impact(.light)
+                            }
+                            IOSPomodoroEndButton { confirmEnd = true }
+                        }
+                        let stats = IOSPomodoroTodayStats(records: model.snapshot.focus(from: model.today, to: model.today))
+                        Text(stats.summary)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.subtext)
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityValue(state.accessibilityValue)
-                    HStack(spacing: 12) {
-                        Button {
-                            if actions.toggle == .pause { model.pausePomodoro(); toast?.show("番茄钟已暂停", anchor: session.link?.occurrenceID, duration: IOSToastCenter.shortDuration) }
-                            else { model.resumePomodoro(); toast?.show("番茄钟继续计时", anchor: session.link?.occurrenceID, duration: IOSToastCenter.shortDuration) }
-                            IOSHaptics.impact(.light)
-                        } label: {
-                            Label(actions.toggleTitle, systemImage: actions.toggle == .pause ? "pause.fill" : "play.fill")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(IOSColors.selectedOrange)
-                        Button(role: .destructive) { confirmEnd = true } label: {
-                            Label("结束", systemImage: "stop.fill")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                    if actions.canJump {
-                        Button {
-                            isPresented = false
-                            openFocusPage()
-                        } label: {
-                            Label("打开番茄钟页", systemImage: "timer").frame(minHeight: 36)
-                        }
-                    }
+                    .padding(20)
                 }
-                .padding(20)
-                .confirmationDialog("结束这次专注？", isPresented: $confirmEnd, titleVisibility: .visible) {
-                    if actions.canFinishEarly {
-                        Button("提前结束并记录 \(max(Int(session.elapsed(at: context.date) / 60), 1)) 分钟") {
-                            Task { await model.finishPomodoro(completed: false) }
-                            isPresented = false
-                        }
-                    }
-                    if actions.canDiscard {
-                        Button("放弃，不记录", role: .destructive) {
-                            model.cancelPomodoro()
-                            isPresented = false
-                        }
-                    }
-                    Button("取消", role: .cancel) {}
-                }
+                .iosPomodoroEndConfirmation(isPresented: $confirmEnd, model: model) { isPresented = false }
             } else {
                 Color.clear.frame(height: 1).onAppear { isPresented = false }
             }
         }
-        .frame(minWidth: 300, idealWidth: 340)
+        .frame(minWidth: 300, idealWidth: 360)
+        .iosBackground()
+    }
+
+    @ViewBuilder
+    private func linkedRow(_ session: PomodoroSession) -> some View {
+        if let link = session.link {
+            let item = model.snapshot.item(occurrenceID: link.occurrenceID)
+            let color = model.snapshot.list(String(link.listID))?.swatch ?? IOSColors.selectedOrange
+            Button {
+                guard let item else { return }
+                isPresented = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { openDetail(item) }
+            } label: {
+                HStack(spacing: 10) {
+                    Circle().fill(color).frame(width: 10, height: 10)
+                    Text(session.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(2)
+                    Spacer(minLength: 0)
+                    if item != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.subtext) }
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .iosGlassCard(cornerRadius: 14)
+            }
+            .buttonStyle(.plain)
+            .disabled(item == nil)
+        } else {
+            Text("自由专注")
+                .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .iosGlassCard(cornerRadius: 14)
+        }
     }
 }

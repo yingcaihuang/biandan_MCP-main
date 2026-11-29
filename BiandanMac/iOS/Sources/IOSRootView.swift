@@ -81,7 +81,8 @@ struct IOSSignedInRoot: View {
                 IOSPomodoroControlPanel(isPresented: $showPomodoroPanel)
                     .environment(model)
                     .environment(\.iosToast, toast)
-                    .presentationDetents([.height(300)])
+                    .environment(\.iosOpenDetail) { presentation.openDetail($0) }
+                    .presentationDetents([.height(440), .large])
                     .presentationDragIndicator(.visible)
             }
             .alert("无法开始番茄钟", isPresented: Binding(get: { pomodoroBlocked != nil },

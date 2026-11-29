@@ -96,5 +96,30 @@ final class IOSPomodoroTests: XCTestCase {
         XCTAssertEqual(IOSPomodoroAlert.plan(session: paused, now: t0.addingTimeInterval(90), authorized: true), .cancel)
         XCTAssertEqual(IOSPomodoroAlert.plan(session: running, now: t0.addingTimeInterval(25 * 60), authorized: true), .cancel)
     }
+
+    private func record(_ id: String, good: Int, bad: Int = 0, minutes: Double) -> FocusRecord {
+        FocusRecord(record: RawRecord(kind: .tomato, cloudID: id, version: 1, createdTime: nil, editedTime: nil, attributes: [
+            "time": .string(id), "date": .string("2026-01-01"), "goodCount": jint(good),
+            "badCount": jint(bad), "minutes": .double(minutes), "log": .string(""),
+        ]))
+    }
+
+    func testTodayStatsEmpty() {
+        let stats = IOSPomodoroTodayStats(records: [])
+        XCTAssertEqual(stats.goodCount, 0)
+        XCTAssertEqual(stats.minutes, 0)
+        XCTAssertTrue(stats.isEmpty)
+        XCTAssertEqual(stats.summary, "今日 0 颗 · 0 分钟")
+    }
+
+    func testTodayStatsMixedAndRounding() {
+        let stats = IOSPomodoroTodayStats(records: [
+            record("1", good: 2, minutes: 50), record("2", good: 1, bad: 1, minutes: 24.6), record("3", good: 0, bad: 1, minutes: 0.4),
+        ])
+        XCTAssertEqual(stats.goodCount, 3)
+        XCTAssertEqual(stats.minutes, 75)
+        XCTAssertFalse(stats.isEmpty)
+        XCTAssertEqual(stats.summary, "今日 3 颗 · 75 分钟")
+    }
 }
 #endif
