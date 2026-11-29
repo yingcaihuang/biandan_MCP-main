@@ -49,7 +49,8 @@ private fun MakeupTag(text: String) {
 fun CalendarPage(st: AppState) {
     var scale by rememberSaveable { mutableStateOf(Scale.Month) }
     var anchor by rememberSaveable(stateSaver = DaySaver) { mutableStateOf(st.today) }
-    var selected by rememberSaveable(stateSaver = DaySaver) { mutableStateOf(st.today) }
+    val selected = st.calendarSelected ?: st.today
+    val setSelected: (LocalDate) -> Unit = { st.calendarSelected = it }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
     val all = remember(st.snapshot) { st.snapshot.items(OccurrenceQuery(status = QueryStatus.ALL)).filter { !it.task.undated } }
     val title = when (scale) {
@@ -67,14 +68,14 @@ fun CalendarPage(st: AppState) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { TimelineCard(st, TimelinePrefs.Page.CALENDAR) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ move(-1) }) { Icon(Icons.Filled.ChevronLeft, "上一页") }
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.clickable { anchor = st.today; selected = st.today })
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.clickable { anchor = st.today; setSelected(st.today) })
             IconButton({ move(1) }) { Icon(Icons.Filled.ChevronRight, "下一页") }
             Spacer(Modifier.weight(1f))
             Scale.entries.forEach { Chip(it.label, selected = it == scale, onClick = { scale = it }); Spacer(Modifier.width(4.dp)) }
         }
         when (scale) {
-            Scale.Week -> WeekView(st, all, anchor, selected) { selected = it }
-            Scale.Month -> MonthView(st, all, anchor, selected, panelOpen, { panelOpen = !panelOpen }) { selected = it; panelOpen = true }
+            Scale.Week -> WeekView(st, all, anchor, selected) { setSelected(it) }
+            Scale.Month -> MonthView(st, all, anchor, selected, panelOpen, { panelOpen = !panelOpen }) { setSelected(it); panelOpen = true }
             Scale.Year -> YearView(st, all, anchor.year) { m -> anchor = LocalDate.of(anchor.year, m, 1)!!; scale = Scale.Month }
         }
     }

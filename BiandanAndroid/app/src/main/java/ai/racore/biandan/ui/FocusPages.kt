@@ -55,6 +55,9 @@ fun PomodoroPage(st: AppState) {
     val s = st.session
     var minutes by rememberSaveable { mutableIntStateOf(25) }
     var title by rememberSaveable { mutableStateOf("") }
+    var picking by remember { mutableStateOf(false) }
+    val linked = st.focusLinkId?.let { id -> st.itemsFor(SidebarItem.All).firstOrNull { it.id == id } }
+    if (picking) FocusLinkPicker(st, { picking = false }) { st.focusLinkId = it?.id; picking = false }
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
             if (s == null) {
@@ -67,8 +70,17 @@ fun PomodoroPage(st: AppState) {
         }
         if (s == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PomodoroSession.presets.forEach { Chip("$it 分钟", selected = it == minutes, onClick = { minutes = it }) } }
+            Row(
+                Modifier.fillMaxWidth().widthIn(max = 520.dp).clip(RoundedCornerShape(16.dp)).background(CardColor).clickable { picking = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("关联事项", color = InkSecondary, fontSize = 14.sp)
+                Spacer(Modifier.width(12.dp))
+                Text(linked?.task?.taskTitle ?: "自由专注（不关联）", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (linked != null) TextButton({ st.focusLinkId = null }) { Text("清除", color = BiandanAccent) }
+            }
             OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().widthIn(max = 520.dp), singleLine = true, label = { Text("专注内容（可选）") })
-            Button({ st.startFocus(minutes, title, null) }, Modifier.height(52.dp).widthIn(min = 200.dp), colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent)) { Text("开始专注", fontSize = 17.sp) }
+            Button({ if (st.startFocus(minutes, title, linked) is PomodoroStartDecision.Start) st.focusLinkId = null }, Modifier.height(52.dp).widthIn(min = 200.dp), colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent)) { Text("开始专注", fontSize = 17.sp) }
         } else {
             Text(s.title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -121,4 +133,57 @@ fun HabitPage(st: AppState) {
             }
         }
     }
+}
+
+enum class FocusLinkScope(val label: String) { Today("今天"), Next7("近 7 天"), CurrentView("当前视图"), CalendarDay("日历所选"), All("全部待办") }
+
+/** 可关联的事项：只含待办中的，按标题搜索（忽略大小写）。 */
+fun linkableItems(items: List<OccurrenceItem>, query: String): List<OccurrenceItem> {
+    val q = query.trim()
+    return items.filter { it.status == OccurrenceStatus.PENDING && (q.isEmpty() || it.task.taskTitle.contains(q, ignoreCase = true)) }
+}
+
+/** 番茄钟关联事项选择：按范围筛选并搜索，按开始日期分组。 */
+@Composable
+fun FocusLinkPicker(st: AppState, onDismiss: () -> Unit, onPick: (OccurrenceItem?) -> Unit) {
+    var scope by remember { mutableStateOf(FocusLinkScope.Today) }
+    var query by remember { mutableStateOf("") }
+    val source = when (scope) {
+        FocusLinkScope.Today -> st.itemsFor(SidebarItem.Today)
+        FocusLinkScope.Next7 -> st.itemsFor(SidebarItem.Next7)
+        FocusLinkScope.CurrentView -> st.itemsFor(st.view)
+        FocusLinkScope.CalendarDay -> { val d = st.calendarSelected ?: st.today; st.snapshot.items(OccurrenceQuery(d, d)) }
+        FocusLinkScope.All -> st.itemsFor(SidebarItem.All)
+    }
+    val items = linkableItems(source, query)
+    val groups = items.groupBy { it.occurrence.startDate?.takeUnless { _ -> it.task.undated } }.toList().sortedWith(compareBy(nullsLast()) { it.first })
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = BackgroundTop,
+        title = { Text("选择关联事项") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FocusLinkScope.entries.forEach { sc -> Chip(if (sc == FocusLinkScope.CalendarDay) "日历所选 ${(st.calendarSelected ?: st.today).shortTitle}" else sc.label, selected = sc == scope, onClick = { scope = sc }) }
+                }
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("搜索标题") })
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    if (items.isEmpty()) item { Text("没有可关联的待办", color = InkSecondary, modifier = Modifier.padding(vertical = 12.dp)) }
+                    groups.forEach { (day, list) ->
+                        item { Text(day?.shortTitle ?: "无日期", color = InkSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) }
+                        items(list, key = { it.id }) { it2 ->
+                            Row(Modifier.fillMaxWidth().clickable { onPick(it2) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(12.dp).clip(CircleShape).background(listColorOf(st.snapshot, it2.task.id3)))
+                                Spacer(Modifier.width(10.dp))
+                                Text(it2.task.taskTitle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ onPick(null) }) { Text("自由专注", color = BiandanAccent) } },
+        dismissButton = { TextButton(onDismiss) { Text("取消") } },
+    )
 }

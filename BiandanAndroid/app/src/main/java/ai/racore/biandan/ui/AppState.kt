@@ -39,6 +39,12 @@ class AppState(
     var panelId by mutableStateOf<String?>(null)
     var composing by mutableStateOf<NewTaskPreset?>(null)
     var panelOpen by mutableStateOf(false)
+    /** 日历页选中的日期；新建待办和番茄钟关联事项筛选都跟随它。 */
+    var calendarSelected by mutableStateOf<LocalDate?>(null)
+    /** 番茄钟页预选的关联事项 id（null = 自由专注）。 */
+    var focusLinkId by mutableStateOf<String?>(null)
+    /** 新建待办的默认日期：日历页取所选日，其余取今天。 */
+    fun newTaskDate(): LocalDate = if (tab == Tab.Calendar) (calendarSelected ?: today) else today
     /** True while the "one pomodoro at a time" dialog is shown. */
     var startBlocked by mutableStateOf(false)
     var session by mutableStateOf<PomodoroSession?>(null)

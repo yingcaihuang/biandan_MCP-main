@@ -132,7 +132,7 @@ private fun handleShortcut(e: KeyEvent, st: AppState, session: ai.racore.biandan
         else -> return false
     }
     when (val a = Shortcuts.resolve(ch, e.isShiftPressed) ?: return false) {
-        ShortcutAction.NewTask -> st.composing = NewTaskPreset(date = st.today)
+        ShortcutAction.NewTask -> st.composing = NewTaskPreset(date = st.newTaskDate())
         ShortcutAction.SmartAdd -> st.smartAdding = true
         ShortcutAction.Search -> st.tab = Tab.List
         ShortcutAction.Settings -> st.page = Page.Settings
@@ -157,7 +157,7 @@ private fun ShellContent(
             )
             if (tab != Tab.Pomodoro) Box(
                 Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp).size(60.dp).clip(CircleShape)
-                    .background(BiandanAccent).clickable { st.composing = NewTaskPreset(date = st.today) },
+                    .background(BiandanAccent).clickable { st.composing = NewTaskPreset(date = st.newTaskDate()) },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Filled.Add, "添加", tint = Color.White, modifier = Modifier.size(32.dp)) }
             if (session.sync.running && !session.sync.first) Text("同步中…", color = InkSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 20.dp))
