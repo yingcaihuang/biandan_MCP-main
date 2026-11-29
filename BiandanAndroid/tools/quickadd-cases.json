@@ -1,0 +1,1029 @@
+{
+ "today": "2026-11-20",
+ "note": "Hand-ported from BiandanMac/Tests/BiandanMacTests/QuickAddParsingTests.swift and QuickAddTests.swift (parse-level assertions). input()/number() assertions live in QuickAddInputTest.kt. Expectation keys that are present with null mean 'must be nil'.",
+ "cases": [
+  {
+   "name": "weekday 周五",
+   "source": "QuickAddParsingTests",
+   "text": "开会 周五",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-20"
+   }
+  },
+  {
+   "name": "weekday 周一",
+   "source": "QuickAddParsingTests",
+   "text": "开会 周一",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-23"
+   }
+  },
+  {
+   "name": "weekday 星期日",
+   "source": "QuickAddParsingTests",
+   "text": "开会 星期日",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-22"
+   }
+  },
+  {
+   "name": "weekday 下周三",
+   "source": "QuickAddParsingTests",
+   "text": "开会 下周三",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-25"
+   }
+  },
+  {
+   "name": "weekday 本周一",
+   "source": "QuickAddParsingTests",
+   "text": "开会 本周一",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-16"
+   }
+  },
+  {
+   "name": "weekday 下下周一",
+   "source": "QuickAddParsingTests",
+   "text": "开会 下下周一",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-30"
+   }
+  },
+  {
+   "name": "weekday 周一例会 stays title",
+   "source": "QuickAddParsingTests",
+   "text": "周一例会",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "title": "周一例会",
+    "dateSet": false
+   }
+  },
+  {
+   "name": "date 11月30日",
+   "source": "QuickAddParsingTests",
+   "text": "交材料 11月30日",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-30"
+   }
+  },
+  {
+   "name": "date 1月5日 next year",
+   "source": "QuickAddParsingTests",
+   "text": "交材料 1月5日",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2027-01-05"
+   }
+  },
+  {
+   "name": "date 12/1",
+   "source": "QuickAddParsingTests",
+   "text": "交材料 12/1",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "name": "date 25号",
+   "source": "QuickAddParsingTests",
+   "text": "交材料 25号",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-25"
+   }
+  },
+  {
+   "name": "date 10号 rolls to next month",
+   "source": "QuickAddParsingTests",
+   "text": "交材料 10号",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-12-10"
+   }
+  },
+  {
+   "name": "date 31号",
+   "source": "QuickAddParsingTests",
+   "text": "交材料 31号",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-12-31"
+   }
+  },
+  {
+   "name": "date iso",
+   "source": "QuickAddParsingTests",
+   "text": "交材料 2027-02-03",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2027-02-03"
+   }
+  },
+  {
+   "name": "date 2月30日 invalid stays in title",
+   "source": "QuickAddParsingTests",
+   "text": "交材料 2月30日",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "title": "交材料 2月30日"
+   }
+  },
+  {
+   "name": "time combined 明天下午3点",
+   "source": "QuickAddParsingTests",
+   "text": "开会 明天下午3点",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "title": "开会",
+    "date": "2026-11-21",
+    "startTime": "15:00",
+    "endTime": null
+   }
+  },
+  {
+   "name": "time 下午 3点半 two words",
+   "source": "QuickAddParsingTests",
+   "text": "开会 下午 3点半",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "startTime": "15:30"
+   }
+  },
+  {
+   "name": "time 9点",
+   "source": "QuickAddParsingTests",
+   "text": "开会 9点",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "startTime": "09:00"
+   }
+  },
+  {
+   "name": "time 3点 means 15",
+   "source": "QuickAddParsingTests",
+   "text": "开会 3点",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "startTime": "15:00"
+   }
+  },
+  {
+   "name": "time 早上6点",
+   "source": "QuickAddParsingTests",
+   "text": "开会 早上6点",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "startTime": "06:00"
+   }
+  },
+  {
+   "name": "time 今晚8点",
+   "source": "QuickAddParsingTests",
+   "text": "开会 今晚8点",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "startTime": "20:00",
+    "date": "2026-11-20"
+   }
+  },
+  {
+   "name": "time 十点一刻",
+   "source": "QuickAddParsingTests",
+   "text": "开会 十点一刻",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "startTime": "10:15"
+   }
+  },
+  {
+   "name": "time 周五15:00",
+   "source": "QuickAddParsingTests",
+   "text": "开会 周五15:00",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-20"
+   }
+  },
+  {
+   "name": "time range 15:30-16:45",
+   "source": "QuickAddParsingTests",
+   "text": "开会 15:30-16:45",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "startTime": "15:30",
+    "endTime": "16:45"
+   }
+  },
+  {
+   "name": "time range 下午2点到4点",
+   "source": "QuickAddParsingTests",
+   "text": "开会 下午2点到4点",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "endTime": "16:00"
+   }
+  },
+  {
+   "name": "time 3点开会 stays title",
+   "source": "QuickAddParsingTests",
+   "text": "3点开会",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "title": "3点开会",
+    "startTime": null
+   }
+  },
+  {
+   "name": "time 25:00 invalid",
+   "source": "QuickAddParsingTests",
+   "text": "开会 25:00",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "startTime": null
+   }
+  },
+  {
+   "name": "lead 后天下午1点跟腾讯开会 #临时",
+   "source": "QuickAddParsingTests",
+   "text": "后天下午1点跟腾讯开会 #临时",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-22",
+    "startTime": "13:00",
+    "endTime": null,
+    "title": "跟腾讯开会 #临时"
+   }
+  },
+  {
+   "name": "lead 后天跟腾讯开会",
+   "source": "QuickAddParsingTests",
+   "text": "后天跟腾讯开会",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-22",
+    "startTime": null,
+    "title": "跟腾讯开会"
+   }
+  },
+  {
+   "name": "lead 明天3点开会",
+   "source": "QuickAddParsingTests",
+   "text": "明天3点开会",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-21",
+    "startTime": "15:00",
+    "title": "开会"
+   }
+  },
+  {
+   "name": "lead 大后天上午十点交材料",
+   "source": "QuickAddParsingTests",
+   "text": "大后天上午十点交材料",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-23",
+    "startTime": "10:00",
+    "title": "交材料"
+   }
+  },
+  {
+   "name": "lead 明天下午2点到4点评审",
+   "source": "QuickAddParsingTests",
+   "text": "明天下午2点到4点评审",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "startTime": "14:00",
+    "endTime": "16:00",
+    "title": "评审"
+   }
+  },
+  {
+   "name": "lead 下午3点开会",
+   "source": "QuickAddParsingTests",
+   "text": "下午3点开会",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "dateSet": false,
+    "startTime": "15:00",
+    "title": "开会"
+   }
+  },
+  {
+   "name": "lead 明天的会议 not split",
+   "source": "QuickAddParsingTests",
+   "text": "明天的会议",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "title": "明天的会议",
+    "dateSet": false
+   }
+  },
+  {
+   "name": "hash list #工作",
+   "source": "QuickAddParsingTests",
+   "text": "周报 #工作",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "listId": "7",
+    "title": "周报"
+   }
+  },
+  {
+   "name": "hash #重要",
+   "source": "QuickAddParsingTests",
+   "text": "周报 #重要",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "important": true,
+    "listId": null
+   }
+  },
+  {
+   "name": "at list exact",
+   "source": "QuickAddParsingTests",
+   "text": "周报 @工作",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "listId": "7",
+    "title": "周报"
+   }
+  },
+  {
+   "name": "at list prefix",
+   "source": "QuickAddParsingTests",
+   "text": "周报 @生",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "listId": "8"
+   }
+  },
+  {
+   "name": "at list unknown stays in title",
+   "source": "QuickAddParsingTests",
+   "text": "周报 @出差",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "listId": null,
+    "title": "周报 @出差"
+   }
+  },
+  {
+   "name": "repeat 每天",
+   "source": "QuickAddParsingTests",
+   "text": "跑步 每天",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "repeatMode": "daily",
+    "date": "2026-11-20",
+    "repeatText": "每天",
+    "repeatDuration": 1
+   }
+  },
+  {
+   "name": "repeat 每周一三五8点",
+   "source": "QuickAddParsingTests",
+   "text": "健身 每周一三五8点",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "repeatMode": "custom",
+    "repeatUnit": "week",
+    "repeatInterval": 1,
+    "repeatDates": [
+     "1",
+     "3",
+     "5"
+    ],
+    "repeatFilter": "all",
+    "repeatDuration": 1,
+    "date": "2026-11-20",
+    "startTime": "08:00",
+    "repeatText": "每周一、三、五"
+   }
+  },
+  {
+   "name": "repeat 每月15号",
+   "source": "QuickAddParsingTests",
+   "text": "交房租 每月15号",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "repeatDates": [
+     "15"
+    ],
+    "date": "2026-12-15"
+   }
+  },
+  {
+   "name": "repeat 每月最后一天",
+   "source": "QuickAddParsingTests",
+   "text": "还款 每月最后一天",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "date": "2026-11-30"
+   }
+  },
+  {
+   "name": "repeat 每两周",
+   "source": "QuickAddParsingTests",
+   "text": "周会 每两周",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "repeatInterval": 2,
+    "repeatDates": [
+     "5"
+    ]
+   }
+  },
+  {
+   "name": "repeat 每年3月5日",
+   "source": "QuickAddParsingTests",
+   "text": "生日 每年3月5日",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "repeatDates": [
+     "03-05"
+    ],
+    "date": "2027-03-05"
+   }
+  },
+  {
+   "name": "repeat 工作日 9:30",
+   "source": "QuickAddParsingTests",
+   "text": "站会 工作日 9:30",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "repeatMode": "workdays"
+   }
+  },
+  {
+   "name": "repeat 每周末",
+   "source": "QuickAddParsingTests",
+   "text": "打扫 每周末",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "repeatDates": [
+     "6",
+     "0"
+    ]
+   }
+  },
+  {
+   "name": "repeat habit",
+   "source": "QuickAddParsingTests",
+   "text": "早起 #习惯",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "habit": true,
+    "repeatMode": "daily"
+   }
+  },
+  {
+   "name": "repeat 每天都要开心 stays title",
+   "source": "QuickAddParsingTests",
+   "text": "每天都要开心",
+   "weekStart": 1,
+   "lists": [
+    [
+     "7",
+     "工作"
+    ],
+    [
+     "8",
+     "生活"
+    ]
+   ],
+   "expect": {
+    "title": "每天都要开心",
+    "repeatMode": null
+   }
+  },
+  {
+   "name": "keywords",
+   "source": "QuickAddTests",
+   "text": "写周报 明天 #重要",
+   "weekStart": 0,
+   "lists": [],
+   "expect": {
+    "title": "写周报",
+    "dateSet": true,
+    "date": "2026-11-21",
+    "important": true,
+    "urgent": null
+   }
+  },
+  {
+   "name": "embedded words stay in title",
+   "source": "QuickAddTests",
+   "text": "明天的会议 准备材料",
+   "weekStart": 0,
+   "lists": [],
+   "expect": {
+    "title": "明天的会议 准备材料",
+    "dateSet": false
+   }
+  },
+  {
+   "name": "undated and full width",
+   "source": "QuickAddTests",
+   "text": "读书　无日期 ＃紧急",
+   "weekStart": 0,
+   "lists": [],
+   "expect": {
+    "title": "读书",
+    "dateSet": true,
+    "date": null,
+    "urgent": true
+   }
+  }
+ ]
+}

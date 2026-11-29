@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">便单</string>
+    <string name="widget_label">今日待办</string>
+    <string name="widget_desc">今天还没完成的待办，点按打开便单</string>
+</resources>
