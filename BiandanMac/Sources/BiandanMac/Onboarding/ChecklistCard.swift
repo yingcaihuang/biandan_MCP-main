@@ -31,7 +31,7 @@ struct OnboardingChecklistCard: View {
         .overlay(shape.stroke(Theme.line))
         .padding(.horizontal, 22)
         .padding(.bottom, 10)
-        .animation(.easeInOut(duration: 0.2), value: onboarding.checklistCollapsed)
+        .motionAnimation(.easeInOut(0.2), value: onboarding.checklistCollapsed)
         .onAppear {
             model.reloadImportSources()
             Task { await model.refreshReminderStatus() }

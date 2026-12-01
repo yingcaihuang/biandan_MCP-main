@@ -34,6 +34,7 @@ struct OccurrenceListView: View {
                         Section {
                             ForEach(section.items) { occurrence in
                                 OccurrenceCard(item: occurrence, showList: !isListScope)
+                                    .motionTransition(.cardRemoval)
                             }
                         } header: {
                             SectionHeader(title: section.title, count: section.items.count,
@@ -45,11 +46,12 @@ struct OccurrenceListView: View {
                             if model.showCompletedInList {
                                 ForEach(done) { occurrence in
                                     OccurrenceCard(item: occurrence, showList: !isListScope)
+                                    .motionTransition(.cardRemoval)
                                 }
                             }
                         } header: {
                             Button {
-                                withAnimation(.easeInOut(duration: 0.15)) { model.showCompletedInList.toggle() }
+                                withMotion(.easeInOut(0.15)) { model.showCompletedInList.toggle() }
                             } label: {
                                 SectionHeader(title: ListCompletion.title(for: item), count: done.count,
                                               color: Theme.done,
@@ -62,16 +64,18 @@ struct OccurrenceListView: View {
                 }
                 .padding(.horizontal, 22)
                 .padding(.bottom, 20)
+                // 完成后卡片滑出、移到「已完成」，其余卡片用弹簧补位。
+                .motionRows(sections.flatMap { $0.items.map(\.id) } + (model.showCompletedInList ? done.map(\.id) : []))
             }
             // 键盘移动选中时滚动到那一项。
             .onChange(of: model.keyboardScrollTarget) { _, target in
                 guard let target else { return }
-                withAnimation(.easeInOut(duration: 0.15)) { proxy.scrollTo(target) }
+                withMotion(.scroll(0.15)) { proxy.scrollTo(target) }
             }
             // 点通知打开时滚到那一条；刚切换分类、列表刚出现时也要滚。
             .onChange(of: model.revealRequest) { _, request in
                 guard let request else { return }
-                withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(request.id, anchor: .center) }
+                withMotion(.scroll(0.2)) { proxy.scrollTo(request.id, anchor: .center) }
             }
             .onAppear {
                 guard let request = model.revealRequest else { return }

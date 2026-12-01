@@ -14,14 +14,7 @@ extension AppModel {
     /// 卡片点击：⇧ 连选，⌘ 加入 / 移出多选，否则恢复单选。
     /// 点击后让窗口接管键盘焦点（离开搜索框、侧栏），方向键、空格才会作用到任务上。
     func tapSelect(_ item: OccurrenceItem) {
-        #if os(macOS)
-        let flags = NSEvent.modifierFlags
-        let shift = flags.contains(.shift)
-        let command = flags.contains(.command)
-        #else
-        let shift = false
-        let command = false
-        #endif
+        let (shift, command) = Self.tapModifiers
         if selectionMode && !shift {
             // 选择模式：点一下勾选 / 取消，不带入原来的单选。
             if multiSelection.contains(item.id) {
@@ -47,6 +40,18 @@ extension AppModel {
         if let window = NSApp.keyWindow, !(window.firstResponder is NSWindow) {
             window.makeFirstResponder(nil)
         }
+        #endif
+    }
+
+    /// 点击时按着的修饰键（⇧、⌘）。iOS 没有修饰键，都是 false。
+    /// 放在单独的属性里，而不是在 tapSelect 里直接写 `let shift = false`：
+    /// 后者在 iOS 上会让编译器提示 ⇧ / ⌘ 两个分支「永远不会执行」。
+    private static var tapModifiers: (shift: Bool, command: Bool) {
+        #if os(macOS)
+        let flags = NSEvent.modifierFlags
+        return (flags.contains(.shift), flags.contains(.command))
+        #else
+        return (false, false)
         #endif
     }
 

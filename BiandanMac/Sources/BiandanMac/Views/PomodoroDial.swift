@@ -15,6 +15,7 @@ enum PomodoroPalette {
 }
 
 /// 剩余时间圆环：满圈表示刚开始，越转越少。
+/// 样式跟随「设置 → 动画 → 倒计时样式」：经典圆环、液体（水慢慢流走）、星点（亮着的星越来越少），见 PomodoroDialStyles.swift。
 struct PomodoroDial: View {
     let session: PomodoroSession
     let now: Date
@@ -24,20 +25,32 @@ struct PomodoroDial: View {
     var body: some View {
         let color = PomodoroPalette.color(session, at: now)
         let fraction = CGFloat(session.remainingFraction(at: now))
+        let style = MotionSettings.shared.pomodoroDialStyle
         ZStack {
-            Circle().stroke(color.opacity(0.22), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: fraction)
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            if session.isPaused {
+            switch style {
+            case .classic:
+                Circle().stroke(color.opacity(0.22), lineWidth: lineWidth)
+                Circle()
+                    .trim(from: 0, to: fraction)
+                    .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            case .liquid:
+                PomodoroLiquidDial(fraction: Double(fraction), color: color, size: size, lineWidth: lineWidth,
+                                   phase: PomodoroSession.phase(remainingFraction: Double(fraction)),
+                                   paused: session.isPaused)
+            case .stars:
+                PomodoroStarDial(fraction: Double(fraction), color: color, size: size, lineWidth: lineWidth,
+                                 paused: session.isPaused)
+            }
+            // 新样式的大圆环中间压着倒计时文字，不再叠暂停符号（经典样式保持原样）。
+            if session.isPaused && (style == .classic || size < PomodoroDialStyle.bigSize) {
                 Image(systemName: "pause.fill")
                     .font(.system(size: size * 0.42, weight: .bold))
                     .foregroundStyle(color)
             }
         }
         .frame(width: size, height: size)
-        .animation(.linear(duration: 0.9), value: fraction)
+        .motionAnimation(.steady(.linear(0.9)), value: fraction)
     }
 }
 

@@ -112,4 +112,41 @@ final class ScheduleCategorizerTests: XCTestCase {
         XCTAssertEqual(result[1].category, .existing("1"))
         XCTAssertNil(result[1].categoryReason)
     }
+
+    // MARK: 新建时默认「工作」，不默认「未分类」
+
+    func testDefaultTaskListPrefersWork() {
+        let withWork: [(id: String, name: String)] = [(TodoList.defaultID, "未分类"), ("5", "生活"), ("9", "工作")]
+        XCTAssertEqual(TodoList.defaultTaskListID(in: withWork), "9")
+        let noWork: [(id: String, name: String)] = [(TodoList.defaultID, "未分类"), ("5", "生活")]
+        XCTAssertEqual(TodoList.defaultTaskListID(in: noWork), "n:工作", "没有「工作」时用待建的，不用未分类")
+        XCTAssertEqual(TodoList.pendingName("n:工作"), "工作")
+        XCTAssertNil(TodoList.pendingName("5"))
+        XCTAssertNil(TodoList.pendingName("n:  "))
+        XCTAssertEqual(NewTaskPreset().listID, TodoList.preferredPendingID)
+        XCTAssertFalse(NewTaskPreset().listPinned)
+        XCTAssertEqual(TodoList.pending("工作").color.colorIndex, ScheduleCategorizer.colorIndex(for: "工作"))
+    }
+
+    func testApplyPendingFallbackBecomesNewWork() {
+        let other = ScheduleCandidate(title: "随便写点东西")
+        let result = ScheduleCategorizer.apply([other], lists: [], fallback: TodoList.preferredPendingID, allowNew: false)
+        XCTAssertEqual(result.first?.category, .new(name: "工作", colorIndex: ScheduleCategorizer.colorIndex(for: "工作")))
+    }
+
+    func testQuickAddAICategoryOnlyWhenListNotPinned() throws {
+        let today = LocalDate(iso: "2026-11-22")!
+        var candidate = try XCTUnwrap(ScheduleCandidate.fromModel(
+            title: "打球", startDate: "", startTime: "", endDate: "", endTime: "", location: "", source: "", today: today))
+        candidate.category = .existing("8")
+        var draft = QuickAddDraft(title: "打球")
+        draft.today = today
+        var loose = NewTaskPreset()
+        loose.date = today
+        XCTAssertEqual(QuickAddAI.merge(candidate, draft: draft, preset: loose, text: "打球")?.listID, "8")
+        var pinned = loose
+        pinned.listID = "3"
+        pinned.listPinned = true
+        XCTAssertEqual(QuickAddAI.merge(candidate, draft: draft, preset: pinned, text: "打球")?.listID, "3")
+    }
 }

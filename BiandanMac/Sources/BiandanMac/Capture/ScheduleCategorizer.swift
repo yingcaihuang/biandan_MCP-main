@@ -242,9 +242,15 @@ enum ScheduleCategorizer {
     /// 按情景给每条日程设好分类；挑不出来的用 fallback。
     static func apply(_ candidates: [ScheduleCandidate], lists: [(id: String, name: String)], fallback: String,
                       allowNew: Bool) -> [ScheduleCandidate] {
-        candidates.map { candidate in
+        let pendingName = TodoList.pendingName(fallback)
+        return candidates.map { candidate in
             var result = candidate
-            result.category = .existing(fallback)
+            if let pendingName {
+                // 兜底是还没建的「工作」：按新建分类处理，点「添加」时才建。
+                result.category = .new(name: pendingName, colorIndex: colorIndex(for: pendingName))
+            } else {
+                result.category = .existing(fallback)
+            }
             result.categoryReason = nil
             if let name = candidate.suggestedCategory,
                let found = resolve(named: name, lists: lists, allowNew: allowNew) {

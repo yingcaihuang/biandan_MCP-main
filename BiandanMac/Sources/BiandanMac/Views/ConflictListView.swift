@@ -58,7 +58,7 @@ private struct ConflictGroupCard: View {
                             .monospacedDigit()
                             .foregroundStyle(Theme.subtext)
                             .frame(width: 84, alignment: .leading)
-                        OccurrenceCard(item: slot.item)
+                        OccurrenceCard(item: slot.item, glassSelection: false)
                     }
                 }
             }
@@ -138,6 +138,6 @@ struct ConflictNoticeCard: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.overdue, lineWidth: 1.5))
         .shadow(color: .black.opacity(0.14), radius: 10, y: 3)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .motionTransition(.move(edge: .bottom).combined(with: .opacity))
     }
 }

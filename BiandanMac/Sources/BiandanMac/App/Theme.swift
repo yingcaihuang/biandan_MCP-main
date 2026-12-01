@@ -27,6 +27,19 @@ enum Theme {
     static let overdue = Color(hex: 0xD93025)
 }
 
+extension Theme {
+    /// 番茄钟像素小猫（PixelArt.swift）的配色。爱心用 `Quadrant.importantUrgent.tint`，眼睛高光用 `Theme.card`，草用 `Theme.done`。
+    enum Pixel {
+        static let outline = Color(hex: 0x5A3A1E)
+        static let fur = Color(hex: 0xF5A64A)
+        static let belly = Color(hex: 0xFFE6C4)
+        static let blush = Color(hex: 0xF29BB0)
+        static let eye = Color(hex: 0x2B1D12)
+        static let heartOutline = Color(hex: 0x7A1E16)
+        static let heartLight = Color(hex: 0xF6B3A8)
+    }
+}
+
 extension Quadrant {
     /// 边框与标题色。
     var tint: Color {

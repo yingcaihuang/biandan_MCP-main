@@ -5,11 +5,6 @@ enum CardQuickAction: Hashable {
     case reschedule, list, quadrant, pomodoro
 }
 
-private struct QuickDate: Identifiable {
-    let id: String
-    let day: LocalDate
-}
-
 /// 卡片右下角的快捷操作条：改期、移到分类、移到象限、番茄钟、收藏。
 /// 鼠标移到卡片上或选中卡片时出现；面板沿用右键菜单的组件，行为与右键菜单一致。
 struct CardQuickActions: View {
@@ -64,84 +59,49 @@ struct CardQuickActions: View {
 
     // MARK: 改期
 
+    /// 粒子滑杆在今天 / 明天 / 下周一之间选，再点「改到 X」（和 iPhone 待办行的改期一致）。
     private var reschedulePanel: some View {
         let task = item.task
         let today = model.today
         let current: LocalDate? = task.undated ? nil : item.occurrence.startDate
-        let all = [QuickDate(id: "今天", day: today),
-                   QuickDate(id: "明天", day: today.adding(days: 1)),
-                   QuickDate(id: "下周一", day: OccurrenceContextMenu.nextMonday(after: today))]
-        let choices = all.filter { $0.day != current }
-        let canClear = !task.isRepeating && !task.undated
         let target = item
         let taskID = task.id1
-        let caption = task.isRepeating ? "改期（只改这一次）" : "改期"
-        return VStack(alignment: .leading, spacing: 8) {
-            ThemedMenuCaption(caption)
-            HStack(spacing: 6) {
-                ForEach(choices) { choice in
-                    ThemedMenuChip(title: choice.id, tint: Theme.accent) {
-                        run { await model.rescheduleKeepingSpan(target, to: choice.day) }
-                    }
-                }
-                if canClear {
-                    ThemedMenuChip(title: "无日期", tint: Theme.subtext) {
-                        run { await model.clearSchedule(taskID) }
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .frame(width: 290, alignment: .leading)
-        .popoverBackground(Theme.background)
+        return CardReschedulePanel(
+            choices: QuickRescheduleChoice.make(today: today, nextMonday: OccurrenceContextMenu.nextMonday(after: today),
+                                                current: current),
+            caption: task.isRepeating ? "改期（只改这一次）" : "改期",
+            canClear: !task.isRepeating && !task.undated,
+            onPick: { day in run { await model.rescheduleKeepingSpan(target, to: day) } },
+            onClear: { run { await model.clearSchedule(taskID) } })
     }
 
     // MARK: 分类
 
+    /// 色点星云胶囊选分类，再点「移到「X」」（和 iPhone 待办行的分类一致）。
     private var listPanel: some View {
-        let lists = model.snapshot.lists
-        return VStack(alignment: .leading, spacing: 8) {
-            ThemedMenuCaption("移到分类")
-            ThemedMenuGroup {
-                if lists.count > 6 {
-                    ScrollView { listRows(lists) }
-                        .frame(height: 210)
-                } else {
-                    listRows(lists)
-                }
-            }
-        }
-        .padding(12)
-        .frame(width: 240, alignment: .leading)
-        .popoverBackground(Theme.background)
+        let taskID = item.task.id1
+        return CardListPanel(lists: model.snapshot.choiceLists, current: item.task.id3, counts: model.counts.perList,
+                             onPick: { id in run { await model.moveTask(taskID, to: id) } },
+                             onNew: { showListEditor() })
     }
 
-    private func listRows(_ lists: [TodoList]) -> some View {
-        let taskID = item.task.id1
-        let current = item.task.id3
-        return VStack(spacing: 0) {
-            ForEach(lists) { list in
-                ThemedMenuListRow(color: list.swatch, title: list.displayName, selected: list.id3 == current) {
-                    let target = list.id3
-                    run { await model.moveTask(taskID, to: target) }
-                }
-            }
+    /// 先收起卡片上的弹窗，再打开「新建分类」，免得两个弹窗同时出现。
+    private func showListEditor() {
+        open = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(200))
+            model.listEditor = ListEditorRequest(list: nil)
         }
     }
 
     // MARK: 象限
 
+    /// 2×2 粒子面板选象限，再点「移到「X」」（和 iPhone 待办行的象限一致）。
     private var quadrantPanel: some View {
         let id = item.id
-        return VStack(alignment: .leading, spacing: 8) {
-            ThemedMenuCaption("移到象限")
-            QuadrantMiniGrid(current: item.task.quadrant) { quadrant in
-                run { await model.moveToQuadrant(occurrenceID: id, quadrant) }
-            }
+        return CardQuadrantPanel(current: item.task.quadrant) { quadrant in
+            run { await model.moveToQuadrant(occurrenceID: id, quadrant) }
         }
-        .padding(12)
-        .frame(width: 270, alignment: .leading)
-        .popoverBackground(Theme.background)
     }
 
     // MARK: 番茄钟
@@ -158,29 +118,37 @@ struct CardQuickActions: View {
             }
         }
         .padding(12)
-        .frame(width: 290, alignment: .leading)
+        // 没在计时时放暖色粒子滑杆，宽一些；计时中的面板保持原来的宽度。
+        .frame(width: model.pomodoro == nil ? 330 : 290, alignment: .leading)
         .popoverBackground(Theme.background)
     }
 
-    /// 没在计时：点时长直接开始，关联这张卡片。
+    /// 没在计时：暖色粒子滑杆选时长（15 / 25 / 45 / 60，和工具栏番茄钟面板同一个组件），再点「开始」，关联这张卡片。
+    /// 选的时长记进 `model.pomodoroMinutes`，下次打开还是它。
     private var pomodoroPresets: some View {
+        @Bindable var model = model
         let target = item
         let signedIn = model.authState == .signedIn
-        let hint: String = signedIn ? "点时长直接开始，关联这个任务，到时自动补记专注" : "登录后才能开始番茄钟"
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                ForEach(PomodoroSession.presets, id: \.self) { minutes in
-                    ThemedMenuChip(title: "\(minutes) 分", tint: Theme.accent) {
-                        open = nil
-                        model.pomodoroMinutes = minutes
-                        model.startPomodoro(minutes: minutes, item: target)
-                    }
-                    .disabled(!signedIn)
+        let minutes = model.pomodoroMinutes
+        let hint: String = signedIn ? "关联这个任务，到时自动补记专注" : "登录后才能开始番茄钟"
+        return VStack(alignment: .leading, spacing: 12) {
+            PomodoroDurationPicker(minutes: $model.pomodoroMinutes, range: 5...180, trackHeight: 38)
+            HStack(spacing: 8) {
+                Text(verbatim: hint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.subtext)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 6)
+                Button {
+                    open = nil
+                    model.startPomodoro(minutes: minutes, item: target)
+                } label: {
+                    Label("开始 \(minutes) 分钟", systemImage: "play.fill")
+                        .monospacedDigit()
                 }
+                .buttonStyle(.themedPrimary)
+                .disabled(!signedIn)
             }
-            Text(verbatim: hint)
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.subtext)
         }
     }
 
@@ -188,7 +156,6 @@ struct CardQuickActions: View {
     private func runningPomodoro(_ session: PomodoroSession, now: Date) -> some View {
         let mine = session.link?.occurrenceID == item.id
         let paused = session.isPaused
-        let icon: String = paused ? "pause.circle" : "timer"
         let status: String
         if mine {
             status = paused ? "已暂停" : "专注中"
@@ -242,6 +209,206 @@ struct CardQuickActions: View {
             try? await Task.sleep(for: .milliseconds(200))
             model.showPomodoro = true
         }
+    }
+}
+
+// MARK: - 外框
+
+private extension View {
+    /// 卡片快捷操作的弹层外框（内边距 + 宽度 + 背景）。右键面板里内嵌时不要外框（framed: false），用右键面板自己的。
+    @ViewBuilder
+    func quickPanelFrame(_ framed: Bool, width: CGFloat) -> some View {
+        if framed {
+            self.padding(12)
+                .frame(width: width, alignment: .leading)
+                .popoverBackground(Theme.background)
+        } else {
+            self
+        }
+    }
+}
+
+// MARK: - 改期面板
+
+/// 改期（卡片快捷操作的弹层和任务右键面板 OccurrenceContextMenu 共用）：大字「明天 12月1日 周二」+ 粒子滑杆（滑块写着几号，颜色从今天的黄走到之后的蓝）
+/// + 「无日期」+「改到 X」。任务当前的日期在档位文字下有个小点，选到它时按钮变灰。
+struct CardReschedulePanel: View {
+    let choices: [QuickRescheduleChoice]
+    /// nil 时不显示小标题（右键面板的分段上已经写了「改期」）。
+    let caption: String?
+    let canClear: Bool
+    let onPick: (LocalDate) -> Void
+    let onClear: () -> Void
+    var framed = true
+    /// 批量操作时传入件数，确认按钮写成「3 项改到明天」。
+    var itemCount: Int? = nil
+    @State private var selection: Int
+
+    init(choices: [QuickRescheduleChoice], caption: String?, canClear: Bool,
+         onPick: @escaping (LocalDate) -> Void, onClear: @escaping () -> Void, framed: Bool = true,
+         itemCount: Int? = nil) {
+        self.choices = choices
+        self.caption = caption
+        self.canClear = canClear
+        self.onPick = onPick
+        self.onClear = onClear
+        self.framed = framed
+        self.itemCount = itemCount
+        _selection = State(initialValue: QuickRescheduleChoice.defaultIndex(choices))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let caption { ThemedMenuCaption(caption) }
+            if !choices.isEmpty {
+                let index = min(max(selection, 0), choices.count - 1)
+                let choice = choices[index]
+                let tint = ParticlePalette.days.color(at: choices.count > 1 ? Double(index) / Double(choices.count - 1) : 0)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: choice.title)
+                        .font(.system(size: 20, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Theme.text)
+                    Text(verbatim: choice.day.shortTitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.subtext)
+                    Spacer(minLength: 4)
+                    if choice.isCurrent {
+                        Text("当前日期")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(tint)
+                    }
+                }
+                .motionAnimation(.snappy, value: selection)
+                ParticleStopSlider(
+                    selection: $selection,
+                    stops: choices.map { ParticleStop(id: $0.day.iso, label: $0.title, thumb: "\($0.day.day)") },
+                    palette: .days, trackHeight: 36,
+                    marked: choices.firstIndex(where: \.isCurrent),
+                    accessibilityTitle: "改到哪天")
+                HStack(spacing: 8) {
+                    if canClear {
+                        ThemedMenuChip(title: "无日期", tint: Theme.subtext, action: onClear)
+                            .help("清除日期")
+                    }
+                    Spacer(minLength: 6)
+                    Button { onPick(choice.day) } label: {
+                        Label(choice.isCurrent ? "已在这天" : BatchCount.prefix(itemCount) + "改到\(choice.title)",
+                              systemImage: choice.isCurrent ? "checkmark" : "arrow.right")
+                    }
+                    .buttonStyle(.themedPrimary)
+                    .disabled(choice.isCurrent)
+                }
+            }
+        }
+        .quickPanelFrame(framed, width: 330)
+    }
+}
+
+// MARK: - 分类面板
+
+/// 移到分类：色点星云胶囊（点一下或 ← → 选）+「移到「X」」；选到当前分类时按钮变灰。
+/// 卡片快捷操作的弹层和任务右键面板共用。
+struct CardListPanel: View {
+    let lists: [TodoList]
+    /// 任务当前的分类；批量操作时选中的任务各不相同，传 nil（这时滑块先停在第一个分类，确认按钮不会禁用）。
+    let current: String?
+    let counts: [String: Int]
+    let onPick: (String) -> Void
+    let onNew: () -> Void
+    var showsCaption = true
+    var framed = true
+    /// 批量操作时传入件数，确认按钮写成「3 项移到「工作」」。
+    var itemCount: Int? = nil
+    @State private var selection: String
+
+    init(lists: [TodoList], current: String?, counts: [String: Int],
+         onPick: @escaping (String) -> Void, onNew: @escaping () -> Void,
+         showsCaption: Bool = true, framed: Bool = true, itemCount: Int? = nil) {
+        self.lists = lists
+        self.current = current
+        self.counts = counts
+        self.onPick = onPick
+        self.onNew = onNew
+        self.showsCaption = showsCaption
+        self.framed = framed
+        self.itemCount = itemCount
+        // 批量时（没有共同的当前分类）默认停在「工作」，没有就停在第一个不是「未分类」的分类。
+        _selection = State(initialValue: current
+                           ?? lists.first { !$0.isDefault && $0.displayName == TodoList.preferredName }?.id3
+                           ?? lists.first { !$0.isDefault }?.id3 ?? lists.first?.id3 ?? TodoList.defaultID)
+    }
+
+    var body: some View {
+        let same = selection == current
+        let name = lists.first { $0.id3 == selection }?.displayName ?? "分类"
+        VStack(alignment: .leading, spacing: 10) {
+            if showsCaption { ThemedMenuCaption("移到分类") }
+            ListParticleCloud(selection: $selection, lists: lists, current: current, counts: counts,
+                              chipHeight: 28, onNew: onNew)
+            HStack(spacing: 8) {
+                Text(verbatim: "点一下选，也能用 ← →")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.subtext)
+                Spacer(minLength: 6)
+                Button { onPick(selection) } label: {
+                    Label(same ? "已在这个分类" : BatchCount.prefix(itemCount) + "移到「\(name)」",
+                          systemImage: same ? "checkmark" : "arrow.right")
+                        .lineLimit(1)
+                }
+                .buttonStyle(.themedPrimary)
+                .disabled(same)
+            }
+        }
+        .quickPanelFrame(framed, width: 330)
+    }
+}
+
+// MARK: - 象限面板
+
+/// 移到象限：2×2 粒子面板（拖动发光滑块、点一下或用方向键选）+「移到「X」」；选到当前象限时按钮变灰。
+/// 卡片快捷操作、任务右键面板、批量操作栏、截图识别预览共用。
+struct CardQuadrantPanel: View {
+    /// 任务当前的象限；批量操作时选中的任务各不相同，传 nil（这时滑块先停在「重要且紧急」，确认按钮不会禁用）。
+    let current: Quadrant?
+    let onPick: (Quadrant) -> Void
+    var showsCaption = true
+    var framed = true
+    /// 批量操作时传入件数，确认按钮写成「3 项移到「X」」。
+    var itemCount: Int? = nil
+    /// 确认按钮的动词：已有任务用「移到」，截图识别预览里还没添加的候选用「设为」。
+    var verb = "移到"
+    @State private var selection: Quadrant
+
+    init(current: Quadrant?, showsCaption: Bool = true, framed: Bool = true, itemCount: Int? = nil,
+         verb: String = "移到", onPick: @escaping (Quadrant) -> Void) {
+        self.current = current
+        self.showsCaption = showsCaption
+        self.framed = framed
+        self.itemCount = itemCount
+        self.verb = verb
+        self.onPick = onPick
+        _selection = State(initialValue: current ?? .importantUrgent)
+    }
+
+    var body: some View {
+        let same = selection == current
+        VStack(alignment: .leading, spacing: 10) {
+            if showsCaption { ThemedMenuCaption("移到象限") }
+            QuadrantParticlePad(selection: $selection, current: current, height: 150)
+            HStack(spacing: 8) {
+                Text(verbatim: "点一下或拖动，也能用方向键")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.subtext)
+                Spacer(minLength: 6)
+                Button { onPick(selection) } label: {
+                    Label(same ? "已在这个象限" : BatchCount.prefix(itemCount) + "\(verb)「\(selection.title)」",
+                          systemImage: same ? "checkmark" : "arrow.right")
+                }
+                .buttonStyle(.themedPrimary)
+                .disabled(same)
+            }
+        }
+        .quickPanelFrame(framed, width: 320)
     }
 }
 

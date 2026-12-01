@@ -57,7 +57,7 @@ struct IOSCalendarPage: View {
                                 .frame(height: panelFrame)
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { self.panelHeight = $0 }
                         }
-                        .animation(.easeInOut(duration: 0.2), value: panelExpanded)
+                        .motionAnimation(.easeInOut(0.2), value: panelExpanded)
                     }
                 }
             }
@@ -181,9 +181,9 @@ struct IOSCalendarPage: View {
     private func weekStart(of day: LocalDate) -> LocalDate {
         day.adding(days: -floorMod(day.weekday - 1, 7)) // 周一为首
     }
-    private func counts(_ all: [OccurrenceItem], _ day: LocalDate) -> (done: Int, total: Int) {
-        let hit = all.filter { Self.covers($0, day) }
-        return (hit.filter { $0.status == .completed }.count, hit.count)
+    /// 某一天的完成数 / 总数。`dayItems` 是覆盖这一天的待办（来自按天索引）。
+    private func counts(_ dayItems: [OccurrenceItem]) -> (done: Int, total: Int) {
+        (dayItems.filter { $0.status == .completed }.count, dayItems.count)
     }
     /// 农历日名；每月初一显示月名；当天是节气时显示节气。覆盖范围外返回空串。
     static func lunarText(_ day: LocalDate) -> String {
@@ -191,8 +191,8 @@ struct IOSCalendarPage: View {
         guard let lunar = LunarCalendar.lunarDay(for: day) else { return "" }
         return lunar.day == 1 ? LunarCalendar.monthName(lunar.month, leap: lunar.isLeap) : LunarCalendar.dayName(lunar.day)
     }
-    private func dayCell(_ day: LocalDate, _ all: [OccurrenceItem], showWeekday: Bool) -> some View {
-        let c = counts(all, day)
+    private func dayCell(_ day: LocalDate, _ dayItems: [OccurrenceItem], showWeekday: Bool) -> some View {
+        let c = counts(dayItems)
         let isSel = day == selected
         return Button { selected = day } label: {
             VStack(spacing: 4) {
@@ -222,10 +222,15 @@ struct IOSCalendarPage: View {
     }
     private func weekStrip(_ all: [OccurrenceItem]) -> some View {
         let start = weekStart(of: selected)
+        // 一次遍历按天分好这一周，不再每天各把全部待办过滤一遍（原来 7 次）。
+        let index = IOSCalendarAggregate.index(all, from: start, to: start.adding(days: 6))
         return HStack(spacing: 0) {
             Button { selected = selected.adding(days: -7) } label: { Image(systemName: "chevron.left").foregroundStyle(Theme.subtext) }
                 .accessibilityLabel("上一周")
-            ForEach(0..<7, id: \.self) { dayCell(start.adding(days: $0), all, showWeekday: true) }
+            ForEach(0..<7, id: \.self) { offset in
+                let day = start.adding(days: offset)
+                dayCell(day, index[day] ?? [], showWeekday: true)
+            }
             Button { selected = selected.adding(days: 7) } label: { Image(systemName: "chevron.right").foregroundStyle(Theme.subtext) }
                 .accessibilityLabel("下一周")
         }

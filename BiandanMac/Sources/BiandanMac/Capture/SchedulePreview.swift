@@ -199,7 +199,7 @@ enum ScheduleCaptureFlow {
         controller.state.lines = []
         controller.state.usage = nil
         model.refreshAIKeyStatus()
-        controller.state.listID = model.snapshot.lists.first?.id3 ?? TodoList.defaultID
+        controller.state.listID = model.snapshot.defaultTaskListID
         controller.state.loading = true
         FloatingBallController.shared.setBusy(true)
         controller.present(model: model, anchor: anchor)
@@ -299,7 +299,7 @@ final class SchedulePreviewState {
     var decision: DecisionRecord?
     var error: String?
     var needsScreenPermission = false
-    var listID = TodoList.defaultID
+    var listID = TodoList.preferredPendingID
     var loading = false
     var saving = false
     var result: String?

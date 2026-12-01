@@ -7,15 +7,35 @@ struct SummaryProgressRing: View {
     var size: CGFloat = 52
     var lineWidth: CGFloat = 6
 
+    /// 液面晃动强度（数值变化时拉高，再用弹簧衰减到 0）。
+    @State private var slosh: Double = 0
+    @State private var sloshDirection: Double = 1
+    /// 刚变化后的几秒里波浪在动。
+    @State private var waving = false
+    @State private var waveGeneration = 0
+    @State private var hovering = false
+    /// 每次全部完成加一，重新播放一次光环。
+    @State private var ripple = 0
+
     var body: some View {
         let ratio = progress.ratio
+        let liquid = MotionSettings.shared.liquidRingActive && progress.total > 0
         let tip = ProgressPalette.color(at: ratio)
         let gradient = AngularGradient(gradient: ProgressPalette.gradient, center: .center,
                                        startAngle: .degrees(-90), endAngle: .degrees(270))
         ZStack {
-            Circle()
-                .fill(tip.opacity(progress.total > 0 ? 0.10 : 0))
-                .padding(lineWidth)
+            if liquid {
+                Circle()
+                    .fill(tip.opacity(0.05))
+                    .padding(lineWidth)
+                LiquidFill(ratio: ratio, color: tip, waving: waving || hovering,
+                           slosh: slosh, direction: sloshDirection)
+                    .padding(lineWidth + 1)
+            } else {
+                Circle()
+                    .fill(tip.opacity(progress.total > 0 ? 0.10 : 0))
+                    .padding(lineWidth)
+            }
             Circle()
                 .stroke(Theme.line, lineWidth: lineWidth)
             if ratio >= 1 {
@@ -38,8 +58,40 @@ struct SummaryProgressRing: View {
                 .foregroundStyle(Theme.text)
         }
         .frame(width: size, height: size)
-        .animation(.easeInOut(duration: 0.35), value: ratio)
+        .motionAnimation(.easeInOut(0.35), value: ratio)
+        .overlay {
+            if ripple > 0 {
+                RingRipple(color: ProgressPalette.color(at: 1), lineWidth: lineWidth)
+                    .id(ripple)
+            }
+        }
+        .onHover { hovering = $0 }
+        .onChange(of: RingSample(done: progress.done, total: progress.total, label: label)) { old, new in
+            react(from: old, to: new)
+        }
         .help("\(label)：已完成 \(progress.done) / \(progress.total)")
+    }
+
+    /// 完成率变了：液面晃一下、波浪动几秒；正好全部完成时冒一圈光环。
+    private func react(from old: RingSample, to new: RingSample) {
+        let motion = MotionSettings.shared
+        guard let reaction = LiquidRingReaction.make(from: old, to: new, level: motion.effectiveLevel,
+                                                     enabled: motion.liquidRing) else { return }
+        withoutMotion {
+            slosh = abs(reaction.slosh)
+            sloshDirection = reaction.slosh >= 0 ? 1 : -1
+        }
+        if reaction.ripple { ripple += 1 }
+        waveGeneration += 1
+        let generation = waveGeneration
+        waving = true
+        Task { @MainActor in
+            // 等晃动的起始状态先画出来，再用弹簧衰减（Q弹会来回摆一两下）。
+            try? await Task.sleep(for: .milliseconds(16))
+            withMotion(.bouncy) { slosh = 0 }
+            try? await Task.sleep(for: .seconds(2.5))
+            if generation == waveGeneration { waving = false }
+        }
     }
 }
 

@@ -73,7 +73,7 @@ struct ThemedSheet<Content: View, Footer: View>: View {
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(headerFill)
-            .animation(.easeInOut(duration: 0.2), value: tag)
+            .motionAnimation(.easeInOut(0.2), value: tag)
 
             Rectangle().fill(Theme.line).frame(height: 1)
 

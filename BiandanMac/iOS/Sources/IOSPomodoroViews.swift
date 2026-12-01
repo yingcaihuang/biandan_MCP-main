@@ -4,6 +4,8 @@ import SwiftUI
 struct IOSPomodoroChip: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// 顶栏在每一页都有一个：页面保留在后台时不刷新，切回来马上刷到当前时间。
+    @Environment(\.pageVisible) private var pageVisible
     /// 顶栏可用宽度（未知时按完整样式）。
     var availableWidth: CGFloat = .infinity
     @State private var showPanel = false
@@ -12,7 +14,8 @@ struct IOSPomodoroChip: View {
         if let session = model.pomodoro {
             let style = IOSPomodoroChipStyle.style(availableWidth: availableWidth, dynamicTypeSize: typeSize)
             Button { showPanel = true } label: {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
+                // 每 0.5 秒最多刷新一次（保证每一秒都刷到，不会跳秒）；页面在后台时暂停。
+                TimelineView(.animation(minimumInterval: 0.5, paused: !pageVisible)) { context in
                     content(session, now: context.date, style: style)
                 }
             }
@@ -62,11 +65,11 @@ struct IOSPomodoroRowBadge: View {
     /// 刚被启动时弹一下（减少动态效果时只淡入）。
     var popIn = false
     @State private var showPanel = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pageVisible) private var pageVisible
 
     var body: some View {
         Button { showPanel = true } label: {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            TimelineView(.animation(minimumInterval: 0.5, paused: !pageVisible)) { context in
                 let color = PomodoroPalette.color(session, at: context.date)
                 HStack(spacing: 4) {
                     PomodoroDial(session: session, now: context.date, size: size, lineWidth: 2.5)
@@ -84,8 +87,8 @@ struct IOSPomodoroRowBadge: View {
             }
         }
         .buttonStyle(.plain)
-        .scaleEffect(popIn && !reduceMotion ? 1.15 : 1)
-        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.5), value: popIn)
+        .scaleEffect(popIn && MotionSettings.shared.allowsDecorative ? 1.15 : 1)
+        .motionAnimation(.spring(response: 0.35, damping: 0.5), value: popIn)
         .accessibilityLabel("番茄钟专注中")
         .accessibilityValue(IOSPomodoroState(session: session, now: Date()).accessibilityValue)
         .accessibilityHint("点按管理")
@@ -99,7 +102,8 @@ extension View {
         popover(isPresented: isPresented) {
             IOSPomodoroControlPanel(isPresented: isPresented)
                 .presentationCompactAdaptation(.sheet)
-                .presentationDetents([.height(440), .large])
+                // 显示小猫时面板高一点（小猫 60pt + 间距），暂停 / 结束按钮不会被挤到下面。
+                .presentationDetents([.height(MotionSettings.shared.pixelCatActive ? 520 : 440), .large])
                 .presentationDragIndicator(.visible)
         }
     }
@@ -138,6 +142,10 @@ struct IOSPomodoroControlPanel: View {
                             }
                         }
                         linkedRow(session)
+                        // 和「番茄钟」页、Mac 番茄钟面板是同一只小猫（设置 → 动画 →「番茄钟像素小猫」）。
+                        if MotionSettings.shared.pixelCatActive {
+                            PomodoroCatStrip(session: session)
+                        }
                         IOSPomodoroDialBlock(session: session, now: context.date)
                         VStack(spacing: 10) {
                             IOSPomodoroPrimaryButton(title: actions.toggleTitle,

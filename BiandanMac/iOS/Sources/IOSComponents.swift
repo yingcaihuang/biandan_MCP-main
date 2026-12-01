@@ -102,7 +102,6 @@ struct IOSTodoCard: View {
     var wideFocus = false
     var onToggle: () -> Void = {}
     @Environment(\.iosToast) private var toast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var done: Bool { item.status != .pending }
     /// 本卡片正在显示的锚定提示。
@@ -115,15 +114,9 @@ struct IOSTodoCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
-                Button(action: onToggle) {
-                    ZStack {
-                        Circle().strokeBorder(color, lineWidth: 2)
-                        if done { Circle().fill(color).padding(4) }
-                    }
-                    .frame(width: 24, height: 24)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(done ? "恢复为待办" : "标记完成")
+                // 按下回弹、完成时的庆祝效果都在 IOSCompletionCircle 里。
+                IOSCompletionCircle(item: item, tint: color, size: 24, style: .ring(lineWidth: 2, inset: 4),
+                                    onToggle: onToggle)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(item.task.taskTitle)
@@ -167,18 +160,18 @@ struct IOSTodoCard: View {
             if cardToast != nil {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(IOSColors.selectedOrange, lineWidth: 1.5)
-                    .transition(.opacity)
+                    .motionTransition(.opacity)
                     .allowsHitTesting(false)
             }
         }
         .overlay(alignment: .bottom) {
             if let cardToast {
                 IOSCardToastBubble(message: cardToast)
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .motionTransition(.move(edge: .bottom).combined(with: .opacity))
                     .allowsHitTesting(false)
             }
         }
-        .animation(.easeOut(duration: 0.25), value: cardToast)
+        .motionAnimation(.easeOut(0.25), value: cardToast)
         .onAppear { toast?.cardAppeared(item.id) }
         .onDisappear { toast?.cardDisappeared(item.id) }
         .accessibilityElement(children: .contain)

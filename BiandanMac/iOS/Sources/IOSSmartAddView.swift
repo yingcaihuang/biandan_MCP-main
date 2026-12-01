@@ -64,7 +64,7 @@ struct IOSSmartAddView: View {
             Spacer()
             if stage == .result {
                 Button("重新输入") {
-                    withAnimation(.snappy) { stage = .input }
+                    withMotion(.gentle) { stage = .input }
                 }
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(IOSColors.selectedOrange)
@@ -166,7 +166,7 @@ struct IOSSmartAddView: View {
                         candidates = [single]
                         result = IOSSmartAddResult(candidates: [single], sourceTitle: "单条待办", note: nil, usageText: nil)
                         self.failure = nil
-                        withAnimation(.snappy) { stage = .result }
+                        withMotion(.gentle) { stage = .result }
                     }
                     .font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.accent)
                 }
@@ -183,7 +183,7 @@ struct IOSSmartAddView: View {
         guard canRecognize else { return }
         focused = false
         failure = nil
-        withAnimation(.snappy) { stage = .loading }
+        withMotion(.gentle) { stage = .loading }
         let outcome = await IOSSmartAddEngine.run(
             input: .text(text), today: model.today, weekStart: model.weekStart,
             lists: model.snapshot.lists.map { (id: $0.id3, name: $0.displayName) },
@@ -191,7 +191,7 @@ struct IOSSmartAddView: View {
             allowNewCategory: model.autoCreateCaptureCategory)
         result = outcome
         candidates = outcome.candidates
-        withAnimation(.snappy) { stage = outcome.candidates.isEmpty ? .input : .result }
+        withMotion(.gentle) { stage = outcome.candidates.isEmpty ? .input : .result }
         if outcome.candidates.isEmpty {
             failure = (outcome.note.map { $0 + "。" } ?? "") + "没有识别出日程。可以改写文字再试，或把这段文字作为一条待办添加。"
         }
@@ -255,22 +255,29 @@ private struct IOSCandidateCard: View {
     let lists: [TodoList]
     let today: LocalDate
     let allowNew: Bool
-    private var categoryTag: String {
+    @State private var showQuadrant = false
+    @State private var showCategory = false
+    @State private var showDate = false
+    /// 建议新建的分类，做成临时的 TodoList 放进色点胶囊里（id3 为「n:名称」，和已有分类的数字 id 不会撞）。
+    private var newLists: [TodoList] {
+        newOptions.map { TodoList(id3: "n:" + $0.name, name: "新建「\($0.name)」", color: $0.colorIndex) }
+    }
+    /// 胶囊里选中的 id：已有分类用它的 id3，新建的用「n:名称」。
+    private var categorySelection: String {
         switch candidate.category {
-        case .existing(let id): return "e:" + id
+        case .existing(let id): return id
         case .new(let name, _): return "n:" + name
         }
     }
-    private var categoryBinding: Binding<String> {
-        Binding(get: { categoryTag }, set: { tag in
-            candidate.categoryReason = nil
-            if tag.hasPrefix("e:") {
-                candidate.category = .existing(String(tag.dropFirst(2)))
-            } else {
-                let name = String(tag.dropFirst(2))
-                candidate.category = .new(name: name, colorIndex: ScheduleCategorizer.colorIndex(for: name))
-            }
-        })
+    private func pickCategory(_ id: String) {
+        candidate.categoryReason = nil
+        if id.hasPrefix("n:") {
+            let name = String(id.dropFirst(2))
+            candidate.category = .new(name: name, colorIndex: ScheduleCategorizer.colorIndex(for: name))
+        } else {
+            candidate.category = .existing(id)
+        }
+        showCategory = false
     }
     private var newOptions: [(name: String, colorIndex: Int)] {
         var options: [(name: String, colorIndex: Int)] = []
@@ -301,21 +308,32 @@ private struct IOSCandidateCard: View {
                 Spacer(minLength: 0)
             }
             HStack(spacing: 8) {
-                Menu {
-                    Picker("四象限", selection: Binding(get: { candidate.quadrant },
-                                                      set: { candidate.quadrant = $0; candidate.quadrantReason = nil })) {
-                        ForEach(Quadrant.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                } label: {
+                // 四象限、分类和待办行、添加待办同一套粒子选择器：先选，再点「设为「X」」。
+                Button { showQuadrant = true } label: {
                     IOSChip(icon: "square.grid.2x2", title: candidate.quadrant.title, tint: candidate.quadrant.tint)
                 }
-                Menu {
-                    Picker("分类", selection: categoryBinding) {
-                        ForEach(lists) { Text($0.displayName).tag("e:" + $0.id3) }
-                        ForEach(newOptions, id: \.name) { Text("新建「\($0.name)」").tag("n:" + $0.name) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("四象限：\(candidate.quadrant.title)")
+                .popover(isPresented: $showQuadrant) {
+                    IOSPickerPopover(title: "四象限", width: 300) {
+                        IOSQuadrantChooser(current: candidate.quadrant, padHeight: 160, verb: "设为") { picked in
+                            candidate.quadrant = picked
+                            candidate.quadrantReason = nil
+                            showQuadrant = false
+                        }
                     }
-                } label: {
+                }
+                Button { showCategory = true } label: {
                     IOSChip(icon: "folder.fill", title: categoryTitle, tint: categoryTint)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("分类：\(categoryTitle)")
+                .popover(isPresented: $showCategory) {
+                    IOSPickerPopover(title: "分类", width: 320) {
+                        IOSListChooser(current: categorySelection, verb: "设为", extraLists: newLists) { id in
+                            pickCategory(id)
+                        }
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -349,19 +367,30 @@ private struct IOSCandidateCard: View {
         if case .existing(let id) = candidate.category { return lists.first { $0.id3 == id }?.swatch ?? .secondary }
         return IOSColors.selectedOrange
     }
-    @ViewBuilder private var dateControl: some View {
-        if candidate.date != nil {
-            DatePicker("日期", selection: IOSFormTime.binding(dateBinding, fallback: today), displayedComponents: .date)
-                .labelsHidden()
-            Button { clearDate() } label: {
-                Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.subtext)
-            }
-            .accessibilityLabel("清除日期")
-        } else {
-            Button { candidate.date = today; candidate.review(today: today) } label: {
-                IOSChip(icon: "calendar", title: "设置日期")
+    /// 日期：点胶囊弹出和待办行改期同一个粒子滑杆（今天 / 明天 / 下周一，「选日期…」「无日期」），点「设为 X」。
+    private var dateControl: some View {
+        Button { showDate = true } label: {
+            IOSChip(icon: "calendar", title: candidate.date.map { IOSDateFormat.menuTitle($0, today: today) } ?? "设置日期",
+                    active: candidate.date != nil)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(candidate.date == nil ? "设置日期" : "日期：\(IOSDateFormat.menuTitle(candidate.date, today: today))")
+        .popover(isPresented: $showDate) {
+            IOSPickerPopover(title: "日期", width: 320) {
+                IOSRescheduleSlider(
+                    options: IOSQuickActionRules.dateOptions(current: candidate.date, today: today),
+                    canClear: candidate.date != nil,
+                    onPick: { pickDate($0.date) },
+                    onClear: { clearDate(); showDate = false },
+                    onCustom: { pickDate($0) },
+                    customStart: candidate.date ?? today,
+                    verb: "设为")
             }
         }
+    }
+    private func pickDate(_ day: LocalDate) {
+        dateBinding.wrappedValue = day
+        showDate = false
     }
     @ViewBuilder private var timeControl: some View {
         if let start = candidate.start {

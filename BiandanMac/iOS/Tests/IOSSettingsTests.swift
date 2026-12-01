@@ -14,7 +14,7 @@ final class IOSSettingsTests: XCTestCase {
         let rows = IOSSettingsCatalog.allRows
         XCTAssertEqual(Set(rows.map(\.capability)).count, rows.count)
         XCTAssertEqual(Set(rows.map(\.capability)), Set(IOSSettingsCapability.allCases))
-        XCTAssertEqual(IOSSettingsCatalog.groups.map(\.title), ["智能体", "数据与同步", "外观与显示", "关于"])
+        XCTAssertEqual(IOSSettingsCatalog.groups.map(\.title), ["智能体", "数据与同步", "外观与显示", "动画", "关于"])
     }
 
     func testDestructiveRows() {
@@ -29,5 +29,14 @@ extension IOSSettingsTests {
         XCTAssertEqual(data.first, .cloudSync)
         XCTAssertEqual(data[1], .importSources)
         XCTAssertEqual(IOSSettingsCatalog.allRows.first { $0.capability == .importSources }?.title, "导入日程")
+    }
+}
+
+extension IOSSettingsTests {
+    /// 「动画」分组和 Mac 设置 → 高级 → 动画 是同一份设置，六行按固定顺序排列。
+    func testMotionGroup() {
+        let motion = IOSSettingsCatalog.groups.first { $0.id == "motion" }!.rows.map(\.capability)
+        XCTAssertEqual(motion, [.motionLevel, .motionCardSpring, .motionCelebrate, .motionLiquidRing, .motionPixelCat, .pomodoroStyle])
+        XCTAssertTrue(IOSSettingsCatalog.allRows.filter { motion.contains($0.capability) }.allSatisfy { !$0.destructive })
     }
 }

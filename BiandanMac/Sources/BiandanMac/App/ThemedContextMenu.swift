@@ -145,13 +145,16 @@ struct ThemedMenuPanel<Content: View>: View {
     let title: String?
     let subtitle: String?
     let tint: Color
+    /// 面板宽度。一般 270；任务卡片的右键面板里有粒子选择器，用 330。
+    let width: CGFloat
     let content: Content
 
-    init(title: String? = nil, subtitle: String? = nil, tint: Color = Theme.accent,
+    init(title: String? = nil, subtitle: String? = nil, tint: Color = Theme.accent, width: CGFloat = 270,
          @ViewBuilder content: () -> Content) {
         self.title = title
         self.subtitle = subtitle
         self.tint = tint
+        self.width = width
         self.content = content()
     }
 
@@ -182,7 +185,7 @@ struct ThemedMenuPanel<Content: View>: View {
             content
         }
         .padding(10)
-        .frame(width: 270)
+        .frame(width: width)
         .popoverBackground(Theme.panel)
     }
 }
@@ -216,89 +219,6 @@ struct ThemedMenuCaption: View {
             .foregroundStyle(Theme.subtext)
             .padding(.leading, 2)
             .padding(.top, 2)
-    }
-}
-
-/// 带颜色圆点的选择行（待办单）。
-struct ThemedMenuListRow: View {
-    let color: Color
-    let title: String
-    let selected: Bool
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Circle().fill(color).frame(width: 10, height: 10).frame(width: 26)
-                Text(title)
-                    .font(.system(size: 13, weight: selected ? .bold : .medium))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                Spacer(minLength: 6)
-                if selected {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Theme.accent)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(selected ? Theme.accent.opacity(0.14) : (hovering ? Theme.accent.opacity(0.10) : Color.clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // 只屏蔽点击，不用 .disabled（会把选中项调淡）。
-        .allowsHitTesting(!selected)
-        .onHover { hovering = $0 }
-    }
-}
-
-/// 2×2 象限色块（右键「移到象限」）。当前象限打勾、不可点。
-struct QuadrantMiniGrid: View {
-    let current: Quadrant?
-    let onPick: (Quadrant) -> Void
-
-    var body: some View {
-        Grid(horizontalSpacing: 6, verticalSpacing: 6) {
-            GridRow {
-                chip(.importantUrgent)
-                chip(.importantNotUrgent)
-            }
-            GridRow {
-                chip(.notImportantUrgent)
-                chip(.neither)
-            }
-        }
-    }
-
-    private func chip(_ quadrant: Quadrant) -> some View {
-        let on = quadrant == current
-        return Button {
-            onPick(quadrant)
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(quadrant.tint)
-                Text(quadrant.title)
-                    .font(.system(size: 11.5, weight: .bold))
-                    .foregroundStyle(quadrant.titleColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(quadrant.fill))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(quadrant.tint.opacity(on ? 1 : 0.4), lineWidth: on ? 2 : 1))
-            .shadow(color: quadrant.tint.opacity(on ? 0.25 : 0), radius: 3, y: 1)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .allowsHitTesting(!on)
     }
 }
 
@@ -368,15 +288,40 @@ struct ThemedMenuIconButton: View {
     }
 }
 
-private struct DateChoice: Identifiable {
-    let id: String
-    let day: LocalDate
+/// 任务右键面板中间的分段（纯数据，便于测试）。一次只显示一个区，和 iPhone「更多」面板一致。
+enum ContextMenuTab: String, CaseIterable, Identifiable {
+    case reschedule, quadrant, list
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .reschedule: return "改期"
+        case .quadrant: return "象限"
+        case .list: return "分类"
+        }
+    }
+
+    static let storageKey = "biandan.contextMenuTab"
+
+    /// 已完成、已放弃的任务不能改期，没有「改期」这一段。
+    static func available(pending: Bool) -> [ContextMenuTab] {
+        pending ? allCases : [.quadrant, .list]
+    }
+
+    /// 上次停在哪个区就打开哪个；那个区这次不可用时回到第一个。
+    static func resolve(_ raw: String, available: [ContextMenuTab]) -> ContextMenuTab {
+        if let tab = ContextMenuTab(rawValue: raw), available.contains(tab) { return tab }
+        return available.first ?? .quadrant
+    }
 }
 
 struct OccurrenceContextMenu: View {
     @Environment(AppModel.self) private var model
     let item: OccurrenceItem
     let close: () -> Void
+    /// 记住上次停在哪个区。
+    @AppStorage(ContextMenuTab.storageKey) private var tabRaw = ContextMenuTab.reschedule.rawValue
 
     private func run(_ action: @escaping @MainActor () async -> Void) {
         close()
@@ -390,34 +335,30 @@ struct OccurrenceContextMenu: View {
         return day.adding(days: offset == 0 ? 7 : offset)
     }
 
-    /// 快捷改期：保留原来的持续天数和时刻。重复任务只改这一次（脱离系列）。
-    private func moveDate(to day: LocalDate) {
-        var span = 0
-        if !item.task.undated, let start = item.occurrence.startDate, let end = item.occurrence.endDate {
-            span = max(start.days(to: end), 0)
-        }
-        let end = day.adding(days: span)
-        let target = item
-        run { await model.reschedule(target, start: day, end: end, startTime: nil, endTime: nil) }
-    }
-
     var body: some View {
         let task = item.task
         let subtitle = item.scheduleText(today: model.today) + (task.isRepeating ? " · " + RuleSummary.describe(task) : "")
+        let tabs = ContextMenuTab.available(pending: item.status == .pending)
+        let tab = ContextMenuTab.resolve(tabRaw, available: tabs)
+        // 以前改期、象限、分类从上往下平铺，面板很长；现在中间用分段，一次只显示一个区，
+        // 内容和卡片快捷操作同一套粒子选择器（先选，再点确认）。
         ThemedMenuPanel(title: task.taskTitle.isEmpty ? "（无标题）" : task.taskTitle, subtitle: subtitle,
-                        tint: task.quadrant.tint) {
+                        tint: task.quadrant.tint, width: 330) {
             statusGroup
-            if item.status == .pending {
-                rescheduleSection
+            ThemedSegmented(selection: Binding(get: { tab }, set: { tabRaw = $0.rawValue }),
+                            options: tabs.map { ThemeOption(value: $0, title: $0.title) })
+            Group {
+                switch tab {
+                case .reschedule: rescheduleSection
+                case .quadrant: quadrantSection
+                case .list: listSection
+                }
             }
-            ThemedMenuCaption("移到象限")
-            QuadrantMiniGrid(current: task.quadrant) { quadrant in
-                let id = item.id
-                run { await model.moveToQuadrant(occurrenceID: id, quadrant) }
-            }
-            listSection
+            .id(tab)
+            .motionTransition(.opacity)
             toolbar
         }
+        .motionAnimation(.easeOut(0.15), value: tab)
     }
 
     // MARK: 状态
@@ -455,67 +396,46 @@ struct OccurrenceContextMenu: View {
         }
     }
 
-    // MARK: 快捷改期
+    // MARK: 改期
 
+    /// 粒子滑杆在今天 / 明天 / 下周一之间选，再点「改到 X」。保留原来的持续天数和时刻；重复任务只改这一次（脱离系列）。
     private var rescheduleSection: some View {
         let task = item.task
         let today = model.today
         let current: LocalDate? = task.undated ? nil : item.occurrence.startDate
-        let all = [DateChoice(id: "今天", day: today),
-                   DateChoice(id: "明天", day: today.adding(days: 1)),
-                   DateChoice(id: "下周一", day: Self.nextMonday(after: today))]
-        let choices = all.filter { $0.day != current }
-        let canClear = !task.isRepeating && !task.undated
+        let target = item
         let taskID = task.id1
-        return VStack(alignment: .leading, spacing: 6) {
-            ThemedMenuCaption(task.isRepeating ? "改期（只改这一次）" : "改期")
-            HStack(spacing: 6) {
-                ForEach(choices) { choice in
-                    ThemedMenuChip(title: choice.id, tint: Theme.accent) {
-                        moveDate(to: choice.day)
-                    }
-                }
-                if canClear {
-                    ThemedMenuChip(title: "无日期", tint: Theme.subtext) {
-                        run { await model.clearSchedule(taskID) }
-                    }
-                }
-            }
+        return CardReschedulePanel(
+            choices: QuickRescheduleChoice.make(today: today, nextMonday: Self.nextMonday(after: today), current: current),
+            caption: task.isRepeating ? "只改这一次" : nil,
+            canClear: !task.isRepeating && !task.undated,
+            onPick: { day in run { await model.rescheduleKeepingSpan(target, to: day) } },
+            onClear: { run { await model.clearSchedule(taskID) } },
+            framed: false)
+    }
+
+    // MARK: 象限
+
+    /// 2×2 粒子面板，再点「移到「X」」。
+    private var quadrantSection: some View {
+        let id = item.id
+        return CardQuadrantPanel(current: item.task.quadrant, showsCaption: false, framed: false) { quadrant in
+            run { await model.moveToQuadrant(occurrenceID: id, quadrant) }
         }
     }
 
-    // MARK: 待办单
+    // MARK: 分类
 
+    /// 色点星云胶囊，再点「移到「X」」；「＋ 新建」先收起面板再打开新建分类。
     private var listSection: some View {
-        let lists = model.snapshot.lists
-        let current = item.task.id3
-        return VStack(alignment: .leading, spacing: 8) {
-            ThemedMenuCaption("移到分类")
-            ThemedMenuGroup {
-                if lists.count > 5 {
-                    ScrollView { listRows(lists, current: current) }
-                        .frame(height: 170)
-                } else {
-                    listRows(lists, current: current)
-                }
-                ThemedMenuSeparator()
-                ThemedMenuRow(icon: "plus", title: "新建分类…", tint: Theme.accent) {
-                    close()
-                    afterMenuCloses { model.listEditor = ListEditorRequest(list: nil) }
-                }
-            }
-        }
-    }
-
-    private func listRows(_ lists: [TodoList], current: String) -> some View {
         let taskID = item.task.id1
-        return VStack(spacing: 0) {
-            ForEach(lists) { list in
-                ThemedMenuListRow(color: list.swatch, title: list.displayName, selected: list.id3 == current) {
-                    run { await model.moveTask(taskID, to: list.id3) }
-                }
-            }
-        }
+        return CardListPanel(lists: model.snapshot.choiceLists, current: item.task.id3, counts: model.counts.perList,
+                             onPick: { id in run { await model.moveTask(taskID, to: id) } },
+                             onNew: {
+                                 close()
+                                 afterMenuCloses { model.listEditor = ListEditorRequest(list: nil) }
+                             },
+                             showsCaption: false, framed: false)
     }
 
     // MARK: 底部图标栏
@@ -562,6 +482,7 @@ struct ListContextMenu: View {
                     afterMenuCloses {
                         var preset = NewTaskPreset()
                         preset.listID = list.id3
+                        preset.listPinned = true
                         preset.date = model.today
                         model.newTaskPreset = preset
                     }

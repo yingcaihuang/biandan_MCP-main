@@ -41,7 +41,7 @@ struct TodaySummaryCard: View {
                                     options: ProgressRange.allCases.map { ThemeOption(value: $0, title: $0.title) })
                         .help("完成率与时间条的统计时间范围")
                     Button {
-                        withAnimation(.easeInOut(duration: 0.15)) { model.showSummaryTimeline.toggle() }
+                        withMotion(.easeInOut(0.15)) { model.showSummaryTimeline.toggle() }
                     } label: {
                         Image(systemName: model.showSummaryTimeline ? "chevron.up" : "chevron.down")
                             .font(.system(size: 11, weight: .bold))

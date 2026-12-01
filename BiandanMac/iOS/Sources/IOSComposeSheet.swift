@@ -22,6 +22,8 @@ struct IOSComposeView: View {
     @State private var locationOpen = false
     @State private var remarkOpen = false
     @State private var moreOpen = false
+    /// 已经写了内容时点「取消」先问一下，免得手滑丢掉。
+    @State private var confirmDiscard = false
     @FocusState private var focused: Bool
 
     init(preset: NewTaskPreset, detent: Binding<PresentationDetent>) {
@@ -39,6 +41,12 @@ struct IOSComposeView: View {
 
     private var expanded: Bool { detent == .large }
     private var canSend: Bool { !draft.trimmedTitle.isEmpty && draft.coordinateError == nil && !sending }
+    /// 写过东西（输入框、备注、子任务）才算有内容；只改了分类、日期这类不问，直接关。
+    private var hasContent: Bool {
+        !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !draft.remark.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !draft.subtasks.isEmpty
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -58,7 +66,11 @@ struct IOSComposeView: View {
         .padding(.top, 8)
         .background(Theme.background.ignoresSafeArea())
         .iosOperationAlert()
-        .onAppear { if IOSLaunchSheet.current == nil { focused = true } }
+        .onAppear {
+            // 默认分类是待建的「工作」、而「工作」其实已经有了：换成真实 ID，选择器里才对得上。
+            draft.listID = model.snapshot.resolvedListID(draft.listID)
+            if IOSLaunchSheet.current == nil { focused = true }
+        }
     }
 
     // MARK: 顶栏
@@ -66,7 +78,7 @@ struct IOSComposeView: View {
     private var header: some View {
         HStack {
             Button {
-                withAnimation(.snappy) { detent = expanded ? .medium : .large }
+                withMotion(.gentle) { detent = expanded ? .medium : .large }
             } label: {
                 Label(expanded ? "收起" : "展开",
                       systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
@@ -74,21 +86,47 @@ struct IOSComposeView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Text("添加待办").font(.system(size: 17, weight: .semibold))
-            Spacer()
-            Button(action: send) {
-                Image(systemName: sending ? "ellipsis" : "arrow.up")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(canSend ? IOSColors.selectedOrange : Color.gray.opacity(0.4), in: Circle())
+            HStack(spacing: 10) {
+                // 取消：和智能添加右上角的关闭按钮同一个样子（浅灰圆底 ×），放在发送箭头左边。
+                Button(action: cancel) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Theme.subtext)
+                        .frame(width: 36, height: 36)
+                        .background(Color.primary.opacity(0.06), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(sending)
+                .accessibilityLabel("取消")
+                Button(action: send) {
+                    Image(systemName: sending ? "ellipsis" : "arrow.up")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(canSend ? IOSColors.selectedOrange : Color.gray.opacity(0.4), in: Circle())
+                }
+                .disabled(!canSend)
+                .accessibilityLabel("发送")
             }
-            .disabled(!canSend)
-            .accessibilityLabel("发送")
+        }
+        // 标题叠在中间：右边两个按钮比左边宽，用 Spacer 夹着会偏左。
+        .overlay {
+            Text("添加待办").font(.system(size: 17, weight: .semibold)).allowsHitTesting(false)
         }
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .padding(.bottom, 8)
+        .alert("放弃这条待办？", isPresented: $confirmDiscard) {
+            Button("放弃", role: .destructive) { dismiss() }
+            Button("继续编辑", role: .cancel) {}
+        } message: {
+            Text("写的内容不会保存。")
+        }
+    }
+
+    private func cancel() {
+        if hasContent { confirmDiscard = true } else { dismiss() }
     }
 
     // MARK: 地点识别
@@ -152,7 +190,8 @@ struct IOSComposeView: View {
             .buttonStyle(.plain)
             .popover(isPresented: $showList) {
                 IOSListPopover(lists: model.snapshot.lists,
-                               selection: Binding(get: { draft.listID }, set: { draft.listID = $0; touched.insert(.list) })) {
+                               selection: Binding(get: { draft.listID }, set: { draft.listID = $0; touched.insert(.list) }),
+                               forNewTask: true) {
                     showList = false
                 }
             }
@@ -162,7 +201,9 @@ struct IOSComposeView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("四象限：\(draft.quadrant.title)")
             .popover(isPresented: $showQuadrant) {
-                IOSQuadrantPopover(quadrant: Binding(get: { draft.quadrant }, set: { draft.quadrant = $0; touched.insert(.quadrant) }))
+                IOSQuadrantPopover(quadrant: Binding(get: { draft.quadrant }, set: { draft.quadrant = $0; touched.insert(.quadrant) })) {
+                    showQuadrant = false
+                }
             }
             Button { draft.collected.toggle() } label: {
                 IOSChip(icon: draft.collected ? "star.fill" : "star", active: draft.collected)

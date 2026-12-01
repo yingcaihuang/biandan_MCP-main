@@ -292,7 +292,7 @@ struct SchedulePreviewView: View {
         let chevron = expanded ? "chevron.down" : "chevron.right"
         return VStack(alignment: .leading, spacing: 6) {
             Button {
-                withAnimation(.easeOut(duration: 0.15)) { showText.toggle() }
+                withMotion(.easeOut(0.15)) { showText.toggle() }
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: chevron).font(.system(size: 9, weight: .bold))
@@ -498,7 +498,7 @@ struct ScheduleCandidateRow: View {
         }
         .clipShape(shape)
         .overlay(shape.stroke(border))
-        .animation(.easeOut(duration: 0.15), value: candidate.quadrant)
+        .motionAnimation(.easeOut(0.15), value: candidate.quadrant)
     }
 
     // MARK: 第一行
@@ -556,17 +556,13 @@ struct ScheduleCandidateRow: View {
         .buttonStyle(.plain)
         .help("选择四象限")
         .popover(isPresented: $pickQuadrant, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 8) {
-                ThemedMenuCaption("四象限")
-                QuadrantMiniGrid(current: quadrant) { picked in
-                    if picked != candidate.quadrant { candidate.quadrantReason = nil }
-                    candidate.quadrant = picked
-                    pickQuadrant = false
-                }
+            // 和任务卡片的快捷操作、右键面板同一个 2×2 粒子面板：先选，再点「设为「X」」。
+            // 改的是还没添加的候选，不写云端；手动改过象限后，AI 给的理由不再显示。
+            CardQuadrantPanel(current: quadrant, verb: "设为") { picked in
+                if picked != candidate.quadrant { candidate.quadrantReason = nil }
+                candidate.quadrant = picked
+                pickQuadrant = false
             }
-            .padding(12)
-            .frame(width: 270, alignment: .leading)
-            .popoverBackground(Theme.panel)
         }
     }
 

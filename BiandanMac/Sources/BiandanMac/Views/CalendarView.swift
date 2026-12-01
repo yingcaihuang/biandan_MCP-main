@@ -211,7 +211,8 @@ struct CalendarDayCell: View {
                         ScrollView {
                             VStack(spacing: 6) {
                                 ForEach(items) { item in
-                                    OccurrenceCard(item: item)
+                                    // 日历里不加选中毛玻璃（只在清单列表和四象限里加）。
+                                    OccurrenceCard(item: item, glassSelection: false)
                                 }
                             }
                         }

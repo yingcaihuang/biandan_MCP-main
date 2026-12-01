@@ -16,8 +16,8 @@ struct OccurrenceItem: Identifiable, Hashable, Sendable {
 }
 
 /// 执行实例查询条件，语义对应 Python `list_occurrences`。
-struct OccurrenceQuery: Sendable {
-    enum Status: String, CaseIterable, Sendable {
+struct OccurrenceQuery: Hashable, Sendable {
+    enum Status: String, CaseIterable, Hashable, Sendable {
         case pending, completed, abandoned, all
     }
 
@@ -136,8 +136,35 @@ struct DataSnapshot: Sendable {
 
     // MARK: 查找
 
+    /// 待建分类（「n:工作」）也能查到：有同名分类返回它，否则返回一个占位分类，界面照常显示名字和颜色。
     func list(_ id3: String) -> TodoList? {
-        lists.first { $0.id3 == id3 }
+        if let found = lists.first(where: { $0.id3 == id3 }) { return found }
+        guard let name = TodoList.pendingName(id3) else { return nil }
+        return lists.first { !$0.isDefault && $0.displayName == name } ?? TodoList.pending(name)
+    }
+
+    /// 新建待办默认放的分类：有「工作」就用它，没有就是待建的「n:工作」。见 Models.swift「新建时的默认分类」。
+    var defaultTaskListID: String {
+        TodoList.defaultTaskListID(in: lists.map { (id: $0.id3, name: $0.displayName) })
+    }
+
+    /// 待建分类已经有同名分类时换成真实 ID（选择器里才能对上选中项）；其余原样返回。
+    func resolvedListID(_ id: String) -> String {
+        guard let name = TodoList.pendingName(id),
+              let found = lists.first(where: { !$0.isDefault && $0.displayName == name }) else { return id }
+        return found.id3
+    }
+
+    /// 选分类时的顺序：「未分类」放最后，免得顺手点到。
+    var choiceLists: [TodoList] {
+        lists.filter { !$0.isDefault } + lists.filter(\.isDefault)
+    }
+
+    /// 新建待办时可选的分类：还没有「工作」时在最前面放一个待建的「工作」。
+    var newTaskChoiceLists: [TodoList] {
+        let preferred = defaultTaskListID
+        guard TodoList.pendingName(preferred) != nil else { return choiceLists }
+        return [TodoList.pending(TodoList.preferredName)] + choiceLists
     }
 
     func occurrences(ofTask id1: String) -> [Occurrence] {

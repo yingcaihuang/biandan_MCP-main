@@ -21,6 +21,7 @@ extension AppModel {
         switch sidebarSelection {
         case .list(let id)?:
             preset.listID = id
+            preset.listPinned = true
             preset.date = today
         case .undated?:
             preset.date = nil
@@ -129,7 +130,7 @@ struct NewTaskSheet: View {
 
             InspectorSection("归类") {
                 ThemedRow("分类", field: "id3") {
-                    ThemedListPicker(selection: $listID, tint: quadrant.tint)
+                    ThemedListPicker(selection: $listID, tint: quadrant.tint, forNewTask: true)
                 }
             }
 

@@ -53,7 +53,7 @@ final class IOSRowPickerTests: XCTestCase {
 
     func testDefaultMinutes() {
         XCTAssertEqual(IOSQuickActionRules.defaultPomodoroMinutes(preferred: 45), 45)
-        XCTAssertEqual(IOSQuickActionRules.defaultPomodoroMinutes(preferred: 33), 25)
+        XCTAssertEqual(IOSQuickActionRules.defaultPomodoroMinutes(preferred: 33), 15)
     }
 
     func testPomodoroPickerStates() throws {
@@ -72,6 +72,45 @@ final class IOSRowPickerTests: XCTestCase {
         paused.pause(at: now)
         XCTAssertEqual(IOSQuickActionRules.pomodoroPickerState(session: paused, target: b, now: now, preferredMinutes: 25),
                        .blocked(title: a.task.taskTitle, remaining: 24 * 60, paused: true))
+    }
+
+    // MARK: 粒子弹层
+
+    func testDefaultRescheduleIndexSkipsCurrent() {
+        let a = IOSRescheduleOption(title: "今天", date: today, subtitle: "", isCurrent: true)
+        let b = IOSRescheduleOption(title: "明天", date: today.adding(days: 1), subtitle: "", isCurrent: false)
+        let c = IOSRescheduleOption(title: "下周一", date: today.adding(days: 3), subtitle: "", isCurrent: false)
+        XCTAssertEqual(IOSQuickActionRules.defaultRescheduleIndex([a, b, c]), 1)
+        XCTAssertEqual(IOSQuickActionRules.defaultRescheduleIndex([b, c]), 0)
+        XCTAssertEqual(IOSQuickActionRules.defaultRescheduleIndex([a]), 0)
+        XCTAssertEqual(IOSQuickActionRules.defaultRescheduleIndex([]), 0)
+    }
+
+
+    // MARK: 「更多」面板分段
+
+    func testQuickPanelTabs() {
+        XCTAssertEqual(IOSQuickPanelTab.available(canPomodoro: true).map(\.title), ["改期", "象限", "分类", "番茄钟"])
+        XCTAssertEqual(IOSQuickPanelTab.available(canPomodoro: false), [.reschedule, .quadrant, .list])
+        let all = IOSQuickPanelTab.available(canPomodoro: true)
+        XCTAssertEqual(IOSQuickPanelTab.resolve("list", available: all), .list)
+        // 上次停在番茄钟，这次不能开番茄钟：回到改期。
+        XCTAssertEqual(IOSQuickPanelTab.resolve("pomodoro", available: IOSQuickPanelTab.available(canPomodoro: false)), .reschedule)
+        XCTAssertEqual(IOSQuickPanelTab.resolve("weird", available: all), .reschedule)
+    }
+
+    // MARK: 添加待办、智能添加的日期
+
+    func testDateOptionsForDraft() {
+        // 草稿没日期：三档都不标当前。
+        let none = IOSQuickActionRules.dateOptions(current: nil, today: today)
+        XCTAssertEqual(none.map(\.title), ["今天", "明天", "下周一"])
+        XCTAssertFalse(none.contains(where: \.isCurrent))
+        XCTAssertEqual(IOSQuickActionRules.defaultRescheduleIndex(none), 0)
+        // 草稿已经是明天：标出明天，默认停在今天。
+        let tomorrow = IOSQuickActionRules.dateOptions(current: today.adding(days: 1), today: today)
+        XCTAssertEqual(tomorrow.map(\.isCurrent), [false, true, false])
+        XCTAssertEqual(tomorrow[1].subtitle, "11月28日 周六")
     }
 }
 #endif

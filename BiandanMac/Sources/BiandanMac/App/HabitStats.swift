@@ -110,6 +110,6 @@ extension AppModel {
         var query = OccurrenceQuery(status: .all)
         query.habit = true
         query.text = searchText
-        return HabitStats.summaries(snapshot.items(query), today: today)
+        return HabitStats.summaries(cachedItems(query), today: today)
     }
 }

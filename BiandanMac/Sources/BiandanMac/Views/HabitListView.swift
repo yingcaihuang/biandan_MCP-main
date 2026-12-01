@@ -17,7 +17,7 @@ struct HabitListView: View {
                     HabitOverview(habits: habits)
                     ForEach(habits) { habit in
                         HabitCard(habit: habit, expanded: expanded.contains(habit.id)) {
-                            withAnimation(.easeInOut(duration: 0.15)) {
+                            withMotion(.easeInOut(0.15)) {
                                 if expanded.contains(habit.id) { expanded.remove(habit.id) } else { expanded.insert(habit.id) }
                             }
                         }

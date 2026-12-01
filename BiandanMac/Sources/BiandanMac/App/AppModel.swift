@@ -246,7 +246,12 @@ final class AppModel {
     var focusDeleteRequest: FocusRecord?
 
     // 数据
-    var snapshot: DataSnapshot = .empty
+    /// 数据一变就清空查询缓存（AppModel+QueryCache.swift）。原地修改（snapshot.editTask 等）也会触发。
+    var snapshot: DataSnapshot = .empty {
+        didSet { queryCache.removeAll(keepingCapacity: true) }
+    }
+    /// 同一份数据下 `snapshot.items(query)` 的结果，见 AppModel+QueryCache.swift。不参与界面刷新。
+    @ObservationIgnored var queryCache: [OccurrenceQuery: [OccurrenceItem]] = [:]
     var today: LocalDate = .today()
 
     // 浏览状态
@@ -535,10 +540,13 @@ final class AppModel {
     }
     /// 番茄钟：进行中的计时，nil 表示没有在计时。
     var pomodoro: PomodoroSession?
+    /// 最近一次番茄钟计满结束的时间，番茄钟小猫用来开心一下（不保存）。
+    var lastPomodoroCompletedAt: Date?
     @ObservationIgnored var pomodoroTicker: Task<Void, Never>?
     var showPomodoro = false
     /// 番茄钟时长（分钟），会记住。
-    var pomodoroMinutes: Int = (UserDefaults.standard.object(forKey: DefaultsKey.pomodoroMinutes) as? Int) ?? 25 {
+    /// 番茄钟时长，默认 15 分钟（没选过的人）；选过就记住。
+    var pomodoroMinutes: Int = (UserDefaults.standard.object(forKey: DefaultsKey.pomodoroMinutes) as? Int) ?? 15 {
         didSet { UserDefaults.standard.set(pomodoroMinutes, forKey: DefaultsKey.pomodoroMinutes) }
     }
     let reminders = ReminderScheduler()
@@ -944,7 +952,7 @@ final class AppModel {
 
     func items(for item: SidebarItem) -> [OccurrenceItem] {
         guard let query = query(for: item) else { return [] }
-        var result = snapshot.items(query)
+        var result = cachedItems(query)
         if item == .undated { result = result.filter { $0.task.undated } }
         // 逾期的只在「逾期」里显示（日历除外），见 OverdueFilter。
         return OverdueFilter.apply(result, for: item, today: today)

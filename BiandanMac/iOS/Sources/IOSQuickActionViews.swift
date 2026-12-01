@@ -173,6 +173,35 @@ struct IOSRowActionBar: View {
 // MARK: - 面板
 
 /// 快捷操作面板：iPhone 为半屏 sheet，iPad 为 popover。
+/// 「更多」面板中间一次只显示一个区，用顶部分段切换（纯数据，便于测试）。
+enum IOSQuickPanelTab: String, CaseIterable, Identifiable {
+    case reschedule, quadrant, list, pomodoro
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .reschedule: return "改期"
+        case .quadrant: return "象限"
+        case .list: return "分类"
+        case .pomodoro: return "番茄钟"
+        }
+    }
+
+    static let storageKey = "biandan.ios.quickPanelTab"
+
+    /// 不能开番茄钟（已完成、没登录）时不显示「番茄钟」。
+    static func available(canPomodoro: Bool) -> [IOSQuickPanelTab] {
+        canPomodoro ? allCases : allCases.filter { $0 != .pomodoro }
+    }
+
+    /// 上次停在哪个区就打开哪个；那个区这次不可用时回到「改期」。
+    static func resolve(_ raw: String, available: [IOSQuickPanelTab]) -> IOSQuickPanelTab {
+        guard let tab = IOSQuickPanelTab(rawValue: raw), available.contains(tab) else { return .reschedule }
+        return tab
+    }
+}
+
 struct IOSQuickActionPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.iosQuickActionRunner) private var makeRunner
@@ -181,29 +210,47 @@ struct IOSQuickActionPanel: View {
     let item: OccurrenceItem
     let dismiss: () -> Void
     @State private var showAddList = false
+    /// 记住上次停在哪个区。
+    @AppStorage(IOSQuickPanelTab.storageKey) private var tabRaw = IOSQuickPanelTab.reschedule.rawValue
 
     private var current: OccurrenceItem { model.snapshot.item(occurrenceID: item.id) ?? item }
 
     var body: some View {
         let item = current
+        let tabs = IOSQuickPanelTab.available(canPomodoro: IOSQuickActionRules.canPomodoro(item) && model.authState == .signedIn)
+        let tab = IOSQuickPanelTab.resolve(tabRaw, available: tabs)
+        // 以前改期、象限、分类、番茄钟四个区从上往下排，面板很长要滚动，滚动又会和滑杆、象限面板的拖动抢手势。
+        // 现在中间一次只显示一个区，顶部分段切换；内容放得下时不滚动（scrollBounceBehavior），手势不冲突。
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header(item)
                 statusRow(item)
-                rescheduleSection(item)
-                quadrantSection(item)
-                listSection(item)
-                if IOSQuickActionRules.canPomodoro(item), model.authState == .signedIn {
-                    pomodoroSection
+                Picker("", selection: Binding(get: { tab }, set: { tabRaw = $0.rawValue })) {
+                    ForEach(tabs) { Text($0.title).tag($0) }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Group {
+                    switch tab {
+                    case .reschedule: rescheduleSection(item)
+                    case .quadrant: quadrantSection(item)
+                    case .list: listSection(item)
+                    case .pomodoro: pomodoroSection
+                    }
+                }
+                .id(tab)
+                .motionTransition(.opacity)
                 bottomRow(item)
             }
             .padding(16)
+            .motionAnimation(.easeOut(0.15), value: tab)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .background(Theme.background.ignoresSafeArea())
         .iosBackground()
         .iosOperationAlert()
-        .presentationDetents([.medium, .large])
+        // 四个区里最高的（番茄钟、改期）也放得下，不用滚动；需要时还能拉到全屏。
+        .presentationDetents([.height(540), .large])
         .presentationCompactAdaptation(.sheet)
         .sheet(isPresented: $showAddList) {
             IOSAddListSheet()
@@ -252,7 +299,7 @@ struct IOSQuickActionPanel: View {
 
     private func rescheduleSection(_ item: OccurrenceItem) -> some View {
         section(IOSQuickActionRules.rescheduleHeader(item)) {
-            IOSRescheduleBlocks(
+            IOSRescheduleSlider(
                 options: IOSQuickActionRules.rescheduleOptions(item, today: model.today),
                 canClear: IOSQuickActionRules.canClearDate(item),
                 onPick: { if let action = IOSQuickActionRules.rescheduleChoice(item, $0) { run(action) } else { dismiss() } },
@@ -262,52 +309,23 @@ struct IOSQuickActionPanel: View {
         }
     }
     private func quadrantSection(_ item: OccurrenceItem) -> some View {
-        section("移到象限") {
-            IOSQuadrantBlocks(current: item.task.quadrant) { quadrant in
+        // 分段已经写了「象限」，这里不再放小标题。
+        Group {
+            IOSQuadrantChooser(current: item.task.quadrant, padHeight: 160) { quadrant in
                 if let action = IOSQuickActionRules.quadrantChoice(item, selecting: quadrant) { run(action) } else { dismiss() }
             }
         }
     }
     private func listSection(_ item: OccurrenceItem) -> some View {
-        section("移到分类") {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
-                ForEach(model.snapshot.lists, id: \.id) { list in
-                    Button { run(.list(list.id)) } label: {
-                        HStack(spacing: 6) {
-                            Circle().fill(list.swatch).frame(width: 10, height: 10)
-                            Text(list.displayName).font(.system(size: 13)).foregroundStyle(Theme.text).lineLimit(1)
-                            Spacer(minLength: 0)
-                            if list.id == item.task.id3 {
-                                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(IOSColors.selectedOrange)
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 40)
-                        .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-                Button { showAddList = true } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus").font(.system(size: 11, weight: .bold))
-                        Text("新建分类…").font(.system(size: 13))
-                    }
-                    .foregroundStyle(IOSColors.selectedOrange)
-                    .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
+        // 和待办行的分类图标同一个色点星云胶囊。
+        IOSListChooser(current: item.task.id3, onNewList: { showAddList = true }) { id in
+            if id == item.task.id3 { dismiss() } else { run(.list(id)) }
         }
     }
 
     private var pomodoroSection: some View {
-        section("番茄钟") {
-            IOSDurationBlocks(defaultMinutes: IOSQuickActionRules.defaultPomodoroMinutes(preferred: model.pomodoroMinutes)) {
-                run(.pomodoro(minutes: $0))
-            }
-        }
+        // 和待办行的番茄钟图标、「番茄钟」页同一个暖色粒子滑杆。
+        IOSPomodoroSliderStart { run(.pomodoro(minutes: $0)) }
     }
     private func bottomRow(_ item: OccurrenceItem) -> some View {
         HStack(spacing: 8) {

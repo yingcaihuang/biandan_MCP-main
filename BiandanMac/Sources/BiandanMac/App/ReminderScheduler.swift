@@ -221,6 +221,10 @@ final class ReminderScheduler {
         case .authorized, .provisional: return .authorized
         case .notDetermined: return .notDetermined
         case .denied: return .denied
+        #if os(iOS)
+        // App Clip 的临时授权，可以正常发通知。
+        case .ephemeral: return .authorized
+        #endif
         @unknown default: return .denied
         }
     }

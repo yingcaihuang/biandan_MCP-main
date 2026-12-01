@@ -27,7 +27,7 @@ extension AppModel {
     func completedItems(for item: SidebarItem) -> [OccurrenceItem] {
         guard let base = query(for: item),
               let query = ListCompletion.query(from: base, item: item, today: today) else { return [] }
-        return snapshot.items(query).sorted {
+        return cachedItems(query).sorted {
             ($0.occurrence.completedAt ?? "") > ($1.occurrence.completedAt ?? "")
         }
     }

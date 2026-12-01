@@ -28,17 +28,19 @@ extension IOSQuickActionRules {
 
     /// 行内改期选择块：今天 / 明天 / 下周一（日期相同只留第一个），当前日期标记高亮而不是被排除。
     static func rescheduleOptions(_ item: OccurrenceItem, today: LocalDate) -> [IOSRescheduleOption] {
-        let current: LocalDate? = item.task.undated ? nil : item.occurrence.startDate
-        var seen = Set<LocalDate>()
-        let all: [(String, LocalDate)] = [
-            ("今天", today),
-            ("明天", today.adding(days: 1)),
-            ("下周一", IOSDateMenu.nextMonday(after: today)),
-        ]
-        return all.compactMap { title, date in
-            guard seen.insert(date).inserted else { return nil }
-            return IOSRescheduleOption(title: title, date: date, subtitle: dateSubtitle(date), isCurrent: date == current)
-        }
+        dateOptions(current: item.task.undated ? nil : item.occurrence.startDate, today: today)
+    }
+
+    /// 今天 / 明天 / 下周一（日期相同只留一个），current 那天标出来。待办行改期、添加待办、智能添加共用。
+    static func dateOptions(current: LocalDate?, today: LocalDate) -> [IOSRescheduleOption] {
+        // 档位规则和 Mac 卡片快捷操作同一份（QuickReschedule.swift），这里只加日期小字。
+        QuickRescheduleChoice.make(today: today, nextMonday: IOSDateMenu.nextMonday(after: today), current: current)
+            .map { IOSRescheduleOption(title: $0.title, date: $0.day, subtitle: dateSubtitle($0.day), isCurrent: $0.isCurrent) }
+    }
+
+    /// 改期滑杆默认停在哪一档：第一个不是当前日期的（改到当前日期没有意义）；都不是就停在第一档。
+    static func defaultRescheduleIndex(_ options: [IOSRescheduleOption]) -> Int {
+        options.firstIndex { !$0.isCurrent } ?? 0
     }
 
     /// 选改期块：选当前日期不动作。
@@ -46,9 +48,9 @@ extension IOSQuickActionRules {
         option.isCurrent ? nil : .reschedule(option.date)
     }
 
-    /// 时长块的默认高亮：上次用的时长在预设里就用它，否则 25。
+    /// 番茄钟默认时长：上次用的时长在预设里就用它，否则 15。
     static func defaultPomodoroMinutes(preferred: Int) -> Int {
-        PomodoroSession.presets.contains(preferred) ? preferred : 25
+        PomodoroSession.presets.contains(preferred) ? preferred : 15
     }
 
     /// 番茄钟选择块状态，由启动守卫的判定映射而来（规则只有一份）。
@@ -117,69 +119,107 @@ private struct IOSBlockBackground: ViewModifier {
     }
 }
 
-/// 改期块：今天 / 明天 / 下周一 / 无日期。
-struct IOSRescheduleBlocks: View {
+/// 改期：粒子滑杆在今天 / 明天 / 下周一之间选（滑块上写着几号，颜色从今天的黄走到之后的蓝），
+/// 再点「改到 X」；下面是「选日期…」「无日期」。任务当前的日期在档位文字下有个小点，选到它时按钮变灰。
+/// 待办行的改期图标、「更多」面板共用。
+struct IOSRescheduleSlider: View {
     let options: [IOSRescheduleOption]
     let canClear: Bool
     let onPick: (IOSRescheduleOption) -> Void
     let onClear: () -> Void
-    /// 自选任意一天：不传则不显示「选日期」块。
+    /// 自选任意一天：不传则不显示「选日期…」。
     var onCustom: ((LocalDate) -> Void)?
     var customStart: LocalDate = .today()
+    /// 确认按钮的动词：已有待办用「改到」，添加待办、智能添加里还没保存的用「设为」。
+    var verb = "改到"
+    @State private var selection: Int
     @State private var showCustom = false
 
+    init(options: [IOSRescheduleOption], canClear: Bool, onPick: @escaping (IOSRescheduleOption) -> Void,
+         onClear: @escaping () -> Void, onCustom: ((LocalDate) -> Void)? = nil, customStart: LocalDate = .today(),
+         verb: String = "改到") {
+        self.options = options
+        self.canClear = canClear
+        self.onPick = onPick
+        self.onClear = onClear
+        self.onCustom = onCustom
+        self.customStart = customStart
+        self.verb = verb
+        _selection = State(initialValue: IOSQuickActionRules.defaultRescheduleIndex(options))
+    }
+
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(options, id: \.date) { option in
+        VStack(alignment: .leading, spacing: 12) {
+            if !options.isEmpty {
+                let option = options[min(max(selection, 0), options.count - 1)]
+                let tint = ParticlePalette.days.color(at: options.count > 1 ? Double(selection) / Double(options.count - 1) : 0)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(option.title)
+                        .font(.system(size: 24, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Theme.text)
+                        .contentTransition(.opacity)
+                    Text(option.subtitle)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.subtext)
+                    Spacer(minLength: 4)
+                    if option.isCurrent {
+                        Text("当前日期")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(tint)
+                    }
+                }
+                .motionAnimation(.snappy, value: selection)
+                ParticleStopSlider(
+                    selection: $selection,
+                    stops: options.map { ParticleStop(id: $0.date.iso, label: $0.title, thumb: "\($0.date.day)") },
+                    palette: .days, trackHeight: 42,
+                    marked: options.firstIndex(where: \.isCurrent),
+                    accessibilityTitle: "改到哪天")
+                if onCustom != nil || canClear {
+                    HStack(spacing: 8) {
+                        if onCustom != nil {
+                            secondary("选日期…", icon: "calendar") { showCustom = true }
+                                .accessibilityLabel("改到其他日期")
+                        }
+                        if canClear {
+                            secondary("无日期", icon: "calendar.badge.minus", action: onClear)
+                                .accessibilityLabel("清除日期")
+                        }
+                    }
+                }
                 Button { onPick(option) } label: {
-                    VStack(spacing: 2) {
-                        Text(option.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
-                        Text(option.subtitle).font(.system(size: 10)).foregroundStyle(Theme.subtext)
+                    HStack(spacing: 6) {
+                        Image(systemName: option.isCurrent ? "checkmark" : "arrow.right")
+                        Text(option.isCurrent ? "已在这天" : "\(verb)\(option.title)（\(option.date.month)月\(option.date.day)日）")
                     }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .modifier(IOSBlockBackground(selected: option.isCurrent))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(option.isCurrent ? Theme.fieldName.opacity(0.45) : IOSColors.selectedOrange, in: iosBlockShape)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("改到\(option.title)，\(option.subtitle)")
-                .accessibilityAddTraits(option.isCurrent ? .isSelected : [])
-            }
-            if canClear {
-                Button(action: onClear) {
-                    VStack(spacing: 2) {
-                        Text("无日期").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
-                        Text("清除").font(.system(size: 10)).foregroundStyle(Theme.subtext)
-                    }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .modifier(IOSBlockBackground(selected: false))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("清除日期")
-            }
-            if onCustom != nil {
-                Button { showCustom = true } label: {
-                    VStack(spacing: 2) {
-                        Text("选日期").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
-                        Text("自选").font(.system(size: 10)).foregroundStyle(Theme.subtext)
-                    }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .modifier(IOSBlockBackground(selected: false))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("改到其他日期")
+                .disabled(option.isCurrent)
             }
         }
         .sheet(isPresented: $showCustom) {
-            IOSReschedulePickDateSheet(start: customStart) { day in
+            IOSReschedulePickDateSheet(start: customStart, verb: verb) { day in
                 showCustom = false
                 onCustom?(day)
             }
         }
+    }
+
+    private func secondary(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 12, weight: .semibold))
+                Text(title).font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(Theme.text)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .modifier(IOSBlockBackground(selected: false))
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -188,11 +228,13 @@ struct IOSReschedulePickDateSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let start: LocalDate
+    var verb = "改到"
     let onPick: (LocalDate) -> Void
     @State private var day: LocalDate
 
-    init(start: LocalDate, onPick: @escaping (LocalDate) -> Void) {
+    init(start: LocalDate, verb: String = "改到", onPick: @escaping (LocalDate) -> Void) {
         self.start = start
+        self.verb = verb
         self.onPick = onPick
         _day = State(initialValue: start)
     }
@@ -207,7 +249,7 @@ struct IOSReschedulePickDateSheet: View {
                 Text(IOSDateFormat.dayWithRelative(day, today: model.today))
                     .font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.text)
                 Button { onPick(day) } label: {
-                    Text("改到这天").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    Text("\(verb)这天").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 46)
                         .background(IOSColors.selectedOrange, in: Capsule())
                 }
@@ -223,58 +265,40 @@ struct IOSReschedulePickDateSheet: View {
     }
 }
 
-/// 象限 2×2 色块。
-struct IOSQuadrantBlocks: View {
+/// 移到象限：粒子面板选好，再点「移到「X」」；选到任务当前的象限时按钮变灰。待办行的象限图标、「更多」面板共用。
+struct IOSQuadrantChooser: View {
     let current: Quadrant
     let onPick: (Quadrant) -> Void
+    var padHeight: CGFloat = 170
+    @State private var selection: Quadrant
 
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
-            ForEach(Quadrant.allCases, id: \.self) { quadrant in
-                Button { onPick(quadrant) } label: {
-                    HStack(spacing: 4) {
-                        Text(quadrant.title)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(quadrant.titleColor)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                        if current == quadrant {
-                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(quadrant.tint)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .modifier(IOSBlockBackground(selected: current == quadrant, fill: quadrant.fill, stroke: quadrant.tint))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("移到" + quadrant.title)
-                .accessibilityAddTraits(current == quadrant ? .isSelected : [])
-            }
-        }
+    /// 确认按钮的动词：已有待办用「移到」，还没保存的用「设为」。
+    var verb = "移到"
+
+    init(current: Quadrant, padHeight: CGFloat = 170, verb: String = "移到", onPick: @escaping (Quadrant) -> Void) {
+        self.current = current
+        self.padHeight = padHeight
+        self.verb = verb
+        self.onPick = onPick
+        _selection = State(initialValue: current)
     }
-}
-
-/// 番茄钟时长块：大数字 + 「分钟」。
-struct IOSDurationBlocks: View {
-    let defaultMinutes: Int
-    let onPick: (Int) -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(PomodoroSession.presets, id: \.self) { minutes in
-                Button { onPick(minutes) } label: {
-                    VStack(spacing: 0) {
-                        Text("\(minutes)").font(.system(size: 22, weight: .bold, design: .rounded))
-                            .foregroundStyle(minutes == defaultMinutes ? IOSColors.selectedOrange : Theme.text)
-                        Text("分钟").font(.system(size: 10)).foregroundStyle(Theme.subtext)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .modifier(IOSBlockBackground(selected: minutes == defaultMinutes))
+        let same = selection == current
+        VStack(alignment: .leading, spacing: 10) {
+            QuadrantParticlePad(selection: $selection, current: current, height: padHeight)
+            Button { onPick(selection) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: same ? "checkmark" : "arrow.right")
+                    Text(same ? "已在这个象限" : "\(verb)「\(selection.title)」")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("专注 \(minutes) 分钟")
-                .accessibilityHint(minutes == defaultMinutes ? "常用" : "")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(same ? Theme.fieldName.opacity(0.45) : selection.titleColor, in: iosBlockShape)
             }
+            .buttonStyle(.plain)
+            .disabled(same)
         }
     }
 }
@@ -287,8 +311,8 @@ struct IOSReschedulePicker: View {
     let onRun: (IOSQuickAction?) -> Void
 
     var body: some View {
-        IOSPickerPopover(title: "改期", note: item.task.isRepeating ? "只改这一次" : nil) {
-            IOSRescheduleBlocks(
+        IOSPickerPopover(title: "改期", note: item.task.isRepeating ? "只改这一次" : nil, width: 320) {
+            IOSRescheduleSlider(
                 options: IOSQuickActionRules.rescheduleOptions(item, today: model.today),
                 canClear: IOSQuickActionRules.canClearDate(item),
                 onPick: { option in
@@ -306,8 +330,8 @@ struct IOSQuadrantPicker: View {
     let onRun: (IOSQuickAction?) -> Void
 
     var body: some View {
-        IOSPickerPopover(title: "移到象限", width: 260) {
-            IOSQuadrantBlocks(current: item.task.quadrant) { quadrant in
+        IOSPickerPopover(title: "移到象限", width: 300) {
+            IOSQuadrantChooser(current: item.task.quadrant) { quadrant in
                 onRun(IOSQuickActionRules.quadrantChoice(item, selecting: quadrant))
             }
         }
@@ -315,46 +339,92 @@ struct IOSQuadrantPicker: View {
 }
 
 struct IOSListPicker: View {
-    @Environment(AppModel.self) private var model
     let item: OccurrenceItem
     let onRun: (IOSQuickAction?) -> Void
     let onNewList: () -> Void
 
     var body: some View {
-        IOSPickerPopover(title: "移到分类", width: 210) {
-            ScrollView {
-                VStack(spacing: 3) {
-                    ForEach(model.snapshot.lists, id: \.id) { list in
-                        Button { onRun(list.id == item.task.id3 ? nil : .list(list.id)) } label: {
-                            HStack(spacing: 8) {
-                                Circle().fill(list.swatch).frame(width: 10, height: 10)
-                                Text(list.displayName).font(.system(size: 14)).foregroundStyle(Theme.text).lineLimit(1)
-                                Spacer(minLength: 0)
-                                if list.id == item.task.id3 {
-                                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold))
-                                        .foregroundStyle(IOSColors.selectedOrange)
-                                }
-                            }
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 34)
-                            .modifier(IOSBlockBackground(selected: list.id == item.task.id3))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(list.displayName)
-                        .accessibilityAddTraits(list.id == item.task.id3 ? .isSelected : [])
-                    }
-                }
+        IOSPickerPopover(title: "移到分类", width: 320) {
+            IOSListChooser(current: item.task.id3, onNewList: onNewList) { id in
+                onRun(id == item.task.id3 ? nil : .list(id))
             }
-            .frame(maxHeight: 190)
-            .fixedSize(horizontal: false, vertical: true)
-            Button(action: onNewList) {
+        }
+    }
+}
+
+/// 移到分类：色点星云胶囊（ListParticleCloud）选好，再点「移到「X」」；选到任务当前的分类时按钮变灰。
+/// 待办行的分类图标、「更多」面板共用。
+struct IOSListChooser: View {
+    @Environment(AppModel.self) private var model
+    let current: String
+    var onNewList: (() -> Void)?
+    /// 确认按钮的动词：已有待办用「移到」，还没保存的用「设为」。
+    var verb = "移到"
+    /// 排在已有分类后面的额外选项（智能添加里建议新建的分类）。
+    var extraLists: [TodoList] = []
+    /// 新建待办用：还没有「工作」时最前面有个待建的「工作」。
+    var forNewTask = false
+    let onPick: (String) -> Void
+    @State private var selection: String
+
+    init(current: String, verb: String = "移到", extraLists: [TodoList] = [], forNewTask: Bool = false,
+         onNewList: (() -> Void)? = nil, onPick: @escaping (String) -> Void) {
+        self.current = current
+        self.verb = verb
+        self.extraLists = extraLists
+        self.forNewTask = forNewTask
+        self.onNewList = onNewList
+        self.onPick = onPick
+        _selection = State(initialValue: current)
+    }
+
+    var body: some View {
+        let same = selection == current
+        let name = extraLists.first { $0.id3 == selection }?.displayName
+            ?? model.snapshot.list(selection)?.displayName ?? "分类"
+        // 「未分类」排最后；新建待办时没有「工作」就在最前面放一个待建的。
+        let base = forNewTask ? model.snapshot.newTaskChoiceLists : model.snapshot.choiceLists
+        let extras = extraLists.filter { extra in !base.contains { $0.id3 == extra.id3 } }
+        VStack(alignment: .leading, spacing: 12) {
+            ListParticleCloud(selection: $selection, lists: base + extras, current: current,
+                              counts: model.counts.perList, chipHeight: 32, onNew: onNewList)
+            Button { onPick(selection) } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "plus").font(.system(size: 11, weight: .bold))
-                    Text("新建分类…").font(.system(size: 13))
+                    Image(systemName: same ? "checkmark" : "arrow.right")
+                    Text(same ? "已在这个分类" : "\(verb)「\(name)」").lineLimit(1)
                 }
-                .foregroundStyle(IOSColors.selectedOrange)
-                .frame(maxWidth: .infinity, minHeight: 36)
-                .modifier(IOSBlockBackground(selected: false))
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(same ? Theme.fieldName.opacity(0.45) : IOSColors.selectedOrange, in: iosBlockShape)
+            }
+            .buttonStyle(.plain)
+            .disabled(same)
+        }
+    }
+}
+
+/// 选时长并开始：暖色粒子滑杆（15 / 25 / 45 / 60，和「番茄钟」页同一个组件）+「开始 N 分钟专注」。
+/// 选的时长记进 `model.pomodoroMinutes`，下次打开还是它。待办行的番茄钟图标、「更多」面板共用。
+struct IOSPomodoroSliderStart: View {
+    @Environment(AppModel.self) private var model
+    var trackHeight: CGFloat = 42
+    let onStart: (Int) -> Void
+
+    var body: some View {
+        let minutes = Binding(get: { model.pomodoroMinutes }, set: { model.pomodoroMinutes = $0 })
+        VStack(alignment: .leading, spacing: 12) {
+            PomodoroDurationPicker(minutes: minutes, range: 5...120, trackHeight: trackHeight)
+            Button { onStart(model.pomodoroMinutes) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill")
+                    Text("开始 \(model.pomodoroMinutes) 分钟专注")
+                        .monospacedDigit()
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(IOSColors.selectedOrange, in: iosBlockShape)
             }
             .buttonStyle(.plain)
         }
@@ -368,20 +438,35 @@ struct IOSPomodoroPicker: View {
     let onOpenPanel: () -> Void
 
     var body: some View {
-        IOSPickerPopover(title: title) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                switch IOSQuickActionRules.pomodoroPickerState(session: model.pomodoro, target: item, now: context.date,
-                                                                preferredMinutes: model.pomodoroMinutes) {
-                case .ready(let defaultMinutes):
-                    IOSDurationBlocks(defaultMinutes: defaultMinutes, onPick: onStart)
-                case .runningHere(let remaining, let paused):
-                    status(icon: "timer", text: "本项正在专注，\(paused ? "已暂停，" : "")剩余 \(PomodoroSession.clock(remaining))",
-                           button: "打开控制面板")
-                case .blocked(let name, let remaining, let paused):
-                    status(icon: "exclamationmark.circle",
-                           text: IOSPomodoroStartGuard.blockedMessage(title: name, remaining: remaining, paused: paused),
-                           button: "查看当前番茄钟")
-                }
+        let state = IOSQuickActionRules.pomodoroPickerState(session: model.pomodoro, target: item, now: Date(),
+                                                            preferredMinutes: model.pomodoroMinutes)
+        if case .ready = state {
+            // 可以开始：弹出暖色粒子滑杆。滑杆不放进每秒刷新的 TimelineView 里，拖动时不会被打断。
+            IOSPickerPopover(title: title, width: 320) {
+                IOSPomodoroSliderStart(onStart: onStart)
+            }
+        } else {
+            IOSPickerPopover(title: title) {
+                runningStatus
+            }
+        }
+    }
+
+    /// 本项正在专注 / 被其他事项占用：每秒刷新剩余时间。
+    private var runningStatus: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            switch IOSQuickActionRules.pomodoroPickerState(session: model.pomodoro, target: item, now: context.date,
+                                                            preferredMinutes: model.pomodoroMinutes) {
+            case .ready:
+                // 计时刚好结束、弹层还开着：直接给出滑杆。
+                IOSPomodoroSliderStart(onStart: onStart)
+            case .runningHere(let remaining, let paused):
+                status(icon: "timer", text: "本项正在专注，\(paused ? "已暂停，" : "")剩余 \(PomodoroSession.clock(remaining))",
+                       button: "打开控制面板")
+            case .blocked(let name, let remaining, let paused):
+                status(icon: "exclamationmark.circle",
+                       text: IOSPomodoroStartGuard.blockedMessage(title: name, remaining: remaining, paused: paused),
+                       button: "查看当前番茄钟")
             }
         }
     }

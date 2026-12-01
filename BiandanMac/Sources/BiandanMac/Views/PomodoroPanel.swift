@@ -31,11 +31,16 @@ struct PomodoroToolbarButton: View {
 struct PomodoroPanel: View {
     @Environment(AppModel.self) private var model
     @State private var linkSelected = true
+    /// 点「时长」弹出暖色粒子滑杆。
+    @State private var showDuration = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("番茄钟")
                 .font(.system(size: 15, weight: .bold))
+            if MotionSettings.shared.pixelCatActive {
+                PomodoroCatStrip(session: model.pomodoro)
+            }
             if let session = model.pomodoro {
                 PomodoroRunning(session: session)
             } else {
@@ -52,16 +57,45 @@ struct PomodoroPanel: View {
         let item = model.selectedPendingItem
         let name: String = item.map { $0.task.taskTitle.isEmpty ? "（无标题）" : $0.task.taskTitle } ?? ""
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                ForEach(PomodoroSession.presets, id: \.self) { minutes in
-                    PomodoroPresetButton(minutes: minutes, selected: model.pomodoroMinutes == minutes) {
-                        model.pomodoroMinutes = minutes
+            Button { showDuration = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "timer")
+                        .foregroundStyle(PomodoroWarmth.color(at: PomodoroDurationScale.position(of: model.pomodoroMinutes)))
+                    Text("时长")
+                        .foregroundStyle(Theme.subtext)
+                    Spacer(minLength: 6)
+                    Text(verbatim: "\(model.pomodoroMinutes) 分钟")
+                        .font(.system(size: 13, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.text)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Theme.subtext)
+                }
+                .font(.system(size: 12.5))
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.line, lineWidth: 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("选择专注时长")
+            .popover(isPresented: $showDuration, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("专注时长")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Theme.text)
+                    PomodoroDurationPicker(minutes: $model.pomodoroMinutes, range: 5...180, trackHeight: 40)
+                    HStack {
+                        Spacer()
+                        Button("好") { showDuration = false }
+                            .buttonStyle(.themedPrimary)
                     }
                 }
-            }
-            Stepper(value: $model.pomodoroMinutes, in: 5...180, step: 5) {
-                Text(verbatim: "时长 \(model.pomodoroMinutes) 分钟")
-                    .font(.system(size: 12.5, weight: .semibold))
+                .padding(16)
+                .frame(width: 340)
+                .background(Theme.background)
             }
             if item != nil {
                 HStack(spacing: 8) {
@@ -91,27 +125,6 @@ struct PomodoroPanel: View {
     }
 }
 
-private struct PomodoroPresetButton: View {
-    let minutes: Int
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        let fill: Color = selected ? Theme.accent : Theme.card
-        let text: Color = selected ? Color.white : Theme.text
-        Button(action: action) {
-            Text(verbatim: "\(minutes) 分")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(text)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(fill))
-                .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 private struct PomodoroRunning: View {
     @Environment(AppModel.self) private var model
     let session: PomodoroSession
@@ -129,11 +142,16 @@ private struct PomodoroRunning: View {
         let canFinish = session.canFinishEarly(at: now)
         return VStack(spacing: 12) {
             ZStack {
-                Circle().stroke(Theme.line, lineWidth: 8)
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+                if MotionSettings.shared.pomodoroDialStyle == .classic {
+                    Circle().stroke(Theme.line, lineWidth: 8)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                } else {
+                    // 液体 / 星点样式：和工具栏、卡片上的番茄钟标记是同一个组件。
+                    PomodoroDial(session: session, now: now, size: 150, lineWidth: 8)
+                }
                 VStack(spacing: 2) {
                     Text(PomodoroSession.clock(session.remaining(at: now)))
                         .font(.system(size: 30, weight: .heavy))

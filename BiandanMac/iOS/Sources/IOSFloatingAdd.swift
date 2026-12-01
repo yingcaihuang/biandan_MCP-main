@@ -8,7 +8,6 @@ private struct IOSFloatingAdd<Accessory: View>: ViewModifier {
     let action: () -> Void
     @ViewBuilder var accessory: (IOSFabEdge) -> Accessory
     @Environment(\.iosLayoutMode) private var mode
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(IOSFabPlacement.storageKey) private var stored = ""
     @State private var dragStart: CGPoint?
     @State private var dragCenter: CGPoint?
@@ -53,7 +52,7 @@ private struct IOSFloatingAdd<Accessory: View>: ViewModifier {
                 let end = dragCenter ?? area.center(for: placement)
                 let target = area.snap(end)
                 IOSHaptics.impact(.soft)
-                withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.72)) {
+                withMotion(.spring(response: 0.35, damping: 0.72)) {
                     stored = target.storageValue
                     dragCenter = nil
                 }
@@ -61,7 +60,7 @@ private struct IOSFloatingAdd<Accessory: View>: ViewModifier {
             }
     }
     private func move(to edge: IOSFabEdge) {
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+        withMotion(.spring(response: 0.35, damping: 0.8)) {
             stored = IOSFabPlacement(edge: edge, ratio: placement.ratio).storageValue
         }
     }

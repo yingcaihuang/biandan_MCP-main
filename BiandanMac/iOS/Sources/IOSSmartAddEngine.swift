@@ -33,7 +33,7 @@ enum IOSSmartAddEngine {
                     allowNewCategory: Bool, extract: Extract = IOSSmartAddEngine.defaultExtract) async -> IOSSmartAddResult {
         let lines = ChatTimestamp.annotate(input.lines, today: today)
         let found = await extract(lines, today, weekStart, lists, ai, decision, .clipboard)
-        let categorized = ScheduleCategorizer.apply(found.candidates, lists: lists, fallback: TodoList.defaultID,
+        let categorized = ScheduleCategorizer.apply(found.candidates, lists: lists, fallback: TodoList.defaultTaskListID(in: lists),
                                                     allowNew: allowNewCategory)
         var usageText: String?
         if let usage = found.usage {

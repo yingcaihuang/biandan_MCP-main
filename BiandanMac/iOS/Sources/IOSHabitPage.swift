@@ -60,13 +60,10 @@ struct IOSHabitPage: View {
     }
     @ViewBuilder private func checkButton(_ habit: HabitSummary, tint: Color) -> some View {
         if let current = habit.current {
-            Button {
+            IOSCompletionCircle(item: current, tint: tint, size: 30, style: .symbol, done: habit.checkedToday,
+                                labels: ("撤销今日打卡", "今日打卡")) {
                 Task { await model.toggleCompletion(current) }
-            } label: {
-                Image(systemName: habit.checkedToday ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 30)).foregroundStyle(tint)
             }
-            .accessibilityLabel(habit.checkedToday ? "撤销今日打卡" : "今日打卡")
         } else {
             Text("今日无需打卡").font(.system(size: 12)).foregroundStyle(Theme.subtext)
         }

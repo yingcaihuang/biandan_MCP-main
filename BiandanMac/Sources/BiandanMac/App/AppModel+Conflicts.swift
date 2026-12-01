@@ -9,7 +9,7 @@ extension AppModel {
     /// 今天起 30 天内的日程冲突（侧栏计数和冲突页共用）。
     var scheduleConflicts: [ScheduleConflictGroup] {
         let end = today.adding(days: ScheduleConflicts.horizonDays - 1)
-        let items = snapshot.items(OccurrenceQuery(start: today, end: end))
+        let items = cachedItems(OccurrenceQuery(start: today, end: end))
         return ScheduleConflicts.groups(items, from: today, to: end, now: nowMinutes)
     }
 

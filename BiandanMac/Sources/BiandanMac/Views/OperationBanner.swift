@@ -30,12 +30,12 @@ struct OperationBanner: View {
                 .frame(maxWidth: 560)
                 .floatingSurface(RoundedRectangle(cornerRadius: 10), border: Theme.overdue.opacity(0.5),
                                  glassTint: Theme.overdue.opacity(0.08), glassBorder: true)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .motionTransition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .padding(.bottom, 16)
-        .animation(.easeInOut(duration: 0.2), value: model.operationError)
-        .animation(.easeInOut(duration: 0.2), value: model.conflictNotice)
+        .motionAnimation(.easeInOut(0.2), value: model.operationError)
+        .motionAnimation(.easeInOut(0.2), value: model.conflictNotice)
         .task(id: model.conflictNotice) {
             guard let current = model.conflictNotice else { return }
             try? await Task.sleep(for: .seconds(15))

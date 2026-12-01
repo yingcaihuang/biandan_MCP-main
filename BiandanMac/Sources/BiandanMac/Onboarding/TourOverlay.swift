@@ -493,9 +493,7 @@ struct TourDimView: View {
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
-        }
+        .motionLoop($pulse, animation: .easeInOut(duration: 0.9), autoreverses: true)
     }
 
     private func ring(_ hole: CGRect) -> some View {
@@ -560,9 +558,7 @@ struct TourBallRing: View {
         }
         .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
-        }
+        .motionLoop($pulse, animation: .easeInOut(duration: 0.9), autoreverses: true)
     }
 }
 
@@ -636,8 +632,8 @@ struct TourCard: View {
         .overlay(shape.stroke(Theme.line))
         .shadow(color: Color.black.opacity(0.18), radius: 14, y: 5)
         .modifier(TourShake(animatableData: CGFloat(nudge)))
-        .animation(.linear(duration: 0.35), value: nudge)
-        .animation(.easeInOut(duration: 0.2), value: completed)
+        .motionAnimation(.fullOnly(.linear(0.35)), value: nudge)
+        .motionAnimation(.easeInOut(0.2), value: completed)
     }
 
     private var header: some View {
@@ -736,7 +732,7 @@ struct TourProgressDots: View {
                 TourDot(state: item == index ? 0 : (item < index ? 1 : 2))
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: index)
+        .motionAnimation(.easeInOut(0.2), value: index)
     }
 }
 

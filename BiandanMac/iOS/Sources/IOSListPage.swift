@@ -37,6 +37,8 @@ struct IOSListPage: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+                // 完成后离开、新建、改期时，其余卡片用弹簧补位（超过 200 条不做动画）。
+                .motionRows(items.map(\.id))
                 .contentMargins(.bottom, IOSFabMetrics.contentInset(.parse(fabStored), pad: false, hasAccessory: false), for: .scrollContent)
                 .refreshable {
                     #if DEBUG

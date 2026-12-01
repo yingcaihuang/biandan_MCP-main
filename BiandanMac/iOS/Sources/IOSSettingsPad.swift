@@ -280,12 +280,13 @@ struct IOSPadSettingsView: View {
                 IOSSettingsRow(spec: spec(.timelineQuadrant)) { Toggle("", isOn: $timelineQuadrant).labelsHidden() }
                 IOSSettingsDivider()
                 IOSSettingsRow(spec: spec(.fabPosition), detail: IOSFabPlacement.parse(fabStored) == .default ? "已在默认位置" : nil) {
-                    withAnimation { fabStored = "" }
+                    withMotion(.gentle) { fabStored = "" }
                 }
                 Text("时光轴默认在小屏上折叠，点卡片右侧箭头展开。")
                     .font(.footnote).foregroundStyle(Theme.subtext)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.bottom, 10)
             }
+            IOSMotionSettingsCard()
         }
     }
 

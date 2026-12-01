@@ -36,8 +36,10 @@ final class IOSToastCenter {
     private var token = 0
     /// 卡片登记的可见计数（同一条目可能同时出现在两处）。
     private var anchorCounts: [String: Int] = [:]
-    static let duration: Duration = .milliseconds(2500)
-    static let shortDuration: Duration = .milliseconds(1800)
+    // 只是常量（Duration 可以跨线程用），标成 nonisolated：show(_:duration:) 的默认参数在主线程外求值，
+    // 不标的话 Swift 6 会报错（现在是警告）。
+    nonisolated static let duration: Duration = .milliseconds(2500)
+    nonisolated static let shortDuration: Duration = .milliseconds(1800)
 
     var visibleAnchors: Set<String> { Set(anchorCounts.keys) }
 
@@ -94,7 +96,6 @@ struct IOSToastBanner: View {
     var bottomInset: CGFloat = 12
     /// 左右额外留白：悬浮「+」靠底时让横幅不压到它。
     var sideInset: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack {
@@ -109,13 +110,13 @@ struct IOSToastBanner: View {
                     .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
                     .padding(.bottom, bottomInset)
                     .padding(.horizontal, 20 + sideInset)
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .motionTransition(.move(edge: .bottom).combined(with: .opacity))
                     .accessibilityElement(children: .combine)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .allowsHitTesting(false)
-        .animation(.easeOut(duration: 0.25), value: center.message)
+        .motionAnimation(.easeOut(0.25), value: center.message)
     }
 }
 

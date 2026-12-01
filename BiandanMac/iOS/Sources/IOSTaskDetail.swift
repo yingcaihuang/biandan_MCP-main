@@ -137,7 +137,14 @@ struct IOSTaskDetailView: View {
             Menu {
                 Button(current.status == .pending ? "标记完成" : "恢复为待办",
                        systemImage: current.status == .pending ? "checkmark.circle" : "arrow.uturn.backward") {
-                    Task { await model.toggleCompletion(current) }
+                    let completing = current.status == .pending
+                    Task {
+                        await model.toggleCompletion(current)
+                        // 菜单里没有圆圈可以弹：完成成功后轻震一下，标题上方的「已完成」标签弹出来。
+                        if completing, current.status == .completed, MotionSettings.shared.celebrateActive {
+                            IOSHaptics.success()
+                        }
+                    }
                 }
                 if current.status == .pending {
                     Button("放弃本次", systemImage: "forward.end") { Task { await model.abandon(current) } }
@@ -169,11 +176,19 @@ struct IOSTaskDetailView: View {
         .padding(.bottom, 8)
     }
 
+    /// 完成 / 恢复时标签用 Q弹 弹簧弹出（「精简」档淡入，「关闭」档直接出现）。
     @ViewBuilder private var statusTag: some View {
+        statusTagContent.motionAnimation(.bouncy, value: current.status)
+    }
+
+    @ViewBuilder private var statusTagContent: some View {
+        let pop = AnyTransition.scale(scale: 0.6, anchor: .leading).combined(with: .opacity)
         switch current.status {
         case .pending: EmptyView()
         case .completed: Text("已完成").font(.footnote.weight(.semibold)).foregroundStyle(IOSColors.selectedOrange)
+            .motionTransition(pop)
         case .abandoned: Text("已放弃").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            .motionTransition(pop)
         }
     }
 
@@ -195,7 +210,7 @@ struct IOSTaskDetailView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("四象限：\(draft.quadrant.title)")
             .popover(isPresented: $showQuadrant) {
-                IOSQuadrantPopover(quadrant: $draft.quadrant)
+                IOSQuadrantPopover(quadrant: $draft.quadrant) { showQuadrant = false }
             }
             Button { draft.collected.toggle() } label: {
                 IOSChip(icon: draft.collected ? "star.fill" : "star", active: draft.collected)

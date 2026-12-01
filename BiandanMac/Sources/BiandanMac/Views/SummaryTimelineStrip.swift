@@ -153,7 +153,7 @@ private struct TimelineDot: View {
             }
             .scaleEffect(hovered ? 1.4 : 1)
             .shadow(color: .black.opacity(0.18), radius: 1, y: 0.5)
-            .animation(.easeOut(duration: 0.12), value: hovered)
+            .motionAnimation(.easeOut(0.12), value: hovered)
     }
 }
 

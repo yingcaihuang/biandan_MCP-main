@@ -8,31 +8,21 @@ import XCTest
 @MainActor
 final class MenuRenderTests: XCTestCase {
     func testRenderContextMenu() throws {
-        let panel = ThemedMenuPanel(title: "参加 Cloud Flare 的年会。", subtitle: "11/27", tint: Quadrant.neither.tint) {
+        let friday = LocalDate(iso: "2026-11-27")!
+        let panel = ThemedMenuPanel(title: "参加 Cloud Flare 的年会。", subtitle: "11/27", tint: Quadrant.neither.tint,
+                                    width: 330) {
             ThemedMenuGroup {
                 ThemedMenuRow(icon: "checkmark", title: "完成本次", tint: Theme.done) {}
                 ThemedMenuSeparator()
                 ThemedMenuRow(icon: "slash.circle", title: "放弃本次", tint: Theme.subtext) {}
             }
-            VStack(alignment: .leading, spacing: 6) {
-                ThemedMenuCaption("改期")
-                HStack(spacing: 6) {
-                    ThemedMenuChip(title: "今天") {}
-                    ThemedMenuChip(title: "明天") {}
-                    ThemedMenuChip(title: "下周一") {}
-                    ThemedMenuChip(title: "无日期", tint: Theme.subtext) {}
-                }
-            }
-            ThemedMenuCaption("移到象限")
-            QuadrantMiniGrid(current: .neither) { _ in }
-            VStack(alignment: .leading, spacing: 8) {
-                ThemedMenuCaption("移到分类")
-                ThemedMenuGroup {
-                    ThemedMenuListRow(color: ListColor(raw: 0).color, title: "未分类", selected: true) {}
-                    ThemedMenuSeparator()
-                    ThemedMenuRow(icon: "plus", title: "新建分类…", tint: Theme.accent) {}
-                }
-            }
+            // 中间的分段：渲染「改期」区（最高的一个）。
+            ThemedSegmented(selection: .constant(ContextMenuTab.reschedule),
+                            options: ContextMenuTab.allCases.map { ThemeOption(value: $0, title: $0.title) })
+            CardReschedulePanel(
+                choices: QuickRescheduleChoice.make(today: friday, nextMonday: OccurrenceContextMenu.nextMonday(after: friday),
+                                                    current: friday),
+                caption: nil, canClear: true, onPick: { _ in }, onClear: {}, framed: false)
             HStack(spacing: 0) {
                 ThemedMenuIconButton(icon: "star", title: "收藏", tint: Theme.accent) {}
                 ThemedMenuIconButton(icon: "repeat", title: "设为重复", tint: Quadrant.notImportantUrgent.tint) {}

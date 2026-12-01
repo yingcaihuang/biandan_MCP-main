@@ -116,9 +116,19 @@ private struct BatchGroupDivider: View {
     }
 }
 
-private struct BatchDateChoice: Identifiable {
-    let id: String
-    let day: LocalDate
+/// 批量面板用的小工具（纯函数，便于测试）。
+enum BatchCount {
+    /// 选中的任务这一项都一样时返回它（例如都在同一个象限），不一样或没有选中时返回 nil。
+    static func shared<T: Hashable>(_ values: [T]) -> T? {
+        let unique = Set(values)
+        return unique.count == 1 ? unique.first : nil
+    }
+
+    /// 确认按钮前面的件数：「3 项」；nil 时（单个任务）不加。
+    static func prefix(_ count: Int?) -> String {
+        guard let count else { return "" }
+        return "\(count) 项"
+    }
 }
 
 /// 多选后浮在内容区底部的批量操作栏。整批操作合并成一步，⌘Z 一次撤回。
@@ -126,6 +136,8 @@ struct BatchActionBar: View {
     @Environment(AppModel.self) private var model
     @State private var showReschedule = false
     @State private var showMove = false
+    /// 批量移动面板上次停在「象限」还是「分类」。
+    @AppStorage("biandan.batchMoveTab") private var moveTabRaw = ContextMenuTab.quadrant.rawValue
 
     /// 左侧一行短提示，避免折行。
     private func hint(count: Int, pending: Int) -> String {
@@ -226,54 +238,59 @@ struct BatchActionBar: View {
         .fixedSize()
     }
 
+    /// 粒子滑杆在今天 / 明天 / 下周一之间选，再点「3 项改到明天」（和卡片快捷操作、右键面板同一个组件）。
     private var reschedulePanel: some View {
         let today = model.today
-        let choices = [BatchDateChoice(id: "今天", day: today),
-                       BatchDateChoice(id: "明天", day: today.adding(days: 1)),
-                       BatchDateChoice(id: "下周一", day: OccurrenceContextMenu.nextMonday(after: today))]
-        return ThemedMenuPanel(title: "批量改期", subtitle: "只改待完成的任务；重复任务只改这一次") {
-            HStack(spacing: 6) {
-                ForEach(choices) { choice in
-                    ThemedMenuChip(title: choice.id, tint: Theme.accent) {
-                        showReschedule = false
-                        let day = choice.day
-                        run { await model.batchReschedule(to: day) }
+        let pending = model.batchItems.filter { $0.status == .pending }
+        // 选中的待完成任务都在同一天时，那一天标出来、选到它时按钮变灰；日期各不相同时不标。
+        let shared = BatchCount.shared(pending.map { $0.task.undated ? nil : $0.occurrence.startDate })
+        return ThemedMenuPanel(title: "批量改期", subtitle: "只改待完成的任务；重复任务只改这一次", width: 330) {
+            CardReschedulePanel(
+                choices: QuickRescheduleChoice.make(today: today, nextMonday: OccurrenceContextMenu.nextMonday(after: today),
+                                                    current: shared ?? nil),
+                caption: nil, canClear: false,
+                onPick: { day in
+                    showReschedule = false
+                    run { await model.batchReschedule(to: day) }
+                },
+                onClear: {}, framed: false, itemCount: pending.count)
+        }
+    }
+
+    /// 分段「象限 | 分类」，一次显示一个，和右键面板一致；记住上次停在哪个区。
+    private var movePanel: some View {
+        let items = model.batchItems
+        let tabs: [ContextMenuTab] = [.quadrant, .list]
+        let tab = ContextMenuTab.resolve(moveTabRaw, available: tabs)
+        return ThemedMenuPanel(title: "批量移动", subtitle: "按任务移动，同一任务只改一次", width: 330) {
+            ThemedSegmented(selection: Binding(get: { tab }, set: { moveTabRaw = $0.rawValue }),
+                            options: tabs.map { ThemeOption(value: $0, title: $0.title) })
+            Group {
+                switch tab {
+                case .list:
+                    CardListPanel(lists: model.snapshot.choiceLists, current: BatchCount.shared(items.map(\.task.id3)),
+                                  counts: model.counts.perList,
+                                  onPick: { id in
+                                      showMove = false
+                                      run { await model.batchMove(to: id) }
+                                  },
+                                  onNew: {
+                                      showMove = false
+                                      afterMenuCloses { model.listEditor = ListEditorRequest(list: nil) }
+                                  },
+                                  showsCaption: false, framed: false, itemCount: items.count)
+                default:
+                    CardQuadrantPanel(current: BatchCount.shared(items.map(\.task.quadrant)), showsCaption: false,
+                                      framed: false, itemCount: items.count) { quadrant in
+                        showMove = false
+                        run { await model.batchMoveToQuadrant(quadrant) }
                     }
                 }
             }
+            .id(tab)
+            .motionTransition(.opacity)
         }
-    }
-
-    private var movePanel: some View {
-        let lists = model.snapshot.lists
-        return ThemedMenuPanel(title: "批量移动", subtitle: "按任务移动，同一任务只改一次") {
-            ThemedMenuCaption("移到象限")
-            QuadrantMiniGrid(current: nil) { quadrant in
-                showMove = false
-                run { await model.batchMoveToQuadrant(quadrant) }
-            }
-            ThemedMenuCaption("移到分类")
-            ThemedMenuGroup {
-                if lists.count > 5 {
-                    ScrollView { listRows(lists) }
-                        .frame(height: 170)
-                } else {
-                    listRows(lists)
-                }
-            }
-        }
-    }
-
-    private func listRows(_ lists: [TodoList]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(lists) { list in
-                ThemedMenuListRow(color: list.swatch, title: list.displayName, selected: false) {
-                    showMove = false
-                    let listID = list.id3
-                    run { await model.batchMove(to: listID) }
-                }
-            }
-        }
+        .motionAnimation(.easeOut(0.15), value: tab)
     }
 }
 
@@ -361,7 +378,7 @@ struct BatchProgressBanner: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .floatingSurface(shape, border: Theme.accent.opacity(0.4), glassBorder: true)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .motionTransition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }

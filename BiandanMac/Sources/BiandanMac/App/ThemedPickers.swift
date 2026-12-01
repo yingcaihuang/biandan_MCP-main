@@ -522,6 +522,8 @@ struct ThemedListPicker: View {
     @Environment(AppModel.self) private var model
     @Binding var selection: String
     var tint: Color = Theme.accent
+    /// 新建待办用：还没有「工作」时列表最前面有个待建的「工作」。改已有待办、导入设置不用（不能选待建分类）。
+    var forNewTask = false
     @State private var open = false
 
     var body: some View {
@@ -541,7 +543,7 @@ struct ThemedListPicker: View {
         .buttonStyle(.plain)
         .popover(isPresented: $open, arrowEdge: .bottom) {
             VStack(spacing: 0) {
-                ForEach(model.snapshot.lists) { list in
+                ForEach(forNewTask ? model.snapshot.newTaskChoiceLists : model.snapshot.choiceLists) { list in
                     Button {
                         selection = list.id3
                         open = false
@@ -568,6 +570,10 @@ struct ThemedListPicker: View {
             }
             .padding(.vertical, 6)
             .background(Theme.panel)
+        }
+        .onAppear {
+            // 待建的「工作」已经有同名分类时换成它的 ID，列表里才对得上勾。
+            if forNewTask { selection = model.snapshot.resolvedListID(selection) }
         }
     }
 }

@@ -111,3 +111,14 @@ extension View {
         #endif
     }
 }
+
+extension PlatformActions {
+    /// 轻触反馈：Mac 触控板轻震一下（没有力度触控板时什么也不发生），iOS 轻震动。
+    static func hapticTap() {
+        #if os(macOS)
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        #else
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+}

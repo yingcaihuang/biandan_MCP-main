@@ -15,6 +15,8 @@
 | 危险操作 | `Theme.overdue` `#D93025` |
 | 和象限相关的颜色 | 只用 `Quadrant.tint`（边框）/ `.fill`（底色）/ `.titleColor`（文字） |
 
+番茄钟像素小猫（`Theme.Pixel`，只用在 `PixelArt.swift` / `PixelCat.swift`）：描边 `#5A3A1E`、毛色 `#F5A64A`、肚子 `#FFE6C4`、腮红 `#F29BB0`、眼睛 `#2B1D12`、爱心描边 `#7A1E16`、爱心高光 `#F6B3A8`；爱心本体用四象限红、眼睛高光用 `Theme.card`、草用 `Theme.done`。
+
 四象限颜色：重要且紧急 红 `#E5483A`；重要但不紧急 黄 `#E9BC12`（文字 `#D9A800`）；不重要但紧急 蓝 `#4BA9E0`；不重要且不紧急 绿 `#5DB65A`。
 
 ## 形状与字体
@@ -50,7 +52,33 @@
 | 悬停浮层 | 鼠标移上去要显示可点击的说明时，用 `.hoverPopover { close in … }`（HoverPopover.swift）：稍停弹出、移开收起，背景 `Theme.card`；不要用系统 `.help` 提示做大段说明 |
 | 统计卡片与图表 | 概览一排统计同习惯页（heavy 数字 + 11pt 说明）；图表放进白卡片（圆角 12，`Theme.line` 描边），用 Swift Charts `BarMark`，颜色只用 `Theme.accent` 或 `Quadrant.tint`；比例条用分类色板 `list.swatch`。参考 StatsView.swift |
 | 键盘操作 | 主窗口按键统一在 `MainKeyMonitor` 处理；新增任务视图时，把它的显示顺序接进 `AppModel.keyboardOrder`，卡片点击调用 `model.tapSelect(item)` |
-| 右键菜单 | `.themedContextMenu(onOpen:) { close in ThemedMenuPanel { ThemedMenuGroup { ThemedMenuRow … } } }`，二级选项直接平铺（`QuadrantMiniGrid`、`ThemedMenuListRow`），不做子菜单；破坏性操作单独一组。见 ThemedContextMenu.swift |
+| 右键菜单 | `.themedContextMenu(onOpen:) { close in ThemedMenuPanel { ThemedMenuGroup { ThemedMenuRow … } } }`，二级选项直接平铺，不做子菜单；破坏性操作单独一组。任务卡片的右键面板（宽 330）中间用 `ThemedSegmented` 分「改期 | 象限 | 分类」，一次只显示一个区，内容和卡片快捷操作是同一套粒子选择器（`CardReschedulePanel` / `CardQuadrantPanel` / `CardListPanel`，`framed: false`）。截图识别预览选象限也用 `CardQuadrantPanel`（`verb: "设为"`）。批量操作栏的「改期」「移动」弹层也用这三个面板（`current` 传选中任务共同的值，各不相同时传 nil；`itemCount` 让确认按钮写成「3 项改到明天」）。见 ThemedContextMenu.swift |
+
+## 动效
+
+所有动画都通过 [Sources/BiandanMac/App/Motion.swift](Sources/BiandanMac/App/Motion.swift) 走，受「设置 → 高级 → 动画」的档位控制（完整 / 精简 / 关闭）。规划见 [docs/macos/motion-plan.md](../docs/macos/motion-plan.md)。
+
+| 场景 | 写法 |
+| --- | --- |
+| 状态变化带动画 | `withMotion(.easeInOut(0.15)) { … }` 代替 `withAnimation` |
+| 跟着某个值变化 | `.motionAnimation(.easeOut(0.12), value: x)` 代替 `.animation(_:value:)` |
+| 插入 / 移除 | `.motionTransition(.move(edge: .bottom).combined(with: .opacity))` 代替 `.transition`；「精简」自动换成淡入淡出，「关闭」不做转场 |
+| 滚动定位 | `withMotion(.scroll(0.15)) { proxy.scrollTo(…) }`：只在「完整」档滚动动画 |
+| 进度条、倒计时圆环 | `.steady(.linear(0.9))`：「精简」档保持原样，「关闭」时去掉 |
+| 抖动、强调提示 | `.fullOnly(…)`：只在「完整」档播放 |
+| 循环动画（转圈、光圈） | `.motionLoop($phase, animation: .easeInOut(duration: 0.9), autoreverses: true)` 代替 `onAppear { withAnimation(….repeatForever) }` |
+| 每帧重画的动画 | `MotionTimeline { date, running in … }` 代替 `TimelineView(.animation)`；`running` 为 false 时停在静止画面 |
+| SF Symbols 效果 | 循环的加 `isActive: MotionSettings.shared.allowsLoops`；一次性的加 `.symbolEffectsRemoved(!MotionSettings.shared.allowsDecorative)` |
+
+- **弹簧只用三档**：`.snappy`（灵动，response 0.35 / damping 0.60，悬停、按压、小元素）、`.gentle`（柔和，0.60 / 0.88，面板展开、卡片移位）、`.bouncy`（Q弹，0.50 / 0.42，庆祝、小猫）。不要另写数字。
+- **时长**：一次性动画不超过 0.6 秒；「精简」档由 `MotionStyle` 自动压到 0.2 秒以内、弹簧改成 easeOut。
+- **循环动画**：常驻的装饰动画最高 30fps；只在「完整」档、不是低电量模式、窗口没被完全遮住时运行（`motionLoop` / `MotionTimeline` 已处理）。
+- **不加动画的地方**：表单输入时、检查器里编辑字段时、拖放进行中。
+- **不算动画**：倒计时、时钟、同步进度这类每秒刷新的数据（`TimelineView(.periodic)`），「关闭」后照常刷新，不需要接入。
+- **交互区域不跟着变换**：缩放、倾斜只加在内层画面上，点击和悬停区域保持原来的矩形；按下状态用 `@GestureState`，手势被打断时自动复位。
+- **粒子选择器**：在几个固定档位之间选（时长、改期等）用 `ParticleStopSlider`（`Views/ParticleSlider.swift`），选象限用 `QuadrantParticlePad`（`Views/QuadrantParticlePad.swift`），选分类等名字长短不一、数量不定的选项用 `ListParticleCloud`（`Views/ListParticleCloud.swift`，色点胶囊流式排列，比竖排列表省空间），不要另写一套。配色只用 `ParticlePalette` 里的 `.warm`（黄 → 橙 → 番茄红）和 `.days`（黄 → 绿 → 蓝），要新配色先在那里加，颜色取自 Theme / 四象限色。交互统一为「先选，再点确认按钮」，选到当前值时确认按钮禁用。
+- **选中 / 悬停时的毛玻璃**：任务卡片、四象限等内容层平时保持米色，**只在选中或悬停时**用 `FrostedSurface`（`Views/FrostedSurface.swift`）做毛玻璃底，放在 `.background { }` 里。米色背景上直接盖材质看不出效果，所以它会先垫几团柔光色块：卡片用分类色（`model.checkboxTint(for:)`，没有时 `Theme.accent`），象限用 `quadrant.tint`，不要另起颜色。悬停用 `.hover`、选中用 `.selected`；只有象限需要 `drifting`（柔光漂动）。要不要画由调用方按设置判断（卡片看 `frostedCards`、象限看 `frostedQuadrants`）；系统「降低透明度」和「玻璃浓度」由组件自己处理。卡片、象限的弹簧用 `MotionSettings.shared.glassSpring`（设置 → 高级 → 毛玻璃与弹簧里可调），幅度用 `popAmount`；其他地方仍用固定的 `.snappy` / `.gentle` / `.bouncy`，不要接这套可调参数。浮在内容上面的控件层（快捷操作条、批量操作栏、提示条等）仍用 `floatingSurface`（GlassSurface.swift）。
+- **单独的窗口**：浮窗球、快速添加面板、新手引导这类 `NSPanel` 不需要额外注入，`MotionSettings.shared` 是全局的 `@Observable` 单例，读它的视图会跟着设置实时刷新。
 
 ## 浏览器里的页面
 
@@ -70,6 +98,7 @@ App 自己返回给浏览器的 HTML 页面也要遵守这套主题，比如华�
 - 系统 `TabView` 标签栏（灰色工具栏、蓝色选中），多分区窗口改用上表的主题侧栏。
 - 点击触发的系统 `Menu`、`confirmationDialog`、`alert`。系统右键菜单 `.contextMenu` 也不要用。
 - 不带修饰键（空格、方向键、⌫、Esc）的 `.keyboardShortcut` 和菜单快捷键：会抢走输入框里的按键，改在 `MainKeyMonitor` 里处理。
+- 直接写 `withAnimation`、`.animation(_:value:)`、`.transition`、`repeatForever`、`TimelineView(.animation)`、读 `accessibilityReduceMotion`。改用上面「动效」一节的写法（`Motion.swift` 内部除外）。
 - 新增未在上表列出的颜色值。确实需要时，先加到 `Theme` 并更新本文件。
 
 ## 新页面自查
@@ -78,3 +107,12 @@ App 自己返回给浏览器的 HTML 页面也要遵守这套主题，比如华�
 2. 主按钮是黄色，删除按钮是红色，没有系统蓝。
 3. 和任务相关的页面，标题栏颜色跟随任务所在的象限。
 4. 浅色模式（`.preferredColorScheme(.light)`）下查看过效果。
+
+## 默认分类
+
+- 新建待办没指定分类时一律默认「工作」，不默认「未分类」（顺手一点就落进未分类，容易选错）。规则只有一份：`TodoList.defaultTaskListID(in:)` / `DataSnapshot.defaultTaskListID`（Models.swift「新建时的默认分类」）。
+- 还没有「工作」时用待建 ID「n:工作」占位：`snapshot.list(_:)` 返回占位分类，界面照常显示名字和颜色；`AppModel.createTask` 里 `ensureListID` 按名字找、找不到才新建。「n:」ID 只在内存里，**不要**把它传给改分类、导入等写入接口。
+- 在某个分类里新建（侧栏选中分类、右键「在此分类新建」）设 `NewTaskPreset.listPinned = true`：分类固定，AI 建议不覆盖。
+- **例外：MCP 接口**（`biandan_create_task` 等，给外部 AI 用）没传 `list_id` 时仍放进「未分类」（`CreateTaskInput.listID` 默认 `TodoList.defaultID`），不自动建「工作」：外部调用不应该悄悄多出分类。这是有意的，不要改成 `defaultTaskListID`。
+- 选分类的地方用 `snapshot.choiceLists`（「未分类」排最后）；新建待办的选择器用 `newTaskChoiceLists`（没有「工作」时最前面多一个待建的「工作」），Mac `ThemedListPicker(forNewTask: true)`、iPhone `IOSListPopover(forNewTask: true)`。
+

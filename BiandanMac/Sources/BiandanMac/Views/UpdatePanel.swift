@@ -13,7 +13,7 @@ struct UpdateToolbarButton: View {
             updater.showPanel.toggle()
         } label: {
             UpdateBadge(status: updater.status)
-                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: updater.status.stageKey)
+                .motionAnimation(.spring(response: 0.4, damping: 0.7), value: updater.status.stageKey)
         }
         .help(help(updater.status))
         .popover(isPresented: $updater.showPanel, arrowEdge: .bottom) {
@@ -43,7 +43,7 @@ private struct UpdateBadge: View {
         switch status {
         case .found(let version):
             NewVersionBadge(version: version)
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .motionTransition(.scale(scale: 0.6).combined(with: .opacity))
         case .downloading, .extracting:
             HStack(spacing: 5) {
                 UpdateProgressRing(fraction: status.ringFraction, color: Theme.accent)
@@ -51,7 +51,7 @@ private struct UpdateBadge: View {
                     .monospacedDigit()
             }
             .foregroundStyle(Theme.accent)
-            .transition(.opacity)
+            .motionTransition(.opacity)
         case .countdown:
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 HStack(spacing: 5) {
@@ -61,7 +61,7 @@ private struct UpdateBadge: View {
                 }
                 .foregroundStyle(Theme.accent)
             }
-            .transition(.opacity)
+            .motionTransition(.opacity)
         case .waiting, .installOnQuit:
             HStack(spacing: 4) {
                 Image(systemName: "clock.arrow.circlepath")
@@ -76,10 +76,10 @@ private struct UpdateBadge: View {
             .foregroundStyle(Theme.accent)
         case .downloadFailed:
             DownloadErrorBadge()
-                .transition(.scale(scale: 0.8).combined(with: .opacity))
+                .motionTransition(.scale(scale: 0.8).combined(with: .opacity))
         case .checking:
             Image(systemName: "arrow.triangle.2.circlepath")
-                .symbolEffect(.pulse, options: .repeating)
+                .symbolEffect(.pulse, options: .repeating, isActive: MotionSettings.shared.allowsLoops)
         case .failed:
             Image(systemName: "arrow.down.circle")
                 .overlay(alignment: .topTrailing) {
@@ -114,10 +114,11 @@ private struct NewVersionBadge: View {
                 .font(.system(size: 12, weight: .semibold))
             Image(systemName: "arrow.down.circle.fill")
                 .symbolEffect(.bounce, value: bounce)
+                .symbolEffectsRemoved(!MotionSettings.shared.allowsDecorative)
         }
         .foregroundStyle(Theme.accent)
+        .motionLoop($ripple, animation: .easeOut(duration: 1.5), autoreverses: false)
         .onAppear {
-            withAnimation(.easeOut(duration: 1.5).repeatForever(autoreverses: false)) { ripple = true }
             bounce += 1
         }
         .task {
@@ -136,6 +137,7 @@ private struct DownloadErrorBadge: View {
         HStack(spacing: 4) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .symbolEffect(.bounce, value: shake)
+                .symbolEffectsRemoved(!MotionSettings.shared.allowsDecorative)
             Text("下载异常")
                 .font(.system(size: 12, weight: .semibold))
         }
@@ -158,15 +160,13 @@ struct UpdateProgressRing: View {
                     .trim(from: 0, to: max(fraction, 0.02))
                     .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.25), value: fraction)
+                    .motionAnimation(.steady(.linear(0.25)), value: fraction)
             } else {
                 Circle()
                     .trim(from: 0, to: 0.28)
                     .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(spin ? 360 : 0))
-                    .onAppear {
-                        withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { spin = true }
-                    }
+                    .motionLoop($spin, animation: .linear(duration: 0.9), autoreverses: false)
             }
         }
         .frame(width: 13, height: 13)

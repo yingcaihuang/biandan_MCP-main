@@ -123,6 +123,33 @@ struct TodoList: Identifiable, Hashable, Sendable {
     static let synthesizedDefault = TodoList(id3: defaultID, name: "未分类", color: 0)
 }
 
+// MARK: - 新建时的默认分类
+//
+// 新建待办默认放进「工作」，不再默认「未分类」（顺手一点就落进未分类，用户容易选错）。
+// 还没有「工作」分类时，用待建的分类 ID「n:工作」占位：界面上照常显示「工作」，真正添加时
+// AppModel.createTask 先按名字找同名分类，找不到才新建（不切换侧栏）。「n:」开头的 ID 只在内存里，不会写进云端。
+extension TodoList {
+    static let preferredName = "工作"
+    static let pendingPrefix = "n:"
+    static func pendingID(_ name: String) -> String { pendingPrefix + name }
+    /// 待建分类的名字；普通分类 ID 返回 nil。
+    static func pendingName(_ id: String) -> String? {
+        guard id.hasPrefix(pendingPrefix) else { return nil }
+        let name = String(id.dropFirst(pendingPrefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
+    }
+    static var preferredPendingID: String { pendingID(preferredName) }
+    /// 还没建的分类（颜色和识别日程建议新建时一致）。
+    static func pending(_ name: String) -> TodoList {
+        TodoList(id3: pendingID(name), name: name, color: ScheduleCategorizer.colorIndex(for: name))
+    }
+    var isPending: Bool { TodoList.pendingName(id3) != nil }
+    /// 默认分类：已有「工作」就用它，否则是待建的「n:工作」。
+    static func defaultTaskListID(in lists: [(id: String, name: String)]) -> String {
+        lists.first { $0.id != defaultID && $0.name == preferredName }?.id ?? preferredPendingID
+    }
+}
+
 // MARK: - Task：待办定义（26 列）
 
 enum Quadrant: Int, CaseIterable, Sendable {

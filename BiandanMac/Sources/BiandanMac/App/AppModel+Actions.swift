@@ -3,7 +3,10 @@ import Foundation
 /// 新建任务弹窗的预设（从四象限、待办单或日历进入时带上对应值）。
 struct NewTaskPreset: Identifiable {
     let id = UUID()
-    var listID: String = TodoList.defaultID
+    /// 默认「工作」（没有时为待建的「n:工作」，添加时才新建），不再默认「未分类」。
+    var listID: String = TodoList.preferredPendingID
+    /// 从某个分类里新建（侧栏选中分类、右键「在此分类新建」）：分类固定，AI 建议的分类不覆盖它。
+    var listPinned = false
     var important = false
     var urgent = false
     var date: LocalDate?
@@ -456,6 +459,8 @@ extension AppModel {
     @discardableResult
     func createTask(_ input: CreateTaskInput) async -> Bool {
         var prepared = input
+        guard let listID = await ensureListID(input.listID) else { return false }
+        prepared.listID = listID
         prepared.weekStart = weekStart
         prepared.chinaMakeup = chinaMakeup
         let final = prepared
@@ -490,6 +495,13 @@ extension AppModel {
         }
         if plan != nil, selectedOccurrenceID == occurrenceID { selectedOccurrenceID = nil }
         return plan != nil
+    }
+
+    /// 待建分类（「n:工作」）→ 真实分类：有同名分类就用它，没有就新建一个（不切换侧栏）。普通 ID 原样返回。
+    func ensureListID(_ id: String) async -> String? {
+        guard let name = TodoList.pendingName(id) else { return id }
+        if let found = snapshot.lists.first(where: { !$0.isDefault && $0.displayName == name }) { return found.id3 }
+        return await createList(name: name, colorIndex: ScheduleCategorizer.colorIndex(for: name), select: false)
     }
 
     // MARK: - 待办单

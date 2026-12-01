@@ -84,9 +84,12 @@ struct IOSSignedInRoot: View {
             .environment(\.iosOpenFocusPage) { model.sidebarSelection = .focus }
             .environment(\.iosStartPomodoro) { minutes, item, anchor in startPomodoro(minutes: minutes, item: item, anchor: anchor) }
             .environment(\.iosShowPomodoroPanel) { showPomodoroPanel = true }
+            // 下面这些弹窗挂在 .environment(viewContext) 外面，弹出的内容拿不到它，要各自再传一次：
+            // 智能添加（IOSSmartAddView）里读 viewContext 判断是不是从日历页打开的，拿不到会直接崩溃。
             .sheet(isPresented: $showPomodoroPanel) {
                 IOSPomodoroControlPanel(isPresented: $showPomodoroPanel)
                     .environment(model)
+                    .environment(viewContext)
                     .environment(\.iosToast, toast)
                     .environment(\.iosOpenDetail) { presentation.openDetail($0) }
                     .presentationDetents([.height(440), .large])
@@ -110,15 +113,18 @@ struct IOSSignedInRoot: View {
             // iPad 宽窗口：全屏设置（左分区右详情）；iPhone 与窄窗口：原有 sheet。
             .sheet(isPresented: settingsBinding(fullScreen: false, mode: mode)) {
                 IOSSettingsView()
+                    .environment(viewContext)
                     .iosFormSheetSizing()
             }
             .fullScreenCover(isPresented: settingsBinding(fullScreen: true, mode: mode)) {
                 IOSPadSettingsView()
                     .environment(model)
+                    .environment(viewContext)
             }
             .sheet(isPresented: flag(\.showAI)) {
                 IOSSmartAddView()
                     .environment(model)
+                    .environment(viewContext)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(IOSColors.backgroundBottom)
@@ -128,11 +134,13 @@ struct IOSSignedInRoot: View {
             .sheet(item: detailBinding(pad: true, mode: mode), onDismiss: showPendingDelete) { item in
                 IOSTaskDetailView(item: item, presentation: .sheet, openTime: presentation.opensRepeat)
                     .environment(model)
+                    .environment(viewContext)
                     .iosFormSheetSizing()
             }
             .fullScreenCover(item: detailBinding(pad: false, mode: mode), onDismiss: showPendingDelete) { item in
                 IOSTaskDetailView(item: item, presentation: .fullScreen, openTime: presentation.opensRepeat)
                     .environment(model)
+                    .environment(viewContext)
             }
             .onAppear {
                 viewContext.noteSelection(model.sidebarSelection)
@@ -237,28 +245,25 @@ struct IOSTabView: View {
             ZStack(alignment: .leading) {
                 IOSBackground()
                 VStack(spacing: 0) {
-                Group {
-                    switch tab {
-                    case 0:
-                        IOSListPage(onMenu: { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = true } },
-                                    onAI: showAI, onAvatar: showSettings)
-                    case 1:
-                        IOSCalendarPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings)
-                    case 2:
-                        IOSQuadrantPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings)
-                    case 3:
-                        IOSHabitPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings)
-                    default:
-                        IOSFocusPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings)
-                    }
+                // 5 个页面放进系统 TabView（系统标签栏隐藏，底部仍是自绘的胶囊标签栏）。
+                // 以前用 switch 切换，每切一次就把旧页面整个销毁、新页面从头建：NavigationStack、List、分段控件
+                // 都是 UIKit 控件，创建很慢（Instruments 里单次最长 24.8 ms，超过一帧）。TabView 会把打开过的页面保留下来，
+                // 再切回来不用重建，日历的年 / 月 / 周、列表滚动位置也不会被重置；
+                // 切换时照常触发 onAppear / onDisappear（日历默认日期、番茄钟保持亮屏、卡片提示气泡都依赖它）。
+                TabView(selection: $tab) {
+                    page(0) { IOSListPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings) }
+                    page(1) { IOSCalendarPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings) }
+                    page(2) { IOSQuadrantPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings) }
+                    page(3) { IOSHabitPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings) }
+                    page(4) { IOSFocusPage(onMenu: openDrawer, onAI: showAI, onAvatar: showSettings) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 tabBar
                 }
                 if drawerOpen {
                     Color.black.opacity(0.3).ignoresSafeArea()
-                        .onTapGesture { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = false } }
-                        .transition(.opacity)
+                        .onTapGesture { withMotion(.easeOut(0.25)) { drawerOpen = false } }
+                        .motionTransition(.opacity)
                     IOSDrawer { item in
                         switch IOSDrawerModel.destination(for: item) {
                         case .filter(let filter):
@@ -267,12 +272,12 @@ struct IOSTabView: View {
                         case .tab(let n):
                             tab = n
                         }
-                        withAnimation(.easeOut(duration: 0.25)) { drawerOpen = false }
+                        withMotion(.easeOut(0.25)) { drawerOpen = false }
                     }
                     .frame(width: geo.size.width * 0.8)
                     .frame(maxHeight: .infinity)
                     .background(.ultraThinMaterial)
-                    .transition(.move(edge: .leading))
+                    .motionTransition(.move(edge: .leading))
                 }
             }
         }
@@ -292,7 +297,16 @@ struct IOSTabView: View {
         }
     }
 
-    private func openDrawer() { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = true } }
+    private func openDrawer() { withMotion(.easeOut(0.25)) { drawerOpen = true } }
+
+    /// TabView 里的一页。外壳按序号比较，之后切标签不会再重算这一页；
+    /// 「是不是当前页」放在外壳外面用环境值传进去，只有读它的地方（倒计时、循环动画）会刷新。
+    private func page<Content: View>(_ index: Int, @ViewBuilder _ content: @escaping () -> Content) -> some View {
+        IOSTabPageHost(index: index, content: content)
+            .equatable()
+            .environment(\.pageVisible, tab == index)
+            .tag(index)
+    }
     private var tabBar: some View {
         HStack(spacing: 0) {
             ForEach(Self.tabs.indices, id: \.self) { i in
@@ -325,6 +339,34 @@ struct IOSTabView: View {
         }
     }
 }
+/// iPhone TabView 里一页的外壳。
+///
+/// 页面接收 onMenu / onAI / onAvatar 这些闭包。SwiftUI 没法判断两个闭包是不是同一个，会当成每次都变了：
+/// 不加这层外壳，每切一次标签（IOSTabView 的 body 重算），5 个页面的 body 都要跟着重算一遍，
+/// 里面的 List 也要重新比对（Instruments 里 IOSCalendarPage、IOSQuadrantPage 切 1 次各算 1 次，单次最长 11–13 ms）。
+/// 外壳只按序号比较，页面建好以后就不再因为切标签重算；页面自己读的数据（model、环境值）变了，照常刷新。
+/// 闭包只在第一次建页面时取一次：openDrawer 改的是 IOSTabView 的 @State，showAI / showSettings 来自根视图，都不会变。
+private struct IOSTabPageHost<Content: View>: View, Equatable {
+    let index: Int
+    let content: () -> Content
+
+    init(index: Int, @ViewBuilder content: @escaping () -> Content) {
+        self.index = index
+        self.content = content
+    }
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.index == rhs.index }
+
+    var body: some View {
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // TabView 默认给每页铺系统背景色，打卡、番茄钟页自己没画背景，这里垫上暖色渐变。
+            .background { IOSBackground() }
+            // 隐藏系统标签栏，只用 IOSTabView 自绘的胶囊标签栏。
+            .toolbar(.hidden, for: .tabBar)
+    }
+}
+
 @MainActor enum IOSBadge {
     static func count(_ model: AppModel, _ item: SidebarItem) -> Int {
         IOSDrawerModel.badge(item: item, counts: model.counts, conflictCount: model.scheduleConflicts.count)

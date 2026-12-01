@@ -136,6 +136,7 @@ extension AppModel {
         let now = Date()
         cancelPomodoro()
         if completed {
+            lastPomodoroCompletedAt = now
             PomodoroNotifier.notify(title: "番茄钟结束",
                                     body: "「\(session.title)」专注了 \(session.plannedMinutes) 分钟，已记入专注记录。")
         }

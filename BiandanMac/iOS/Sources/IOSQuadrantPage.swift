@@ -121,7 +121,7 @@ struct IOSQuadrantPage: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(quadrant.tint.opacity(isTarget ? 0.18 : 0)))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(quadrant.tint, lineWidth: isTarget ? 3.5 : 1.5))
         .scaleEffect(isTarget ? 1.01 : 1)
-        .animation(.snappy(duration: 0.15), value: isTarget)
+        .motionAnimation(.easeOut(0.15), value: isTarget)
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .hoverEffect(.highlight, isEnabled: layoutMode.isPad)
         .dropDestination(for: IOSQuadrantDragItem.self) { items, _ in
@@ -134,15 +134,9 @@ struct IOSQuadrantPage: View {
         let done = item.status != .pending
         let category = model.snapshot.list(item.task.id3).map { (name: $0.displayName, color: $0.swatch) }
         return HStack(spacing: 6) {
-            Button { Task { await model.toggleCompletion(item) } } label: {
-                ZStack {
-                    Circle().strokeBorder(quadrant.tint, lineWidth: 1.5)
-                    if done { Circle().fill(quadrant.tint).padding(3) }
-                }
-                .frame(width: 18 * k, height: 18 * k)
+            IOSCompletionCircle(item: item, tint: quadrant.tint, size: 18 * k, style: .ring(lineWidth: 1.5, inset: 3)) {
+                Task { await model.toggleCompletion(item) }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(done ? "恢复为待办" : "标记完成")
             if let category { Circle().fill(category.color).frame(width: 7 * k, height: 7 * k) }
             Text(item.task.taskTitle).font(.system(size: 13 * k)).strikethrough(done)
                 .foregroundStyle(done ? Theme.subtext : Theme.text).lineLimit(2)

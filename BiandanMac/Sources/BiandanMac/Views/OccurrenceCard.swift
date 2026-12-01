@@ -42,8 +42,21 @@ struct OccurrenceCard: View {
     let item: OccurrenceItem
     var compact = false
     var showList = true
+    /// 单选时的毛玻璃底和弹一下（G1）。日程冲突列表里关掉。日历小卡片（compact）一律不加。
+    var glassSelection = true
     @State private var hovering = false
+    /// 跟手高光的位置（单位坐标）；鼠标不在卡片上时为 nil。
+    @State private var hoverPoint: UnitPoint?
+    @State private var cardSize: CGSize = .zero
+    /// 刚被单选的那一下。
+    @State private var popping = false
     @State private var quickOpen: CardQuickAction?
+    /// 点完成圆圈后、真正完成前的对勾进度（0…1）；nil 表示没有在播放。
+    @State private var checkDrawing: Double?
+    /// 每次完成加一，重新播放一次小光点。
+    @State private var burst = 0
+    /// 正在播放完成反馈，期间再点圆圈不重复触发。
+    @State private var completing = false
 
     /// 快捷操作条：鼠标在卡片上、卡片被选中或面板开着时显示；多选时让位给底部批量操作栏，日历小卡片不显示。
     private func showsQuickActions(selected: Bool) -> Bool {
@@ -62,6 +75,18 @@ struct OccurrenceCard: View {
         let multi = model.multiSelection.contains(item.id)
         let selected = multi || model.selectedOccurrenceID == item.id
         let quick = showsQuickActions(selected: selected)
+        // 悬停抬起：日历小卡片不抬，「卡片弹簧手感」关掉或不是「完整」档时不抬。
+        let lifted = hovering && !compact && MotionSettings.shared.cardSpringActive
+        // 单选（不是 ⌘ 多选、不在选择模式）：毛玻璃底、选中浮起、弹一下。
+        let motion = MotionSettings.shared
+        let glassy = glassSelection && !compact
+        let single = glassy && model.multiSelection.isEmpty && !model.selectionMode && model.selectedOccurrenceID == item.id
+        let frosted = single && motion.frostedCards
+        let springy = single && motion.cardSpringActive
+        let tint = model.checkboxTint(for: item.task) ?? Theme.accent
+        let highlight: UnitPoint? = glassy && hovering && motion.frostedCards ? hoverPoint : nil
+        // 跟着鼠标倾斜（设置里「卡片跟随鼠标倾斜」，默认关）：只倾斜画面，点击区域不变。
+        let tilt = glassy && hovering && motion.cardTiltActive ? CardTilt.angles(hoverPoint) : .zero
         let progress = item.progress
         HStack(alignment: .top, spacing: 9) {
             if model.selectionMode {
@@ -70,12 +95,18 @@ struct OccurrenceCard: View {
                     .padding(.top, 2)
             } else {
                 Button {
-                    Task { await model.toggleCompletion(item) }
+                    tapCircle()
                 } label: {
-                    StatusCircle(status: item.status, tint: model.checkboxTint(for: item.task))
+                    StatusCircle(status: item.status, tint: model.checkboxTint(for: item.task), drawing: checkDrawing)
+                        .overlay {
+                            if burst > 0 {
+                                CompletionBurst(colors: [model.checkboxTint(for: item.task) ?? Theme.done, Theme.accent])
+                                    .id(burst)
+                            }
+                        }
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CirclePressStyle(active: MotionSettings.shared.cardSpringActive))
                 .padding(.top, 2)
                 .help(item.status == .pending ? "完成本次" : (item.status == .completed ? "撤销完成" : "恢复"))
             }
@@ -113,11 +144,16 @@ struct OccurrenceCard: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, compact ? 5 : 8)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(multi ? Theme.selectionFill : Theme.card.opacity(0.92)))
-        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .stroke(selected ? Theme.accent : Color.clear, lineWidth: 2))
-        .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+        .background(CardPlate(fill: multi ? Theme.selectionFill : Theme.card.opacity(0.92),
+                              border: selected ? Theme.accent : Color.clear,
+                              borderWidth: frosted ? 1.5 : 2,
+                              lifted: lifted,
+                              frostedTint: frosted ? tint : nil,
+                              raised: springy,
+                              popping: popping,
+                              popExtra: motion.popAmount.cardExtra,
+                              highlight: highlight,
+                              highlightTint: tint))
         .overlay(alignment: .bottomTrailing) {
             let session = focusSession
             if quick || session != nil {
@@ -133,11 +169,23 @@ struct OccurrenceCard: View {
                 }
                 .padding(.trailing, 6)
                 .padding(.bottom, 4)
-                .transition(.opacity)
+                .motionTransition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.12), value: quick)
-        .onHover { hovering = $0 }
+        .rotation3DEffect(.degrees(tilt.x), axis: (x: 1, y: 0, z: 0), perspective: 0.4)
+        .rotation3DEffect(.degrees(tilt.y), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
+        .motionAnimation(.spring(response: 0.25, damping: 0.8), value: tilt)
+        .motionAnimation(.easeOut(0.12), value: quick)
+        // 悬停抬起、选中浮起用设置里的弹簧参数。
+        .motionAnimation(motion.glassSpring, value: lifted)
+        .motionAnimation(.easeOut(0.15), value: frosted)
+        .motionAnimation(motion.glassSpring, value: springy)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
+        .onContinuousHover { phase in hover(phase) }
+        // 弹一下跟「弹簧效果」走，和毛玻璃开关无关（两个开关分开了）。
+        .onChange(of: single) { old, new in
+            if new && !old { pop() }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             model.tapSelect(item)
@@ -148,6 +196,69 @@ struct OccurrenceCard: View {
             model.selectedFocusID = nil
         }) { close in
             OccurrenceContextMenu(item: item, close: close).environment(model)
+        }
+    }
+
+    /// 鼠标在卡片上移动：记下跟手高光的位置。移动很小时不更新，减少重绘。
+    private func hover(_ phase: HoverPhase) {
+        switch phase {
+        case .active(let location):
+            if !hovering { hovering = true }
+            let motion = MotionSettings.shared
+            guard glassSelection, !compact, motion.frostedCards || motion.cardTiltActive else { return }
+            let point = FrostedSurfaceRules.highlightPoint(location: location, size: cardSize)
+            if let old = hoverPoint, abs(old.x - point.x) + abs(old.y - point.y) < 0.02 { return }
+            hoverPoint = point
+        case .ended:
+            hovering = false
+            hoverPoint = nil
+        }
+    }
+
+    /// 刚被单选：快速放大（「弹起幅度」），再用设置里的弹簧落回浮起的大小。用方向键快速往下翻时不弹。
+    private func pop() {
+        let now = Date()
+        let since = CardSelectionPulse.lastSelection.map { now.timeIntervalSince($0) }
+        CardSelectionPulse.lastSelection = now
+        let motion = MotionSettings.shared
+        guard CardSelectionPulse.shouldPop(becameSelected: true, sinceLast: since,
+                                           springActive: motion.cardSpringActive) else { return }
+        withMotion(.easeOut(0.09)) { popping = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(110))
+            withMotion(MotionSettings.shared.glassSpring) { popping = false }
+        }
+    }
+
+    /// 点完成圆圈。庆祝效果打开时先画出对勾（「完整」档还会冒一圈小光点、轻震一下），停一下再真正完成，
+    /// 卡片随后离开列表。写云端失败、状态退回时对勾直接消失，不再播放第二次。
+    private func tapCircle() {
+        guard !completing else { return }
+        let motion = MotionSettings.shared
+        let feedback = CompletionFeedback.mode(level: motion.effectiveLevel, celebrate: motion.celebrate,
+                                               status: item.status)
+        let target = item
+        guard feedback != .none else {
+            Task { await model.toggleCompletion(target) }
+            return
+        }
+        completing = true
+        withoutMotion { checkDrawing = feedback == .full ? 0 : 1 }
+        if feedback == .full { PlatformActions.hapticTap() }
+        Task { @MainActor in
+            if feedback == .full {
+                // 等对勾的起始状态先画出来，再弹簧画到 1。
+                try? await Task.sleep(for: .milliseconds(16))
+                withMotion(.bouncy) { checkDrawing = 1 }
+                burst += 1
+            }
+            try? await Task.sleep(for: feedback.delay)
+            await model.toggleCompletion(target)
+            withoutMotion {
+                checkDrawing = nil
+                burst = 0
+            }
+            completing = false
         }
     }
 
@@ -210,6 +321,8 @@ struct StatusCircle: View {
     /// nil 表示原样式：灰色圆圈、绿色完成。
     var tint: Color? = nil
     var size: CGFloat = 16
+    /// 待完成状态下正在画的对勾（0…1），用于点圆圈后、真正完成前的动画；nil 为普通圆圈。
+    var drawing: Double? = nil
 
     private var ring: Color { tint ?? Color(hex: 0xB9B09C) }
     private var filled: Color { tint ?? Theme.done }
@@ -218,17 +331,15 @@ struct StatusCircle: View {
     var body: some View {
         switch status {
         case .pending:
-            Circle()
-                .stroke(ring, lineWidth: tint == nil ? 1.6 : 1.9)
-                .frame(width: size, height: size)
-        case .completed:
-            ZStack {
-                Circle().fill(filled)
-                Image(systemName: "checkmark")
-                    .font(.system(size: size * 0.55, weight: .bold))
-                    .foregroundStyle(.white)
+            if let drawing {
+                completedMark(drawing)
+            } else {
+                Circle()
+                    .stroke(ring, lineWidth: tint == nil ? 1.6 : 1.9)
+                    .frame(width: size, height: size)
             }
-            .frame(width: size, height: size)
+        case .completed:
+            completedMark(1)
         case .abandoned:
             ZStack {
                 Circle().stroke(abandonedRing, lineWidth: 1.6)
@@ -238,6 +349,20 @@ struct StatusCircle: View {
             }
             .frame(width: size, height: size)
         }
+    }
+
+    /// 已完成的样子：实心圆 + 白色对勾。progress 从 0 到 1 时圆从小弹到正常大小、对勾一笔画出。
+    private func completedMark(_ progress: Double) -> some View {
+        ZStack {
+            Circle()
+                .fill(filled)
+                .scaleEffect(0.6 + 0.4 * progress)
+            CheckmarkShape()
+                .trim(from: 0, to: min(max(progress, 0), 1))
+                .stroke(Color.white, style: StrokeStyle(lineWidth: max(1.6, size * 0.13), lineCap: .round, lineJoin: .round))
+                .frame(width: size * 0.62, height: size * 0.62)
+        }
+        .frame(width: size, height: size)
     }
 }
 

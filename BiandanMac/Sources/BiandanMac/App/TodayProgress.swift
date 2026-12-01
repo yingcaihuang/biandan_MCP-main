@@ -84,7 +84,7 @@ extension AppModel {
         case .collected: query.collected = true
         default: break
         }
-        let items = snapshot.items(query)
+        let items = cachedItems(query)
         if item == .undated { return .makeUndated(items) }
         let range = summaryRange.bounds(today: today)
         return .make(items, start: range.start, end: range.end)
@@ -101,7 +101,7 @@ extension AppModel {
         default: break
         }
         let range = summaryRange.bounds(today: today)
-        return snapshot.items(query).filter {
+        return cachedItems(query).filter {
             !$0.task.undated && $0.status != .abandoned && $0.occurrence.overlaps(range.start, range.end)
         }
     }

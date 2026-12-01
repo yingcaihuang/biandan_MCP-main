@@ -135,13 +135,13 @@ struct ContentArea: View {
             VStack(spacing: 8) {
                 if showBar {
                     BatchActionBar()
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .motionTransition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 BatchProgressBanner()
                 OperationBanner()
             }
-            .animation(.easeInOut(duration: 0.2), value: showBar)
-            .animation(.easeInOut(duration: 0.2), value: model.batchProgress == nil)
+            .motionAnimation(.easeInOut(0.2), value: showBar)
+            .motionAnimation(.easeInOut(0.2), value: model.batchProgress == nil)
         }
         .onChange(of: model.effectiveMode) { _, mode in
             if mode == .quadrant { Onboarding.shared.mark(.quadrant) }

@@ -64,10 +64,10 @@ struct SettingsView: View {
         paneRaw = SettingsPane.advanced.rawValue
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
-            withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(anchor.rawValue, anchor: .top) }
-            withAnimation(.easeOut(duration: 0.2)) { model.settingsHighlight = anchor }
+            withMotion(.scroll(0.3)) { proxy.scrollTo(anchor.rawValue, anchor: .top) }
+            withMotion(.easeOut(0.2)) { model.settingsHighlight = anchor }
             try? await Task.sleep(for: .seconds(1.8))
-            withAnimation(.easeOut(duration: 0.5)) {
+            withMotion(.easeOut(0.5)) {
                 if model.settingsHighlight == anchor { model.settingsHighlight = nil }
             }
         }
@@ -808,6 +808,10 @@ private struct AdvancedPane: View {
                 ThemedRow("完成圆圈使用分类颜色") { ThemedSwitch(isOn: $model.tintCheckboxByList) }
             }
 
+            MotionSettingsSection()
+
+            GlassSpringSettingsSection()
+
             InspectorSection("本机文件") {
                 PathRow(title: "本地数据库", url: try? LocalStore.defaultURL())
                 PathRow(title: "同步诊断日志", url: SyncDiagnostics.fileURL)
@@ -1377,7 +1381,7 @@ private struct CopyButton: View {
             Label(copied ? "已拷贝" : title, systemImage: copied ? "checkmark" : "doc.on.doc")
         }
         .buttonStyle(.themed)
-        .animation(.easeInOut(duration: 0.15), value: copied)
+        .motionAnimation(.easeInOut(0.15), value: copied)
     }
 }
 

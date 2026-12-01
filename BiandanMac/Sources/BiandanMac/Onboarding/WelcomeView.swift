@@ -71,7 +71,7 @@ struct WelcomeView: View {
             Spacer(minLength: 12)
             pageView(current)
                 .id(page)
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 28)), removal: .opacity))
+                .motionTransition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 28)), removal: .opacity))
             Spacer(minLength: 12)
             bottomBar
         }
@@ -79,7 +79,7 @@ struct WelcomeView: View {
         .padding(.vertical, 26)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
-        .animation(.easeInOut(duration: 0.25), value: page)
+        .motionAnimation(.easeInOut(0.25), value: page)
     }
 
     private var topBar: some View {

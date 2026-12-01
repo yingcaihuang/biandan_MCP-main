@@ -49,7 +49,7 @@ struct IOSTimelineCard: View {
                 Spacer(minLength: 4)
                 if timed {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
+                        withMotion(.easeInOut(0.15)) { expanded.toggle() }
                         IOSTimelinePrefs().setExpanded(expanded)
                     } label: {
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")

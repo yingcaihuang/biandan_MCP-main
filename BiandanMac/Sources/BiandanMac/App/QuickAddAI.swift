@@ -41,7 +41,7 @@ enum QuickAddAI {
         if !split.rest.isEmpty { candidate.title = split.rest }
         // 在某个分类里添加时就放在这个分类；在「全部」「今天」这类地方才用 AI 建议的分类。
         var listID = preset.listID
-        if listID == TodoList.defaultID, case .existing(let id) = candidate.category { listID = id }
+        if !preset.listPinned, case .existing(let id) = candidate.category { listID = id }
         if let explicit = draft.listID { listID = explicit }
         guard var input = candidate.input(listID: listID) else { return nil }
         input.important = draft.important ?? (candidate.quadrant.isImportant || preset.important)

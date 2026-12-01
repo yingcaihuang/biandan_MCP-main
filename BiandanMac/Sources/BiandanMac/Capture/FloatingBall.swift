@@ -333,10 +333,11 @@ final class FloatingBallView: NSView {
 
 /// 小球的画面：类似 Siri 的流动光球，配色取自应用图标（深橙、橙、琥珀、亮黄、蜜桃）。
 /// 平时缓慢流动；悬停时变亮、加快；识别中转得更快并加一圈光弧；拖入时放大并显示「＋」。
-/// 系统开启「减弱动态效果」时静止。
+/// 动画设置不是「完整」、低电量模式时静止（含系统「减弱动态效果」）。
 struct FloatingBallVisual: View {
     let state: FloatingBallState
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 读统一的动画设置：浮窗球是单独的 NSPanel，设置改了也会实时生效。
+    private var reduceMotion: Bool { !MotionSettings.shared.allowsLoops }
     static let decisionColor = Color(hex: 0x22D3EE)
 
     var body: some View {
@@ -352,14 +353,14 @@ struct FloatingBallVisual: View {
         }
         .frame(width: SiriOrb.diameter, height: SiriOrb.diameter)
         .scaleEffect(scale)
-        .animation(.spring(response: 0.28, dampingFraction: 0.7), value: scale)
+        .motionAnimation(.spring(response: 0.28, damping: 0.7), value: scale)
         .frame(width: FloatingBallController.size, height: FloatingBallController.size)
         .overlay(alignment: .topTrailing) {
             if let badge = state.badge {
                 DecisionBadge(outcome: badge).padding(7)
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.65), value: state.badge)
+        .motionAnimation(.spring(response: 0.3, damping: 0.65), value: state.badge)
     }
 }
 
@@ -377,7 +378,7 @@ private struct DecisionBadge: View {
             .background(Circle().fill(tint))
             .overlay(Circle().stroke(.white, lineWidth: 1.5))
             .shadow(color: .black.opacity(0.22), radius: 1.5, y: 0.5)
-            .transition(.scale.combined(with: .opacity))
+            .motionTransition(.scale.combined(with: .opacity))
     }
 }
 

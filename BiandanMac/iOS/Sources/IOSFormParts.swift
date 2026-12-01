@@ -55,7 +55,7 @@ struct IOSExpandRow<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             Button {
-                withAnimation(.snappy(duration: 0.2)) { expanded.toggle() }
+                withMotion(.easeOut(0.2)) { expanded.toggle() }
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: icon).frame(width: 22).foregroundStyle(.secondary)
@@ -73,50 +73,30 @@ struct IOSExpandRow<Content: View>: View {
             if expanded {
                 VStack(alignment: .leading, spacing: 10) { content() }
                     .padding(.bottom, 12)
-                    .transition(.opacity)
+                    .motionTransition(.opacity)
             }
         }
     }
 }
 
-// MARK: - 清单浮层
+// MARK: - 分类浮层
 
-/// 未分类在最前，其余按清单顺序；选中为橙色勾，未选为空圆。
+/// 添加待办、任务详情的分类：和待办行、「更多」面板同一个色点星云胶囊（IOSListChooser），选好后点「设为「X」」。
+/// 这里改的是还没保存的草稿，所以用「设为」。
 struct IOSListPopover: View {
     let lists: [TodoList]
     @Binding var selection: String
+    /// 新建待办：没有「工作」时最前面有个待建的「工作」（添加时才新建）。任务详情改的是已有待办，不传。
+    var forNewTask = false
     var onPick: () -> Void = {}
 
-    private var ordered: [TodoList] {
-        lists.filter(\.isDefault) + lists.filter { !$0.isDefault }
-    }
-
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(ordered) { list in
-                    Button {
-                        selection = list.id3
-                        onPick()
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "folder.fill").foregroundStyle(list.swatch)
-                            Text(list.displayName).foregroundStyle(.primary)
-                            Spacer(minLength: 16)
-                            Image(systemName: selection == list.id3 ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(selection == list.id3 ? IOSColors.selectedOrange : Color.secondary.opacity(0.5))
-                        }
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
+        IOSPickerPopover(title: "分类", width: 320) {
+            IOSListChooser(current: selection, verb: "设为", forNewTask: forNewTask) { id in
+                selection = id
+                onPick()
             }
-            .padding(.vertical, 6)
         }
-        .frame(minWidth: 220, maxHeight: 360)
-        .presentationCompactAdaptation(.popover)
     }
 }
 
@@ -127,47 +107,18 @@ extension Quadrant {
     static let grid: [[Quadrant]] = [[.importantUrgent, .importantNotUrgent], [.notImportantUrgent, .neither]]
 }
 
+/// 添加待办、任务详情的四象限：和待办行同一个 2×2 粒子面板（IOSQuadrantChooser），选好后点「设为「X」」。
 struct IOSQuadrantPopover: View {
     @Binding var quadrant: Quadrant
-    @AppStorage("biandan.ios.quadrantHintSeen") private var hintSeen = false
+    var onPick: () -> Void = {}
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text(quadrant.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(quadrant.tint)
-            VStack(spacing: 14) {
-                ForEach(Quadrant.grid.indices, id: \.self) { row in
-                    HStack(spacing: 22) {
-                        ForEach(Quadrant.grid[row], id: \.self) { item in
-                            Button { quadrant = item } label: {
-                                Circle()
-                                    .fill(item.tint)
-                                    .frame(width: 32, height: 32)
-                                    .overlay {
-                                        if item == quadrant {
-                                            Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                                        }
-                                    }
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(item.title)
-                        }
-                    }
-                }
-            }
-            if !hintSeen {
-                VStack(spacing: 6) {
-                    Text("点圆点切换重要 / 紧急").font(.footnote).foregroundStyle(.secondary)
-                    Button("我知道了") { hintSeen = true }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(IOSColors.selectedOrange)
-                }
+        IOSPickerPopover(title: "四象限", width: 300) {
+            IOSQuadrantChooser(current: quadrant, padHeight: 160, verb: "设为") { picked in
+                quadrant = picked
+                onPick()
             }
         }
-        .padding(18)
-        .frame(minWidth: 200)
-        .presentationCompactAdaptation(.popover)
     }
 }
 
@@ -218,18 +169,20 @@ struct IOSReminderMenu: View {
 
 // MARK: - 日期
 
-/// 日期菜单：今天 / 明天 / 下周一 / 选择日期… / 无日期。
+/// 日期：点胶囊弹出和待办行改期同一个粒子滑杆（IOSRescheduleSlider），在今天 / 明天 / 下周一之间选，
+/// 下面「选日期…」「无日期」，最后点「设为明天（12月1日）」。
 struct IOSDateMenu: View {
     @Binding var draft: IOSTaskDraft
     let today: LocalDate
     var onChange: () -> Void = {}
-    @State private var picking = false
+    @State private var open = false
 
     private func set(_ date: LocalDate?) {
         draft.startDate = date
         draft.endDate = date
         if date == nil { draft.repeatRule = nil }
         onChange()
+        open = false
     }
 
     static func nextMonday(after today: LocalDate) -> LocalDate {
@@ -242,27 +195,22 @@ struct IOSDateMenu: View {
         IOSDateFormat.menuTitle(date, today: today)
     }
     var body: some View {
-        Menu {
-            Button("今天") { set(today) }
-            Button("明天") { set(today.adding(days: 1)) }
-            Button("下周一") { set(Self.nextMonday(after: today)) }
-            Button("选择日期…") { picking = true }
-            Button("无日期") { set(nil) }
-        } label: {
+        Button { open = true } label: {
             IOSChip(icon: "calendar", title: Self.title(draft.startDate, today: today), active: draft.startDate != nil)
         }
-        .sheet(isPresented: $picking) {
-            NavigationStack {
-                DatePicker("日期", selection: IOSFormTime.binding(Binding(get: { draft.startDate }, set: { set($0) }), fallback: today),
-                           displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .iosChineseDatePicker()
-                    .padding()
-                    .navigationTitle("选择日期")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { picking = false } } }
+        .buttonStyle(.plain)
+        .accessibilityLabel("日期：\(Self.title(draft.startDate, today: today))")
+        .popover(isPresented: $open) {
+            IOSPickerPopover(title: "日期", width: 320) {
+                IOSRescheduleSlider(
+                    options: IOSQuickActionRules.dateOptions(current: draft.startDate, today: today),
+                    canClear: draft.startDate != nil,
+                    onPick: { set($0.date) },
+                    onClear: { set(nil) },
+                    onCustom: { set($0) },
+                    customStart: draft.startDate ?? today,
+                    verb: "设为")
             }
-            .presentationDetents([.medium])
         }
     }
 }

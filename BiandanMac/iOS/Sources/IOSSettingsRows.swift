@@ -19,6 +19,12 @@ enum IOSSettingsCapability: String, CaseIterable {
     case fabPosition       // IOSFabPlacement：恢复悬浮「+」默认位置
     case appVersion        // Bundle 版本
     case signOut           // signOut(keepCache: true)
+    case motionLevel       // MotionSettings.level（完整 / 精简 / 关闭）
+    case motionCardSpring  // MotionSettings.cardSpring
+    case motionCelebrate   // MotionSettings.celebrate
+    case motionLiquidRing  // MotionSettings.liquidRing
+    case motionPixelCat    // MotionSettings.pixelCat
+    case pomodoroStyle     // MotionSettings.pomodoroDialStyle（经典 / 液体 / 星点）
 }
 
 struct IOSSettingsRowSpec: Identifiable {
@@ -59,6 +65,14 @@ enum IOSSettingsCatalog {
             IOSSettingsRowSpec(capability: .timelineCalendar, title: "日历显示时光轴", icon: "chart.line.uptrend.xyaxis", tint: Color(hex: 0x4BD08B)),
             IOSSettingsRowSpec(capability: .timelineQuadrant, title: "四象限显示时光轴", icon: "chart.line.uptrend.xyaxis", tint: Color(hex: 0xA56BFF)),
             IOSSettingsRowSpec(capability: .fabPosition, title: "恢复「+」默认位置", icon: "plus.circle.fill", tint: IOSColors.selectedOrange),
+        ]),
+        IOSSettingsGroupSpec(id: "motion", title: "动画", rows: [
+            IOSSettingsRowSpec(capability: .motionLevel, title: "界面动画", icon: "wand.and.stars", tint: Color(hex: 0xFF8A3D)),
+            IOSSettingsRowSpec(capability: .motionCardSpring, title: "卡片弹簧手感", icon: "hand.tap.fill", tint: Color(hex: 0x3AA0FF)),
+            IOSSettingsRowSpec(capability: .motionCelebrate, title: "完成时的庆祝效果", icon: "checkmark.seal.fill", tint: Color(hex: 0x4BD08B)),
+            IOSSettingsRowSpec(capability: .motionLiquidRing, title: "完成率液面", icon: "drop.fill", tint: Color(hex: 0x2FB5C8)),
+            IOSSettingsRowSpec(capability: .motionPixelCat, title: "番茄钟像素小猫", icon: "cat.fill", tint: Color(hex: 0xF5A64A)),
+            IOSSettingsRowSpec(capability: .pomodoroStyle, title: "倒计时样式", icon: "timer", tint: Color(hex: 0xE5483A)),
         ]),
         IOSSettingsGroupSpec(id: "about", title: "关于", rows: [
             IOSSettingsRowSpec(capability: .appVersion, title: "版本", icon: "info.circle.fill", tint: Color(hex: 0x8E5BD6)),

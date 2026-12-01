@@ -13,6 +13,10 @@ struct IOSFocusPage: View {
     @State private var showPicker = false
     @State private var confirmEnd = false
     @State private var keepAwake = false
+    /// 点「专注时长」或空闲时的大圆环，弹出暖色粒子滑杆。
+    @State private var showDuration = false
+    /// 切到别的标签后，这一页保留在后台，大圆环不用再每 0.5 秒刷新。
+    @Environment(\.pageVisible) private var pageVisible
 
     private var todayRecords: [FocusRecord] { model.snapshot.focus(from: model.today, to: model.today) }
 
@@ -21,16 +25,23 @@ struct IOSFocusPage: View {
             if showsHeader { IOSHeaderBar(title: "番茄钟", onMenu: onMenu, onAI: onAI, onAvatar: onAvatar) }
             ScrollView {
                 VStack(spacing: 18) {
-                    TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                    TimelineView(.animation(minimumInterval: 0.5, paused: !pageVisible)) { context in
                         VStack(spacing: 18) {
                             if let session = model.pomodoro {
                                 IOSPomodoroDialBlock(session: session, now: context.date, size: 240, clockSize: 48)
                                     .padding(.top, 8)
                             } else {
                                 idleRing.padding(.top, 8)
+                                    .contentShape(Circle())
+                                    .onTapGesture { showDuration = true }
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityHint("选择专注时长")
                             }
                             linkRow
                         }
+                    }
+                    if MotionSettings.shared.pixelCatActive {
+                        PomodoroCatStrip(session: model.pomodoro)
                     }
                     if model.pomodoro == nil { durationCard }
                     controls
@@ -50,6 +61,7 @@ struct IOSFocusPage: View {
             if IOSLaunchSheet.current == "focus-picker" { showPicker = true }
         }
         .iosPomodoroEndConfirmation(isPresented: $confirmEnd, model: model)
+        .sheet(isPresented: $showDuration) { durationSheet }
         .onChange(of: keepAwake) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; keepAwake = false }
     }
@@ -98,34 +110,50 @@ struct IOSFocusPage: View {
     }
 
     private var durationCard: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                ForEach(PomodoroSession.presets, id: \.self) { minutes in
-                    let selected = model.pomodoroMinutes == minutes
-                    Button { model.pomodoroMinutes = minutes } label: {
-                        Text("\(minutes)")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(selected ? Color.white : Theme.text)
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .background(Capsule().fill(selected ? IOSColors.selectedOrange : Color.clear))
-                            .overlay(Capsule().stroke(selected ? Color.clear : Theme.subtext.opacity(0.35), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(minutes) 分钟")
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
+        let minutes = model.pomodoroMinutes
+        return Button { showDuration = true } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "timer")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(PomodoroWarmth.color(at: PomodoroDurationScale.position(of: minutes)))
+                Text("专注时长").foregroundStyle(Theme.text)
+                Spacer(minLength: 8)
+                Text("\(minutes) 分钟").font(.system(size: 16, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
+                Image(systemName: "chevron.up").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.subtext)
             }
-            Stepper(value: Binding(get: { model.pomodoroMinutes }, set: { model.pomodoroMinutes = $0 }), in: 5...120, step: 5) {
-                HStack {
-                    Text("专注").foregroundStyle(Theme.text)
-                    Spacer()
-                    Text("\(model.pomodoroMinutes) 分钟").foregroundStyle(Theme.subtext).monospacedDigit()
-                }
-                .font(.system(size: 16))
+            .font(.system(size: 16))
+            .padding(.horizontal, 14).padding(.vertical, 14)
+            .frame(maxWidth: .infinity)
+            .iosGlassCard(cornerRadius: 14)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("专注时长 \(minutes) 分钟")
+        .accessibilityHint("选择专注时长")
+    }
+
+    /// 弹出的时长选择：暖色粒子滑杆 + 「开始专注」。
+    private var durationSheet: some View {
+        let binding = Binding(get: { model.pomodoroMinutes }, set: { model.pomodoroMinutes = $0 })
+        return VStack(spacing: 18) {
+            HStack {
+                Text("专注时长").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text)
+                Spacer()
+                Button("完成") { showDuration = false }
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(IOSColors.selectedOrange)
+            }
+            PomodoroDurationPicker(minutes: binding, range: 5...120, trackHeight: 46)
+            IOSPomodoroPrimaryButton(title: "开始 \(model.pomodoroMinutes) 分钟专注", systemImage: "play.fill") {
+                showDuration = false
+                startPomodoro(model.pomodoroMinutes, linked, nil)
             }
         }
-        .padding(14)
-        .iosGlassCard(cornerRadius: 14)
+        .padding(.horizontal, 20)
+        .padding(.top, 22)
+        .padding(.bottom, 12)
+        .presentationDetents([.height(340)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(IOSColors.backgroundBottom)
     }
 
     @ViewBuilder private var controls: some View {
