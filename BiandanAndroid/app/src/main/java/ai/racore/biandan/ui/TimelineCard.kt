@@ -49,7 +49,7 @@ fun TimelineCard(st: AppState, page: TimelinePrefs.Page = TimelinePrefs.Page.LIS
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                    Ring(pct / 100f, BiandanAccent, Modifier.fillMaxSize(), 7f)
+                    ProgressRing(done, total, range.title, Modifier.fillMaxSize())
                     Text("$pct%", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
                 Spacer(Modifier.width(14.dp))

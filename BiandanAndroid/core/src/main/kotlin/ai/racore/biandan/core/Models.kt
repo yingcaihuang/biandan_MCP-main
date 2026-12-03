@@ -63,10 +63,31 @@ class TodoList(val id3: String, val favoritesName: String, val favoritesColor: I
 
     /** Default list is always shown as 未分类. */
     val displayName: String get() = if (isDefault) "未分类" else favoritesName.ifEmpty { "未命名" }
+    /** 待建分类（「n:工作」）：只在内存里，添加待办时才真正新建。 */
+    val isPending: Boolean get() = pendingName(id3) != null
 
     companion object {
         const val DEFAULT_ID = "1"
         val synthesizedDefault = TodoList(DEFAULT_ID, "未分类", 0)
+
+        // 新建时的默认分类（Swift Models.swift「新建时的默认分类」）：新建待办默认放进「工作」，不再默认「未分类」
+        // （顺手一点就落进未分类，用户容易选错）。还没有「工作」时用待建 ID「n:工作」占位：界面照常显示「工作」，
+        // 添加时 AppState.addTask 先按名字找同名分类，找不到才新建。「n:」开头的 ID 不会写进云端。
+        // 数据层（CreateTaskInput / NewTaskPreset 的默认值）仍是「未分类」，只有界面入口用这条规则。
+        const val PREFERRED_NAME = "工作"
+        const val PENDING_PREFIX = "n:"
+        fun pendingId(name: String): String = PENDING_PREFIX + name
+        /** 待建分类的名字；普通分类 ID 返回 null。 */
+        fun pendingName(id: String): String? =
+            if (!id.startsWith(PENDING_PREFIX)) null else id.removePrefix(PENDING_PREFIX).trim().ifEmpty { null }
+        val preferredPendingId: String get() = pendingId(PREFERRED_NAME)
+        /** 新建分类的颜色：内置情景（「工作」等）用情景色，其余按名字散列。 */
+        fun pendingColorIndex(name: String): Int =
+            SceneCategories.scenes.firstOrNull { it.name == name }?.colorIndex ?: (((name.hashCode() % 10) + 10) % 10)
+        fun pending(name: String): TodoList = TodoList(pendingId(name), name, pendingColorIndex(name))
+        /** 默认分类：已有「工作」就用它，否则是待建的「n:工作」。 */
+        fun defaultTaskListId(lists: List<ListRef>): String =
+            lists.firstOrNull { it.id != DEFAULT_ID && it.name == PREFERRED_NAME }?.id ?: preferredPendingId
     }
 }
 

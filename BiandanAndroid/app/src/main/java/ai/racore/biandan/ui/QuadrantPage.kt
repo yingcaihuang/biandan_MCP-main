@@ -137,7 +137,7 @@ private fun QuadrantCell(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(q.title + "  " + list.size, color = color, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2, modifier = Modifier.weight(1f))
             Icon(Icons.Filled.Add, "添加", tint = color, modifier = Modifier.size(24.dp).clickable {
-                st.composing = NewTaskPreset(important = q.isImportant, urgent = q.isUrgent, date = st.today)
+                st.composing = st.newTaskPreset(date = st.today, important = q.isImportant, urgent = q.isUrgent)
             })
         }
         Spacer(Modifier.height(6.dp))

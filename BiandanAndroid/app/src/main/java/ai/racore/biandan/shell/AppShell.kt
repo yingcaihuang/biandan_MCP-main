@@ -141,7 +141,7 @@ private fun handleShortcut(e: KeyEvent, st: AppState, session: ai.racore.biandan
         else -> return false
     }
     when (val a = Shortcuts.resolve(ch, e.isShiftPressed) ?: return false) {
-        ShortcutAction.NewTask -> st.composing = NewTaskPreset(date = st.newTaskDate())
+        ShortcutAction.NewTask -> st.composing = st.newTaskPreset()
         ShortcutAction.SmartAdd -> st.smartAdding = true
         ShortcutAction.Search -> st.tab = Tab.List
         ShortcutAction.Settings -> st.page = Page.Settings
@@ -387,7 +387,7 @@ private fun BoxWithConstraintsScope.DraggableFab(st: AppState) {
         Modifier.offset { androidx.compose.ui.unit.IntOffset((cx - sizePx / 2).toInt(), (cy - sizePx / 2).toInt()) }
             .size(60.dp).graphicsLayer { val k = if (drag != null) 1.1f else 1f; scaleX = k; scaleY = k }
             .clip(CircleShape).background(BiandanAccent)
-            .pointerInput(Unit) { detectTapGestures { st.composing = NewTaskPreset(date = st.newTaskDate()) } }
+            .pointerInput(Unit) { detectTapGestures { st.composing = st.newTaskPreset() } }
             .pointerInput(w, h) {
                 detectDragGestures(
                     onDragStart = { drag = androidx.compose.ui.geometry.Offset(FabArea.centerX(placement, w, sizePx, marginPx), FabArea.centerY(placement, h, sizePx, topPx, marginPx)); st.buzz() },

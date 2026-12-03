@@ -38,6 +38,14 @@ data class AppSettings(
     /** Sync period proposed for a new import source, in minutes; 0 = one-time. */
     val importDefaultIntervalMinutes: Int = 1440,
     val importAutoSync: Boolean = true,
+    /** core MotionLevel wire value: full / reduced / off (Swift biandan.motionLevel). */
+    val motionLevel: String = "full",
+    val motionCardSpring: Boolean = true,
+    val motionCelebrate: Boolean = true,
+    val motionLiquidRing: Boolean = true,
+    val motionPixelCat: Boolean = false,
+    /** core PomodoroDialStyle wire value: classic / liquid / stars. */
+    val pomodoroDialStyle: String = "liquid",
 )
 
 class SettingsStore(private val store: DataStore<Preferences>) {
@@ -59,6 +67,12 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val aiDecisionEnabled = booleanPreferencesKey("aiDecisionEnabled")
         val importDefaultInterval = intPreferencesKey("importDefaultIntervalMinutes")
         val importAutoSync = booleanPreferencesKey("importAutoSync")
+        val motionLevel = stringPreferencesKey("motionLevel")
+        val motionCardSpring = booleanPreferencesKey("motionCardSpring")
+        val motionCelebrate = booleanPreferencesKey("motionCelebrate")
+        val motionLiquidRing = booleanPreferencesKey("motionLiquidRing")
+        val motionPixelCat = booleanPreferencesKey("motionPixelCat")
+        val pomodoroDialStyle = stringPreferencesKey("pomodoroDialStyle")
     }
 
     val settings: Flow<AppSettings> = store.data.map { p ->
@@ -77,6 +91,12 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             aiDecisionEnabled = p[K.aiDecisionEnabled] ?: d.aiDecisionEnabled,
             importDefaultIntervalMinutes = (p[K.importDefaultInterval] ?: d.importDefaultIntervalMinutes).coerceAtLeast(0),
             importAutoSync = p[K.importAutoSync] ?: d.importAutoSync,
+            motionLevel = p[K.motionLevel] ?: d.motionLevel,
+            motionCardSpring = p[K.motionCardSpring] ?: d.motionCardSpring,
+            motionCelebrate = p[K.motionCelebrate] ?: d.motionCelebrate,
+            motionLiquidRing = p[K.motionLiquidRing] ?: d.motionLiquidRing,
+            motionPixelCat = p[K.motionPixelCat] ?: d.motionPixelCat,
+            pomodoroDialStyle = p[K.pomodoroDialStyle] ?: d.pomodoroDialStyle,
         )
     }
 
@@ -99,6 +119,12 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             p[K.aiDecisionEnabled] = s.aiDecisionEnabled
             p[K.importDefaultInterval] = s.importDefaultIntervalMinutes.coerceAtLeast(0)
             p[K.importAutoSync] = s.importAutoSync
+            p[K.motionLevel] = s.motionLevel
+            p[K.motionCardSpring] = s.motionCardSpring
+            p[K.motionCelebrate] = s.motionCelebrate
+            p[K.motionLiquidRing] = s.motionLiquidRing
+            p[K.motionPixelCat] = s.motionPixelCat
+            p[K.pomodoroDialStyle] = s.pomodoroDialStyle
         }
     }
 

@@ -554,7 +554,8 @@ object QuickAddAi {
         // Inside a list, stay in it; only in "all/today" views use the AI's suggested list.
         var listId = preset.listId
         val category = candidate.category
-        if (listId == TodoList.DEFAULT_ID && category is CandidateCategory.Existing) listId = category.id
+        // 默认分类（未分类或待建的「工作」）可以被 AI 建议的已有分类替换；在某个分类里新建时不换。
+        if ((listId == TodoList.DEFAULT_ID || TodoList.pendingName(listId) != null) && category is CandidateCategory.Existing) listId = category.id
         draft.listId?.let { listId = it }
         val input = candidate.toInput(listId) ?: return null
         input.important = draft.important ?: (candidate.quadrant.isImportant || preset.important)

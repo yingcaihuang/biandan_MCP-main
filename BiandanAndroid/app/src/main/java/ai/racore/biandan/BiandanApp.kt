@@ -28,6 +28,7 @@ class BiandanApp : Application() {
         }
         state = AppState(session.source, scope, ai.racore.biandan.data.SettingsStore(this), ai.racore.biandan.data.PomodoroStateStore(this), ai.racore.biandan.notify.FocusController(this),
             secrets = ai.racore.biandan.auth.KeystoreSecretStore(this), aiRunner = NetworkAiRunner(usage), aiUsageLog = usage)
+        ai.racore.biandan.ui.SystemMotion.observe(this, state)
         scope.launch { state.restoreFocus() }
         // Re-arm the next reminder whenever the data changes (edits, sync).
         val reminders = ai.racore.biandan.notify.ReminderScheduler(ai.racore.biandan.notify.AndroidAlarmGateway(this))

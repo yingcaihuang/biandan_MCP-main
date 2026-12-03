@@ -261,8 +261,17 @@ class Session(private val app: Application, private val scope: CoroutineScope) {
         if (!settingsStore.settings.first().importAutoSync) return
         if (!importMutex.tryLock()) return
         try {
-            val due = ImportSchedule.dueSources(withContext(Dispatchers.IO) { importer.sources() }, System.currentTimeMillis())
-            for (src in due) runImportLocked(src.id)
+            val now = System.currentTimeMillis()
+            val sources = withContext(Dispatchers.IO) { importer.sources() }
+            // 连续失败的来源按自己的周期放慢（最长 12 小时），互不影响（Swift ImportBackoff）。
+            val failures = withContext(Dispatchers.IO) { sources.associate { it.id to importer.failureState(it.id) } }
+            val due = ImportSchedule.dueSources(sources, now, retryAt = { s -> failures[s.id]?.let { f -> ImportSchedule.retryAt(s, f.count, f.lastAt) } })
+            for (src in due) {
+                runImportLocked(src.id)
+                // 自动同步连续失败到 8 次：自动暂停。只在正好到 8 次时暂停一次，用户恢复后不会立刻又被停掉。
+                val after = withContext(Dispatchers.IO) { importer.failureState(src.id) }
+                if (after.count == ai.racore.biandan.core.ImportBackoff.PAUSE_AFTER) withContext(Dispatchers.IO) { importer.pause(src.id) }
+            }
         } finally { importMutex.unlock() }
     }
 

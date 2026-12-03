@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -70,17 +71,17 @@ private fun NavRow(label: String, detail: String? = null, onClick: () -> Unit) {
     }
 }
 @Composable
-private fun SwitchRow(label: String, note: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+internal fun SwitchRow(label: String, note: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 17.sp, color = InkColor)
             note?.let { Text(it, fontSize = 12.sp, color = InkSecondary) }
         }
-        Switch(checked, onChange)
+        Switch(checked, onChange, enabled = enabled)
     }
 }
 @Composable
-private fun GroupTitle(text: String) = Text(text, color = InkSecondary, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+internal fun GroupTitle(text: String) = Text(text, color = InkSecondary, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
 @Composable
 fun ComingSoonPage(st: AppState, title: String) {
     PageFrame(title, onBack = { st.page = Page.Settings }) {
@@ -129,6 +130,7 @@ fun SettingsPage(st: AppState, session: Session) {
             SwitchRow("日历时光轴", null, st.timelineEnabled(TimelinePrefs.Page.CALENDAR)) { on -> st.updateSettings { it.copy(timelineCalendar = on) } }
             SwitchRow("四象限时光轴", null, st.timelineEnabled(TimelinePrefs.Page.QUADRANT)) { on -> st.updateSettings { it.copy(timelineQuadrant = on) } }
         }
+        MotionSettingsSection(st)
         GroupTitle("AI 与决策")
         Card { NavRow("AI 智能识别", if (st.aiKeySet) aiMode.title else "未配置") { st.page = Page.AiSettings } }
         GroupTitle("数据")

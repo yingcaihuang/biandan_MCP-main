@@ -51,6 +51,16 @@ fun ListPage(st: AppState) {
     val items = remember(st.snapshot, st.view, query) {
         st.itemsFor(st.view).filter { query.isBlank() || it.task.matches(query) }
     }
+    // 行的增减（完成后离开、新建、改期）：其余卡片用柔和弹簧补位，增减的卡片淡入淡出；
+    // 超过 MotionRows.LIMIT 行时不做动画。补位跟「卡片弹簧手感」，淡入淡出「精简」档也保留（不超过 0.2 秒）。
+    val motion = LocalMotion.current
+    val prevCount = remember { intArrayOf(items.size) }
+    val rowsAnimate = MotionRows.animates(prevCount[0], items.size)
+    SideEffect { prevCount[0] = items.size }
+    val fadeSpec: androidx.compose.animation.core.FiniteAnimationSpec<Float>? =
+        if (rowsAnimate) MotionStyle.EaseOut(0.25).specOrNull(motion.effectiveLevel) else null
+    val placeSpec: androidx.compose.animation.core.FiniteAnimationSpec<IntOffset>? =
+        if (rowsAnimate && motion.cardSpringActive) MotionStyle.GENTLE.specOrNull(motion.effectiveLevel) else null
     // 一行一张卡片（用户偏好，平板也不用多列网格）；宽屏下居中并限制最大宽度，避免卡片过宽。
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyVerticalGrid(
@@ -75,7 +85,7 @@ fun ListPage(st: AppState) {
                 if (query.isNotBlank()) TextButton({ query = "" }) { Text("清除搜索") }
             }
         }
-        items(items, key = { it.id }) { ItemCard(st, it) }
+        items(items, key = { it.id }) { ItemCard(st, it, Modifier.animateItem(fadeInSpec = fadeSpec, placementSpec = placeSpec, fadeOutSpec = fadeSpec)) }
     }
     }
 }
@@ -101,7 +111,7 @@ internal val ListMaxWidth = 820.dp
 private val ActionWidth = 64.dp
 private const val LeftActionCount = 3 // revealed by swiping left: 删除 / 收藏 / 更多
 @Composable
-fun ItemCard(st: AppState, item: OccurrenceItem) {
+fun ItemCard(st: AppState, item: OccurrenceItem, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val pending = item.status == OccurrenceStatus.PENDING
     val leftMax = with(density) { (ActionWidth * LeftActionCount).toPx() }
@@ -111,7 +121,7 @@ fun ItemCard(st: AppState, item: OccurrenceItem) {
     var deleting by remember { mutableStateOf(false) }
     val animated by animateFloatAsState(offset, label = "swipe")
     val target = if (dragging) offset else animated
-    Box(Modifier.fillMaxWidth()) {
+    Box(modifier.fillMaxWidth()) {
         if (offset > 0f) Row(Modifier.matchParentSize().padding(vertical = 2.dp), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
             SwipeAction(Icons.Filled.Check, if (item.status == OccurrenceStatus.COMPLETED) "撤销" else "完成", Color(0xFF4CAF50)) { st.toggleDone(item); st.buzz(); offset = 0f }
             if (pending) SwipeAction(Icons.Filled.Block, "放弃", InkSecondary) { st.abandon(item); offset = 0f }
@@ -164,16 +174,7 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
     Box {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
-            Box(
-                Modifier.padding(top = 2.dp).size(30.dp).clip(CircleShape)
-                    .background(if (done) color else Color.Transparent)
-                    .semantics { contentDescription = if (done) "标记为未完成" else "标记为完成" }
-                    .then(Modifier.clickable { if (item.progress.targetCount > 1 && !done) st.progress(item) else { st.toggleDone(item); if (!done) st.buzz() } }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(Modifier.fillMaxSize()) { drawCircle(color, style = Stroke(2.5.dp.toPx())) }
-                if (done) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            }
+            CompletionCircle(st, item, color, Modifier.padding(top = 2.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row {
@@ -213,46 +214,18 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (InlineAction.Reschedule in shown) Box {
                     RoundIcon(Icons.Outlined.CalendarMonth, "改期", if (item.task.undated) InkSecondary else BiandanAccent) { dates = true }
-                    DropdownMenu(dates, { dates = false }) {
-                        QuickDates.available(item, st.today).forEach { c ->
-                            DropdownMenuItem(
-                                text = { Text(c.title + if (item.task.isRepeating) "（只改这一次）" else "") },
-                                onClick = {
-                                    val date = QuickDates.date(c, st.today)
-                                    if (date == null) st.clearSchedule(item.task.id1) else st.rescheduleItem(item, date)
-                                    dates = false
-                                },
-                            )
-                        }
-                    }
+                    DropdownMenu(dates, { dates = false }, containerColor = CardColor, shape = RoundedCornerShape(20.dp)) { PickerPopover { RescheduleChooser(st, item) { dates = false } } }
                 }
                 if (InlineAction.Category in shown) Box {
                     RoundIcon(Icons.Outlined.FolderOpen, "分类", InkSecondary) { menu = true }
-                    DropdownMenu(menu, { menu = false }) {
-                        s.lists.forEach { l ->
-                            DropdownMenuItem(
-                                text = { Text(l.displayName) },
-                                leadingIcon = { Box(Modifier.size(14.dp).clip(CircleShape).background(listColorOf(s, l.id3))) },
-                                onClick = { st.setList(item.task.id1, l.id3); menu = false },
-                            )
-                        }
-                    }
+                    DropdownMenu(menu, { menu = false }, containerColor = CardColor, shape = RoundedCornerShape(20.dp)) { PickerPopover { ListChooser(st, item) { menu = false } } }
                 }
                 if (InlineAction.Star in shown) RoundIcon(if (item.task.collected) Icons.Filled.Star else Icons.Outlined.StarOutline, "收藏", if (item.task.collected) Color(0xFFF5A623) else InkSecondary) { st.toggleCollected(item) }
                 // 移到象限：图标用当前象限的颜色，点开选四个象限之一（与快捷操作面板同一个 setQuadrant，受写入开关约束）。
                 if (InlineAction.Quadrant in shown) Box {
                     val current = item.task.quadrant
                     RoundIcon(Icons.Outlined.GridView, "移到象限：${current.title}", quadrantColor(current)) { quads = true }
-                    DropdownMenu(quads, { quads = false }) {
-                        Quadrant.entries.forEach { q ->
-                            DropdownMenuItem(
-                                text = { Text(q.title, fontWeight = if (q == current) FontWeight.SemiBold else FontWeight.Normal) },
-                                leadingIcon = { Box(Modifier.size(14.dp).clip(CircleShape).background(quadrantColor(q))) },
-                                trailingIcon = { if (q == current) Icon(Icons.Filled.Check, null, tint = BiandanAccent) },
-                                onClick = { if (q != current) st.setQuadrant(item.task.id1, q); quads = false },
-                            )
-                        }
-                    }
+                    DropdownMenu(quads, { quads = false }, containerColor = CardColor, shape = RoundedCornerShape(20.dp)) { PickerPopover { QuadrantChooser(st, item) { quads = false } } }
                 }
                 // 番茄钟：没有计时 → 选 15/25/45/60；就是这一项 → 打开面板；别的 → 守卫弹冲突提示。
                 if (InlineAction.Focus in shown) Box {
@@ -260,9 +233,7 @@ private fun CardBody(st: AppState, item: OccurrenceItem) {
                     RoundIcon(Icons.Outlined.Timer, "番茄钟", if (mine) BiandanAccent else InkSecondary) {
                         if (st.session == null) focus = true else st.startFocus(25, "", item)
                     }
-                    DropdownMenu(focus, { focus = false }) {
-                        PomodoroSession.presets.forEach { m -> DropdownMenuItem(text = { Text("$m 分钟") }, onClick = { focus = false; st.startFocus(m, "", item) }) }
-                    }
+                    DropdownMenu(focus, { focus = false }, containerColor = CardColor, shape = RoundedCornerShape(20.dp)) { PickerPopover { FocusChooser(st, item) { focus = false } } }
                 }
                 Spacer(Modifier.width(4.dp))
                 RoundIcon(Icons.Outlined.Delete, "删除", DangerRed) { deleteAsk = true }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,9 +44,10 @@ fun PomodoroChip(st: AppState) {
         Modifier.clip(RoundedCornerShape(50)).background(CardColor).clickable { st.panelOpen = true }.padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Ring(s.progress(st.now).toFloat(), if (s.isPaused) InkSecondary else BiandanAccent, Modifier.size(22.dp), 3f)
+        val color = PomodoroPalette.color(s, st.now)
+        PomodoroDial(s.remainingFraction(st.now).toFloat(), color, s.isPaused, 22.dp, 3.dp)
         Spacer(Modifier.width(6.dp))
-        Text(PomodoroSession.clock(s.remaining(st.now)), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (s.isPaused) InkSecondary else InkColor)
+        Text(PomodoroSession.clock(s.remaining(st.now)), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = color)
     }
 }
 
@@ -53,44 +55,109 @@ fun PomodoroChip(st: AppState) {
 @Composable
 fun PomodoroPage(st: AppState) {
     val s = st.session
-    var minutes by rememberSaveable { mutableIntStateOf(25) }
+    var minutes by rememberSaveable { mutableIntStateOf(PomodoroDurationScale.DEFAULT_MINUTES) }
     var title by rememberSaveable { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
     val linked = st.focusLinkId?.let { id -> st.itemsFor(SidebarItem.All).firstOrNull { it.id == id } }
     if (picking) FocusLinkPicker(st, { picking = false }) { st.focusLinkId = it?.id; picking = false }
-    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
-            if (s == null) {
-                Ring(0f, BiandanAccent, Modifier.fillMaxSize(), 14f)
-                Text("%02d:00".format(minutes), fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
-            } else {
-                Ring(s.progress(st.now).toFloat(), if (s.isPaused) InkSecondary else BiandanAccent, Modifier.fillMaxSize(), 14f)
-                Text(PomodoroSession.clock(s.remaining(st.now)), fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
-            }
-        }
-        if (s == null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PomodoroSession.presets.forEach { Chip("$it 分钟", selected = it == minutes, onClick = { minutes = it }) } }
+    val motion = LocalMotion.current
+    val start = { if (st.startFocus(minutes, title, linked) is PomodoroStartDecision.Start) st.focusLinkId = null }
+    // 平板横屏一屏放不下单列（圆环 + 时长 + 关联 + 输入框 + 按钮），分成左右两栏；手机竖屏保持单列。
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 720.dp && maxWidth > maxHeight
+        if (wide) {
             Row(
-                Modifier.fillMaxWidth().widthIn(max = 520.dp).clip(RoundedCornerShape(16.dp)).background(CardColor).clickable { picking = true }.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("关联事项", color = InkSecondary, fontSize = 14.sp)
-                Spacer(Modifier.width(12.dp))
-                Text(linked?.task?.taskTitle ?: "自由专注（不关联）", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (linked != null) TextButton({ st.focusLinkId = null }) { Text("清除", color = BiandanAccent) }
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                ) {
+                    if (motion.pixelCatActive) PomodoroCatStrip(st, s, Modifier.fillMaxWidth().widthIn(max = 420.dp))
+                    PomodoroDialBlock(st, s, minutes, 260.dp)
+                    TodayFocusLine(st)
+                }
+                Column(
+                    Modifier.weight(1.15f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+                ) {
+                    PomodoroControls(st, s, minutes, { minutes = it }, title, { title = it }, linked, { picking = true }, start, wide = true)
+                }
             }
-            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().widthIn(max = 520.dp), singleLine = true, label = { Text("专注内容（可选）") })
-            Button({ if (st.startFocus(minutes, title, linked) is PomodoroStartDecision.Start) st.focusLinkId = null }, Modifier.height(52.dp).widthIn(min = 200.dp), colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent)) { Text("开始专注", fontSize = 17.sp) }
         } else {
-            Text(s.title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button({ st.pauseOrResume() }, colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent)) { Text(if (s.isPaused) "继续" else "暂停") }
-                OutlinedButton({ st.panelOpen = true }) { Text("结束") }
+            Column(
+                Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp).padding(bottom = 96.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (motion.pixelCatActive) PomodoroCatStrip(st, s, Modifier.fillMaxWidth().widthIn(max = 520.dp))
+                PomodoroDialBlock(st, s, minutes, 240.dp)
+                PomodoroControls(st, s, minutes, { minutes = it }, title, { title = it }, linked, { picking = true }, start, wide = false)
+                TodayFocusLine(st)
             }
         }
-        val today = st.snapshot.focusBetween(st.today, st.today)
-        Text("今天 ${today.sumOf { it.goodCount }} 个番茄 · ${today.sumOf { it.minutes }.toInt()} 分钟", color = InkSecondary)
     }
+}
+
+/** 番茄钟页的大圆环：没在计时时满圈、颜色跟着选的时长从黄走到番茄红；计时中按剩余时间分段配色。 */
+@Composable
+private fun PomodoroDialBlock(st: AppState, s: PomodoroSession?, minutes: Int, size: androidx.compose.ui.unit.Dp) {
+    val stroke = if (size >= 250.dp) 15.dp else 14.dp
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (s == null) {
+            PomodoroDial(1f, ai.racore.biandan.core.ParticlePalette.WARM.color(PomodoroDurationScale.position(minutes)), paused = false, size = size, stroke = stroke)
+            Text("%02d:00".format(minutes), fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
+        } else {
+            PomodoroDial(s.remainingFraction(st.now).toFloat(), PomodoroPalette.color(s, st.now), s.isPaused, size, stroke)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(PomodoroSession.clock(s.remaining(st.now)), fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, color = if (s.isPaused) InkSecondary else InkColor)
+                Text("剩余 ${PomodoroPalette.percent(s, st.now)}%" + if (s.isPaused) " · 已暂停" else "", fontSize = 13.sp, color = InkSecondary)
+            }
+        }
+    }
+}
+
+/** 没在计时：时长、关联事项、专注内容、开始按钮；计时中：标题和暂停 / 结束。 */
+@Composable
+private fun PomodoroControls(
+    st: AppState, s: PomodoroSession?,
+    minutes: Int, onMinutes: (Int) -> Unit,
+    title: String, onTitle: (String) -> Unit,
+    linked: OccurrenceItem?, onPickLink: () -> Unit,
+    onStart: () -> Unit, wide: Boolean,
+) {
+    val w = Modifier.fillMaxWidth().widthIn(max = 520.dp)
+    if (s == null) {
+        Surface(shape = RoundedCornerShape(20.dp), color = CardColor, modifier = w) {
+            PomodoroDurationPicker(minutes, onMinutes, Modifier.padding(16.dp))
+        }
+        Row(
+            w.clip(RoundedCornerShape(16.dp)).background(CardColor).clickable(onClick = onPickLink).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("关联事项", color = InkSecondary, fontSize = 14.sp)
+            Spacer(Modifier.width(12.dp))
+            Text(linked?.task?.taskTitle ?: "自由专注（不关联）", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (linked != null) TextButton({ st.focusLinkId = null }) { Text("清除", color = BiandanAccent) }
+        }
+        OutlinedTextField(title, onTitle, w, singleLine = true, label = { Text("专注内容（可选）") })
+        Button(
+            onStart, (if (wide) w else Modifier.widthIn(min = 200.dp)).height(52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent),
+        ) { Text("开始 $minutes 分钟专注", fontSize = 17.sp) }
+    } else {
+        Text(s.title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button({ st.pauseOrResume() }, colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent)) { Text(if (s.isPaused) "继续" else "暂停") }
+            OutlinedButton({ st.panelOpen = true }) { Text("结束") }
+        }
+    }
+}
+
+@Composable
+private fun TodayFocusLine(st: AppState) {
+    val today = st.snapshot.focusBetween(st.today, st.today)
+    Text("今天 ${today.sumOf { it.goodCount }} 个番茄 · ${today.sumOf { it.minutes }.toInt()} 分钟", color = InkSecondary)
 }
 
 @Composable

@@ -94,7 +94,8 @@ fun ComposeSheet(st: AppState, preset: NewTaskPreset) {
             }
             SectionLabel("分类")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                lists.forEach { Chip(it.displayName, selected = (draft.listId ?: listId) == it.id3, onClick = { listId = it.id3 }) }
+                // 还没有「工作」时最前面是待建的「工作」；「未分类」排最后。
+                st.snapshot.newTaskChoiceLists.forEach { Chip(it.displayName, selected = st.snapshot.resolvedListId(draft.listId ?: listId) == it.id3, onClick = { listId = it.id3 }) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("重要", selected = draft.important ?: important, onClick = { important = !important }, color = DangerRed)
@@ -140,7 +141,7 @@ fun ItemSheet(st: AppState, id: String) {
             }
             SectionLabel("分类")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                st.snapshot.lists.forEach { l -> Chip(l.displayName, selected = d.listId == l.id3, onClick = { d = d.copy(listId = l.id3) }) }
+                st.snapshot.choiceLists.forEach { l -> Chip(l.displayName, selected = d.listId == l.id3, onClick = { d = d.copy(listId = l.id3) }) }
                 Chip("＋ 新建分类", onClick = { newList = true })
             }
             RepeatEditor(d.repeat, task.startDate.takeUnless { task.undated }) { d = d.copy(repeat = it) }
@@ -198,10 +199,19 @@ fun PomodoroPanel(st: AppState) {
     val s = st.session
     if (s == null) { st.panelOpen = false; return }
     var confirm by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = { st.panelOpen = false }, containerColor = BackgroundTop) {
-        Column(Modifier.fillMaxWidth().padding(20.dp).padding(bottom = 24.dp).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // 一打开就全部展开：面板里有小猫和大圆环，停在半展开时按钮会被挤到屏幕外。
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // 平板横屏高度只有约 800dp，大圆环缩小一些，保证「继续 / 结束」一屏可见。
+    val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 600
+    val dialSize = if (short) 140.dp else 180.dp
+    ModalBottomSheet(onDismissRequest = { st.panelOpen = false }, sheetState = sheetState, containerColor = BackgroundTop) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = 24.dp).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(s.title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(PomodoroSession.clock(s.remaining(st.now)), fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, color = if (s.isPaused) InkSecondary else BiandanAccent)
+            if (LocalMotion.current.pixelCatActive) PomodoroCatStrip(st, s, Modifier.fillMaxWidth().widthIn(max = 560.dp))
+            Box(Modifier.size(dialSize), contentAlignment = Alignment.Center) {
+                PomodoroDial(s.remainingFraction(st.now).toFloat(), PomodoroPalette.color(s, st.now), s.isPaused, dialSize, if (short) 10.dp else 12.dp)
+                Text(PomodoroSession.clock(s.remaining(st.now)), fontSize = if (short) 32.sp else 40.sp, fontWeight = FontWeight.ExtraBold, color = if (s.isPaused) InkSecondary else InkColor)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button({ st.pauseOrResume() }, colors = ButtonDefaults.buttonColors(containerColor = BiandanAccent)) { Text(if (s.isPaused) "继续" else "暂停") }
                 OutlinedButton({ confirm = true }) { Text("结束") }

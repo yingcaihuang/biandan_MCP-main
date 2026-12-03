@@ -37,6 +37,8 @@ class AppState(
     var detailId by mutableStateOf<String?>(null)
     /** Occurrence whose quick-action panel is open. */
     var panelId by mutableStateOf<String?>(null)
+    /** 「更多」面板上次停在哪个分段（改期 / 象限 / 分类 / 番茄钟）。 */
+    var panelSegment by mutableStateOf(PanelSegment.Reschedule)
     var composing by mutableStateOf<NewTaskPreset?>(null)
     var panelOpen by mutableStateOf(false)
     /** 设置里恢复「+」默认位置后加一，让悬浮按钮重新读取。 */
@@ -49,6 +51,8 @@ class AppState(
     fun newTaskDate(): LocalDate = if (tab == Tab.Calendar) (calendarSelected ?: today) else today
     /** True while the "one pomodoro at a time" dialog is shown. */
     var startBlocked by mutableStateOf(false)
+    /** 最近一次计满一个番茄的时间（epoch 毫秒）：番茄钟页的像素小猫据此开心一下（1 分钟内打开也算）。 */
+    var lastPomodoroCompletedAt by mutableStateOf<Long?>(null)
     var session by mutableStateOf<PomodoroSession?>(null)
         private set
     /** Bumped when an action should buzz (complete, delete); the shell turns it into haptic feedback. */
@@ -86,6 +90,29 @@ class AppState(
         settingsStore?.let { store -> scope.launch { store.settings.collect { settings = it } } }
     }
     fun updateSettings(change: (AppSettings) -> AppSettings) { settingsStore?.let { store -> scope.launch { store.update(change) } } }
+
+    // ---- 动画 ----
+    /** 系统关了动画（动画时长缩放为 0）。由 SystemMotion 更新。 */
+    var systemReduceMotion by mutableStateOf(false)
+        private set
+    /** 省电模式。由 SystemMotion 更新。 */
+    var lowPowerMode by mutableStateOf(false)
+        private set
+    fun setSystemMotion(reduce: Boolean, lowPower: Boolean) {
+        if (reduce != systemReduceMotion) systemReduceMotion = reduce
+        if (lowPower != lowPowerMode) lowPowerMode = lowPower
+    }
+    /** 动画设置加系统状态（设置 › 动画）。 */
+    val motion: MotionPrefs get() = MotionPrefs(
+        level = MotionLevel.fromWire(settings.motionLevel),
+        cardSpring = settings.motionCardSpring,
+        celebrate = settings.motionCelebrate,
+        liquidRing = settings.motionLiquidRing,
+        pixelCat = settings.motionPixelCat,
+        dialStyle = PomodoroDialStyle.fromWire(settings.pomodoroDialStyle),
+        systemReduceMotion = systemReduceMotion,
+        lowPower = lowPowerMode,
+    )
     /** Local AI call records for 统计 › AI 识别 (counts and timings only). */
     fun aiUsageRecords(): List<AiUsageRecord> = aiUsageLog?.all() ?: emptyList()
 
@@ -195,7 +222,22 @@ class AppState(
     fun setList(taskId: String, listId: String) = run { source.setList(taskId, listId) }
     fun reschedule(taskId: String, date: LocalDate) = run { source.reschedule(taskId, date) }
     fun updateText(taskId: String, title: String, remark: String) = run { source.updateText(taskId, title, remark) }
-    fun addTask(input: CreateTaskInput) = run { source.addTask(input, System.currentTimeMillis()) }
+    fun addTask(input: CreateTaskInput) = run {
+        input.listId = ensureListId(input.listId)
+        source.addTask(input, System.currentTimeMillis())
+    }
+    /** 待建分类（「n:工作」）→ 真实分类：有同名分类就用它，没有就新建一个（不切换侧栏）。普通 ID 原样返回。 */
+    private suspend fun ensureListId(id: String): String {
+        val name = TodoList.pendingName(id) ?: return id
+        snapshot.lists.firstOrNull { !it.isDefault && it.displayName == name }?.let { return it.id3 }
+        return source.createList(name, TodoList.pendingColorIndex(name), System.currentTimeMillis())
+    }
+    /** 新建待办的预设：在某个分类里新建就放进那个分类，否则默认「工作」（还没有时是待建的「n:工作」，添加时才新建）。 */
+    fun newTaskPreset(date: LocalDate? = newTaskDate(), important: Boolean = false, urgent: Boolean = false): NewTaskPreset {
+        val v = view
+        val list = if (tab == Tab.List && v is SidebarItem.List && snapshot.list(v.id3) != null) v.id3 else snapshot.defaultTaskListId
+        return NewTaskPreset(list, important, urgent, date)
+    }
     /** Moves just this occurrence of a repeating task, or the whole task when it does not repeat. */
     fun rescheduleItem(i: OccurrenceItem, date: LocalDate) = run {
         if (i.task.isRepeating) source.rescheduleOccurrence(i.id, date) else source.reschedule(i.task.id1, date)
@@ -288,7 +330,7 @@ class AppState(
         panelOpen = false
         persist(null)
         focusHooks?.ended(s, completed)
-        if (completed) { toast = "专注完成"; buzz() }
+        if (completed) { toast = "专注完成"; lastPomodoroCompletedAt = t; buzz() }
         val rec = s.record(t, completed) ?: return
         val end = "%s %s".format(today.iso, java.time.LocalTime.now().withNano(0).toString().let { if (it.length == 5) "$it:00" else it })
         run { source.addFocus(rec, today, end) }

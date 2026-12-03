@@ -16,6 +16,9 @@ interface ImportFeed {
 
 class ImportContext(val today: LocalDate, val weekStart: Int, val chinaMakeup: Boolean)
 
+/** [count] consecutive failed runs (newest first); [lastAt] when the newest of them ended, null when the last run succeeded. */
+class ImportFailureState(val count: Int, val lastAt: Long?)
+
 /** [error] null = success. [counts] is what was written even when some rows failed. */
 class ImportOutcome(val counts: ImportCounts, val error: String?)
 
@@ -99,7 +102,7 @@ class ImportSyncer(
 
     private suspend fun finish(source: ImportSource, counts: ImportCounts, error: String?): ImportOutcome {
         val now = clock()
-        val problem = error ?: if (counts.failed > 0) "${counts.failed} 条没能写入" else null
+        val problem = error ?: if (counts.failed > 0) ImportBackoff.partialMessage(counts.failed) else null
         dao.addLog(ImportLogEntity(sourceId = source.id, at = now, added = counts.added + counts.restored, updated = counts.updated, removed = counts.removed, error = problem))
         if (error == null && dao.source(source.id) != null) dao.markSynced(source.id, now)
         return ImportOutcome(counts, problem)
@@ -202,5 +205,18 @@ class ImportSyncer(
     }
 
     suspend fun logs(sourceId: String, limit: Int = 100): List<ImportLogEntity> = dao.logs(sourceId, limit)
+
+    /** 最近连续失败几次、最后一次失败在什么时候（从本机同步日志里数，见 ImportBackoff）。 */
+    suspend fun failureState(sourceId: String): ImportFailureState {
+        val recent = dao.logs(sourceId, ImportBackoff.PAUSE_AFTER + 12)
+        val n = ImportBackoff.consecutiveFailures(recent.map { it.error })
+        return ImportFailureState(n, if (n > 0) recent.first().at else null)
+    }
+
+    /** 连续失败太多次：停掉这个来源的自动同步（列表里显示「已暂停」，编辑里打开「自动同步」即可恢复，仍可手动同步）。 */
+    suspend fun pause(sourceId: String) {
+        val s = dao.source(sourceId)?.toCore() ?: return
+        if (s.enabled) dao.putSource(s.copy(enabled = false).toEntity())
+    }
     suspend fun clearLogs(sourceId: String) = dao.clearLogs(sourceId)
 }

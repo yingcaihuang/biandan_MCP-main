@@ -31,6 +31,17 @@ class SettingsAndPomodoroTest {
         assertNull(t.timelineList); assertEquals(6, t.weekStart)
     }
 
+    @Test fun motionSettingsDefaultAndRoundTrip() = runBlocking {
+        val store = SettingsStore(tempStore("m1"))
+        val d = store.current()
+        assertEquals("full", d.motionLevel); assertTrue(d.motionCardSpring); assertTrue(d.motionCelebrate)
+        assertTrue(d.motionLiquidRing); assertFalse(d.motionPixelCat); assertEquals("liquid", d.pomodoroDialStyle)
+        store.update { it.copy(motionLevel = "reduced", motionCelebrate = false, motionPixelCat = true, pomodoroDialStyle = "stars") }
+        val s = store.current()
+        assertEquals("reduced", s.motionLevel); assertFalse(s.motionCelebrate); assertTrue(s.motionPixelCat); assertEquals("stars", s.pomodoroDialStyle)
+        assertTrue(s.motionCardSpring)
+    }
+
     @Test fun settingsHaveNoSecretFields() {
         val names = AppSettings::class.java.declaredFields.map { it.name.lowercase() }
         assertTrue(names.none { it.contains("key") && it != "aibaseurl" || it.contains("password") || it.contains("token") })
