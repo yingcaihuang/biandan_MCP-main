@@ -7,6 +7,7 @@
 #
 # 服务器上原来的 index.html、icon-256.png 先备份到 /root/nginx-backup/。走 ~/.ssh/config 里的 biandan-update（密钥登录）。
 # 下载按钮指向 CHANGELOG 里最新版本的 zip（dist/ 里要有这个包）。ESA 对 html 缓存 1 小时，公网可能晚一点才是新页面。
+# 页面里有 Android 版时，把 ../BiandanAndroid/dist/ 里对应的 APK 一起传到 /biandan/mac/android/，并在源站核对。
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -48,6 +49,18 @@ case "$code" in
     200|206) echo "下载链接可以访问：${ZIP_URL##*/}" ;;
     *) die "下载链接 ${ZIP_URL##*/} 返回 ${code}，不上传（先把更新包传上去）" ;;
 esac
+APK_URL="$(grep -oE 'https://[^"]+/android/Biandan-[0-9.]+\.apk' "$F" | head -1 || true)"
+APK=""
+APK_NAME=""
+APK_SHA=""
+if [ -n "$APK_URL" ]; then
+    APK_NAME="${APK_URL##*/}"
+    APK="../BiandanAndroid/dist/${APK_NAME}"
+    [ -s "$APK" ] || die "页面里的 Android 包 ${APK_NAME} 在本地找不到"
+    APK_SHA="$(shasum -a 256 "$APK" | cut -d' ' -f1)"
+    grep -qF "$APK_SHA" "$F" || die "页面里写的 APK SHA-256 和本地文件对不上"
+    echo "Android 包：${APK_NAME}"
+fi
 SHA="$(shasum -a 256 "$F" | cut -d' ' -f1)"
 
 if [ "$DRY" = 1 ]; then
@@ -60,12 +73,23 @@ TS="$(date +%Y%m%d-%H%M%S)"
 scp -q "${SSHO[@]}" "$F" "${HOST}:/tmp/biandan-site-index.${TS}.html"
 scp -q "${SSHO[@]}" "$ICON" "${HOST}:/tmp/biandan-site-icon.${TS}.png"
 if [ "$HAS_DEMO" = 1 ]; then scp -q "${SSHO[@]}" "$DEMO" "${HOST}:/tmp/biandan-site-demo.${TS}.gif"; fi
-REMOTE_SHA="$(ssh "${SSHO[@]}" "$HOST" bash -s "$TS" "$REMOTE_DIR" "$SITE_HOST" "$HAS_DEMO" <<'REMOTE'
+if [ -n "$APK" ]; then scp -q "${SSHO[@]}" "$APK" "${HOST}:/tmp/biandan-site-apk.${TS}.apk"; fi
+REMOTE_SHA="$(ssh "${SSHO[@]}" "$HOST" bash -s "$TS" "$REMOTE_DIR" "$SITE_HOST" "$HAS_DEMO" "$APK_NAME" "$APK_SHA" <<'REMOTE'
 set -e
 TS=$1
 D=$2
 H=$3
 DEMO=$4
+APKNAME=$5
+APKSHA=$6
+# APK 先放好再换页面，页面上线时下载链接已经能用
+if [ -n "$APKNAME" ]; then
+    mkdir -p "$D/android"
+    install -m 644 -o root -g root "/tmp/biandan-site-apk.$TS.apk" "$D/android/$APKNAME"
+    rm -f "/tmp/biandan-site-apk.$TS.apk"
+    got=$(curl -sk --resolve "$H:443:127.0.0.1" "https://$H/biandan/mac/android/$APKNAME" | sha256sum | cut -d' ' -f1)
+    if [ "$got" != "$APKSHA" ]; then echo "源站返回的 APK 和本地不一致" >&2; exit 3; fi
+fi
 mkdir -p /root/nginx-backup "$D"
 for f in index.html icon-256.png install.gif; do
     if [ -f "$D/$f" ]; then cp -p "$D/$f" "/root/nginx-backup/biandan-mac-$f.$TS"; fi

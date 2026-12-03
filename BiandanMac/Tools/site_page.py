@@ -27,6 +27,11 @@ OUT = HERE / "dist" / "site"
 UPDATE_BASE = "https://www.aigslb.link/biandan/mac/update"
 APPCAST_PATH = "/biandan/mac/update/appcast.xml"
 RELEASES = "https://github.com/yingcaihuang/biandan_MCP-main/releases"
+# Android 正式版：BiandanAndroid/scripts/build_release.sh 生成 BiandanAndroid/dist/Biandan-<版本>.apk，
+# Tools/sync_site.sh 把它传到 /biandan/mac/android/。没有 APK 时页面不显示 Android 区。
+ANDROID_DIR = HERE.parent / "BiandanAndroid"
+ANDROID_BASE = "https://www.aigslb.link/biandan/mac/android"
+ANDROID_RELEASES = {26: "8.0", 27: "8.1", 28: "9", 29: "10", 30: "11", 31: "12", 32: "12L", 33: "13", 34: "14", 35: "15"}
 
 # (id, 图标, 颜色, 标题, 一句话, [(功能, 说明)])
 FEATURES = [
@@ -205,6 +210,35 @@ def make_icon():
     return False
 
 
+def android_apk():
+    """Android 正式版的信息；BiandanAndroid/dist/ 里没有当前 versionName 的 APK 就返回 None。"""
+    gradle = ANDROID_DIR / "app" / "build.gradle.kts"
+    if not gradle.is_file():
+        return None
+    text = gradle.read_text(encoding="utf-8")
+    m = re.search(r'versionName\s*=\s*"([^"]+)"', text)
+    if not m:
+        return None
+    v = m.group(1)
+    apk = ANDROID_DIR / "dist" / f"Biandan-{v}.apk"
+    if not apk.is_file():
+        return None
+    data = apk.read_bytes()
+    sdk = re.search(r"minSdk\s*=\s*(\d+)", text)
+    system = "Android"
+    if sdk:
+        n = int(sdk.group(1))
+        system = f"Android {ANDROID_RELEASES.get(n, f'API {n}')} 及以上"
+    return {
+        "version": v,
+        "size": len(data),
+        "sha": hashlib.sha256(data).hexdigest(),
+        "url": f"{ANDROID_BASE}/{apk.name}",
+        "system": system,
+        "date": datetime.date.fromtimestamp(apk.stat().st_mtime).isoformat(),
+    }
+
+
 CSS = r"""
 :root{--bg:#F4EFE3;--panel:#FBF8F1;--card:#FFFDF8;--line:#E6DFCF;--text:#1F1D1A;--sub:#8A8273;--field:#B3AA97;
 --accent:#F5B800;--orange:#F08A24;--sel:#FFF4CC;--done:#5DB65A;--over:#D93025;--q1:#E5483A;--q2:#E9BC12;--q3:#4BA9E0;--q4:#5DB65A}
@@ -325,6 +359,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-bet
 .dl-band h3{margin:0;font-size:22px;font-weight:900}.dl-band p{margin:2px 0 0;color:#6B5412;font-size:13.5px}
 .dl-band .cta{margin-left:auto}
 .sha{font:11.5px/1.5 ui-monospace,Menlo,monospace;color:var(--sub);word-break:break-all;flex-basis:100%}
+.dl-band.dl-android{background:linear-gradient(135deg,#E9F6E6,#DDF0F7);border-color:#C4E3C6}.dl-band.dl-android p{color:#2F5E3A}
 @media (max-width:860px){.hero .wrap{grid-template-columns:1fr}.stage{height:240px}.grid,.install{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}h1{font-size:38px}nav.links{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 """
@@ -430,13 +465,45 @@ def main():
     V = esc(v)
     Z = esc(zip_url)
 
+    # Android 区的链接不带 js-dl / js-ver / js-size：页面脚本按 appcast 换 Mac 下载时不能动它们。
+    apk = android_apk()
+    android_nav = android_hero = android_html = android_foot = ""
+    android_desc = ""
+    if apk:
+        A = esc(apk["url"])
+        AV = esc(apk["version"])
+        AS = esc(apk["system"])
+        android_nav = '<a href="#android">Android</a>'
+        android_hero = '<a class="btn btn-ghost" href="#android">Android 版</a>'
+        android_desc = "也有 Android 版。"
+        android_foot = f' · <a href="{A}">Android 版 APK</a>'
+        android_html = f"""
+  <section id="android">
+    <h2>Android 版</h2>
+    <p class="sec-lead">{AS}的手机和平板，和鸿蒙、Mac 上的便单用同一个账号同步。</p>
+    <div class="install">
+      <div class="step"><div class="n">1</div><h4>下载</h4><p>在手机浏览器里点下面的按钮，下载 APK（{mb(apk['size'])}）。</p></div>
+      <div class="step"><div class="n">2</div><h4>允许安装</h4><p>打开下载好的 APK。第一次安装时系统会提示不允许安装未知应用，按提示允许这个浏览器或文件管理器安装应用，再返回继续安装。</p></div>
+      <div class="step"><div class="n">3</div><h4>登录</h4><p>打开便单，用华为账号登录，就能看到云端的日程。</p></div>
+    </div>
+    <div class="notice">出了新版本，从这个页面下载新的 APK 直接覆盖安装就行，不用先卸载，本机的数据和设置都会保留。</div>
+    <div style="height:22px"></div>
+    <div class="dl-band dl-android">
+      <img src="icon-256.png" alt="">
+      <div><h3>便单 Android {AV}</h3><p>{esc(apk['date'])} 发布 · {mb(apk['size'])} · {AS}</p></div>
+      <div class="cta"><a class="btn btn-primary" href="{A}" download>下载 APK</a></div>
+      <div class="sha">SHA-256：{apk['sha']}</div>
+    </div>
+  </section>
+"""
+
     page = f"""<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>便单 for Mac · 功能一览与下载</title>
-<meta name="description" content="便单 macOS 客户端：列表、四象限、日历时间轴，桌面浮窗球从聊天里识别日程，AI 快速添加，提醒与导入日历。下载最新版 {V}。">
+<meta name="description" content="便单 macOS 客户端：列表、四象限、日历时间轴，桌面浮窗球从聊天里识别日程，AI 快速添加，提醒与导入日历。下载最新版 {V}。{android_desc}">
 <meta name="theme-color" content="#F4EFE3">
 <meta property="og:title" content="便单 for Mac">
 <meta property="og:description" content="把聊天里的日程一键收进来，到点提醒，四象限排优先级。">
@@ -446,7 +513,7 @@ def main():
 <body data-version="{V}">
 <header class="top"><div class="wrap">
   <a class="brand" href="#"><img src="icon-256.png" alt="">便单 <span style="font-weight:600;color:var(--sub)">for Mac</span></a>
-  <nav class="links"><a href="#install">安装</a><a href="#changelog">更新记录</a><a href="#features">功能</a></nav>
+  <nav class="links"><a href="#install">安装</a>{android_nav}<a href="#changelog">更新记录</a><a href="#features">功能</a></nav>
   <a class="btn btn-primary btn-sm js-dl" href="{Z}">下载 <span class="js-ver">{V}</span></a>
 </div></header>
 
@@ -457,7 +524,7 @@ def main():
     <p class="lead">列表、四象限、日历时间轴管好每一件事；桌面浮窗球从微信、飞书截图里识别日程，AI 帮你把随手一句话整理规范，到点提醒，没处理还会再提醒。</p>
     <div class="cta">
       <a class="btn btn-primary js-dl" href="{Z}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>下载 便单 <span class="js-ver">{V}</span></a>
-      <a class="btn btn-ghost" href="#features">看看都能做什么</a>
+      {android_hero}<a class="btn btn-ghost" href="#features">看看都能做什么</a>
     </div>
     <div class="meta">{meta_html}</div>
   </div>
@@ -496,7 +563,7 @@ def main():
       <div class="sha js-sha">SHA-256：{sha}</div>
     </div>
   </section>
-
+{android_html}
   <section id="changelog">
     <h2>更新记录</h2>
     <p class="sec-lead">每个版本具体改了什么。</p>
@@ -517,7 +584,7 @@ def main():
 
 <footer><div class="wrap">
   <span>便单 for Mac · 页面由更新记录生成于 {today}</span>
-  <span><a class="js-dl" href="{Z}">下载最新版</a> · <a href="{RELEASES}">GitHub Releases</a></span>
+  <span><a class="js-dl" href="{Z}">下载最新版</a>{android_foot} · <a href="{RELEASES}">GitHub Releases</a></span>
 </div></footer>
 <script>{script}</script>
 </body>
@@ -525,6 +592,10 @@ def main():
 """
     (OUT / "index.html").write_text(page, encoding="utf-8")
     print(f"已生成 {OUT / 'index.html'}（{len(page.encode('utf-8'))} 字节）：{len(FEATURES)} 类 {total} 项功能，{len(vs)} 个版本，下载 {v}（{mb(size)}，{arch or '架构未知'}，{system}）")
+    if apk:
+        print(f"Android 版 {apk['version']}（{mb(apk['size'])}，{apk['system']}）：{apk['url']}")
+    else:
+        print("没有找到 Android 正式版 APK（BiandanAndroid/dist/），页面不显示 Android 区")
 
 
 if __name__ == "__main__":
