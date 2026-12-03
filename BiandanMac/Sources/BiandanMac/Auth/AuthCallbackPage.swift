@@ -59,7 +59,8 @@ enum AuthCallbackPage {
         }
         let message = head.message.replacingOccurrences(of: "{summary}", with: summary(s.counts))
         return document(title: head.title, tag: head.tag, color: head.color, message: escape(message),
-                        steps: steps, footer: head.footer, script: script)
+                        steps: steps + logSection(s, copyable: !script.isEmpty),
+                        footer: head.footer, script: script)
     }
 
     static func summary(_ counts: LoginProgress.Counts?) -> String {
@@ -100,6 +101,19 @@ enum AuthCallbackPage {
             + "<span class=\"wait\"\(hidden)>进行中</span></li>"
     }
 
+    /// 「详细过程」：失败时默认展开；有轮询脚本时带「复制全部」按钮（没有脚本的快照页只能手动选中复制）。
+    private static func logSection(_ s: LoginProgress.Snapshot, copyable: Bool) -> String {
+        guard copyable || !s.log.isEmpty else { return "" }
+        let open = s.phase == .failed ? " open" : ""
+        let bar = copyable
+            ? "<div class=\"logbar\"><button type=\"button\" id=\"copy\">复制全部</button><span id=\"copied\"></span></div>"
+            : ""
+        return "<details class=\"log\" id=\"log\"\(open)><summary>详细过程<span id=\"logn\">\(s.log.count) 行</span></summary>"
+            + bar
+            + "<pre id=\"logtext\">\(escape(s.log.joined(separator: "\n")))</pre>"
+            + "<p class=\"lognote\">不含令牌和日程内容。登录遇到问题时，把这段复制给便单开发者。</p></details>"
+    }
+
     static func escape(_ text: String) -> String {
         text.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
@@ -124,7 +138,7 @@ enum AuthCallbackPage {
         (function(){
         var S="\(session)",P="\(phase.rawValue)",H=\(json),fails=0;
         function q(id){return document.getElementById(id);}
-        function sum(c){return c?('共 '+c.lists+' 个待办单、'+c.tasks+' 个任务、'+c.occurrences+' 个执行实例、'+c.focus+' 条专注记录'):'同步完成';}
+        function sum(c){return c?('共 '+c.lists+' 个分类、'+c.tasks+' 个任务、'+c.occurrences+' 个执行实例、'+c.focus+' 条专注记录'):'同步完成';}
         function mark(id,st,detail){var li=q(id);li.className=st;
           li.querySelector('b').textContent=st==='done'?'✓':(st==='fail'?'!':li.getAttribute('data-n'));
           li.querySelector('small').textContent=detail||'';li.querySelector('.wait').hidden=st!=='now';}
@@ -137,13 +151,31 @@ enum AuthCallbackPage {
             q('title').textContent=h.title;q('msg').textContent=h.message.replace('{summary}',sum(s.counts));
             q('foot').textContent=h.footer;document.title='便单 · '+h.title;}
           if(p==='done'){q('card').className='card finished';}
+          setLog(s.log);
+          if(f){q('log').open=true;}
           return p==='done'||f;
         }
+        function setLog(l){if(!l)return;var pre=q('logtext'),t=l.join('\\n');
+          if(pre.textContent!==t){var end=pre.scrollTop+pre.clientHeight>=pre.scrollHeight-4;pre.textContent=t;
+            if(end)pre.scrollTop=pre.scrollHeight;}
+          q('logn').textContent=l.length+' 行';}
+        function status(){return fetch('/biandan/status?s='+S,{cache:'no-store'})
+          .then(function(r){if(!r.ok)throw 0;return r.json();});}
         function tick(){
-          fetch('/biandan/status?s='+S,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();})
-            .then(function(s){fails=0;if(!apply(s))setTimeout(tick,700);})
+          status().then(function(s){fails=0;if(!apply(s)){setTimeout(tick,700);return;}
+              setTimeout(function(){status().then(function(x){setLog(x.log);}).catch(function(){});},1500);})
             .catch(function(){if(++fails>=8){q('msg').textContent='便单 App 已停止更新本页，请回到 App 查看登录结果。';return;}setTimeout(tick,1000);});
         }
+        var cb=q('copy');
+        if(cb){cb.addEventListener('click',function(){
+          var pre=q('logtext'),tip=q('copied'),t=pre.textContent;
+          function ok(){tip.textContent='已复制，可以粘贴发给开发者';setTimeout(function(){tip.textContent='';},3000);}
+          function manual(){var r=document.createRange();r.selectNodeContents(pre);var sel=window.getSelection();
+            sel.removeAllRanges();sel.addRange(r);
+            try{if(document.execCommand('copy')){ok();return;}}catch(e){}
+            tip.textContent='已选中全部，按 ⌘C 复制';}
+          if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,manual);}else{manual();}
+        });}
         try{history.replaceState(null,'','/biandan/done');}catch(e){}
         if(P!=='done'&&P!=='failed'){tick();}
         })();
@@ -210,6 +242,20 @@ enum AuthCallbackPage {
           font-size:12px;text-align:center}
         kbd{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;background:#EEE8DA;border-radius:4px;
           padding:1px 6px;color:#6B6457;margin-left:4px}
+        .card:has(details.log[open]){max-width:640px}
+        .log{margin:14px 0 0;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+          font-size:12.5px}
+        .log summary{cursor:pointer;padding:9px 14px;color:var(--text);font-weight:600}
+        .log summary span{font-weight:400;color:var(--sub);margin-left:8px}
+        .logbar{display:flex;align-items:center;gap:10px;padding:0 14px 8px}
+        .logbar button{font:inherit;font-size:12px;font-weight:600;padding:3px 12px;border-radius:7px;
+          border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+        .logbar button:hover{border-color:var(--accent)}
+        #copied{font-size:11.5px;color:var(--q4)}
+        .log pre{margin:0 14px;padding:8px 10px;max-height:300px;overflow:auto;background:#fff;border:1px solid #F0EADD;
+          border-radius:8px;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#3B372F;
+          white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text}
+        .lognote{margin:6px 14px 10px;font-size:11px;color:var(--sub)}
         </style>
         </head>
         <body>

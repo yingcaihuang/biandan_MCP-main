@@ -9,19 +9,79 @@ struct CloudError: Error, LocalizedError, Sendable {
     var retryAfter: TimeInterval?
     /// 连接失败或超时（没有拿到 HTTP 响应），可稍后重试。
     var isNetwork: Bool
+    /// 排查用的细节：响应头、响应体开头或底层网络错误（令牌一类的长串已隐藏）。只进诊断日志，不显示在界面上。
+    var detail: String?
 
     init(_ message: String, status: Int? = nil, code: String? = nil, retryAfter: TimeInterval? = nil,
-         network: Bool = false) {
+         network: Bool = false, detail: String? = nil) {
         self.message = message
         self.status = status
         self.code = code
         self.retryAfter = retryAfter
         isNetwork = network
+        self.detail = detail
     }
 
     var errorDescription: String? { message }
 
     var isReauthorizationRequired: Bool { status == 401 && code == "reauthorization_required" }
+}
+
+/// 诊断文字：给同步诊断日志和登录回调页的「详细过程」用。
+/// 令牌一类的字段和 40 个字符以上的长串一律隐藏，响应体只取开头。
+enum DiagnosticText {
+    static let bodyLimit = 800
+
+    /// 没拿到 HTTP 响应时的底层错误（域名、错误码、说明，以及更底层的错误）。
+    static func describe(_ error: Error, url: URL) -> String {
+        let ns = error as NSError
+        var lines = ["\(url.host ?? "")：\(ns.domain) \(ns.code) \(ns.localizedDescription)"]
+        if let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError {
+            lines.append("  底层错误：\(underlying.domain) \(underlying.code) \(underlying.localizedDescription)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// 响应状态、响应头（去掉 Cookie 和令牌类）和响应体开头。
+    static func response(_ http: HTTPURLResponse, _ data: Data) -> String {
+        var lines = ["响应 HTTP \(http.statusCode)（\(HTTPURLResponse.localizedString(forStatusCode: http.statusCode))）"]
+        let headers = http.allHeaderFields.compactMap { pair -> (String, String)? in
+            guard let name = pair.key as? String else { return nil }
+            return (name, "\(pair.value)")
+        }.sorted { $0.0.lowercased() < $1.0.lowercased() }
+        for (name, value) in headers {
+            let lower = name.lowercased()
+            if lower.contains("cookie") || lower.contains("token") || lower == "authorization" { continue }
+            lines.append("  \(name): \(clip(redact(value), 160))")
+        }
+        lines.append("  响应体（\(data.count) 字节）：\(body(data))")
+        return lines.joined(separator: "\n")
+    }
+
+    static func body(_ data: Data) -> String {
+        if data.isEmpty { return "（空）" }
+        let text = String(decoding: data.prefix(4096), as: UTF8.self)
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+        return clip(redact(text), bodyLimit)
+    }
+
+    static func clip(_ text: String, _ limit: Int) -> String {
+        text.count <= limit ? text : String(text.prefix(limit)) + "…（截断）"
+    }
+
+    private static let secretField = try! NSRegularExpression(
+        pattern: "(\"(?:access_token|refresh_token|id_token|client_secret)\"\\s*:\\s*\")[^\"]*\"",
+        options: [.caseInsensitive])
+    private static let longToken = try! NSRegularExpression(pattern: "[A-Za-z0-9_\\-+/=]{40,}")
+
+    static func redact(_ text: String) -> String {
+        var out = secretField.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "$1‹已隐藏›\"")
+        out = longToken.stringByReplacingMatches(
+            in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "‹已隐藏长串›")
+        return out
+    }
 }
 
 /// 不跟随任何重定向；3xx 按失败处理，与 Python 的 NoRedirect 一致。
@@ -63,10 +123,11 @@ enum HTTPTransport {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            throw CloudError("\(method) 无法连接服务或请求超时", network: true)
+            throw CloudError("\(method) 无法连接服务或请求超时", network: true,
+                             detail: DiagnosticText.describe(error, url: url))
         }
         guard let http = response as? HTTPURLResponse else {
-            throw CloudError("服务返回了无法识别的响应")
+            throw CloudError("服务返回了无法识别的响应", detail: "响应类型 \(type(of: response))")
         }
         guard (200..<300).contains(http.statusCode) else {
             var code: String?
@@ -77,14 +138,14 @@ enum HTTPTransport {
             }
             let retry = http.value(forHTTPHeaderField: "Retry-After").flatMap { TimeInterval($0) }
             throw CloudError("\(method) 失败，HTTP \(http.statusCode)", status: http.statusCode,
-                             code: code, retryAfter: retry)
+                             code: code, retryAfter: retry, detail: DiagnosticText.response(http, data))
         }
         if data.isEmpty { return [:] }
         guard let value = try? JSONValue.parse(data), case .object(let object) = value else {
-            throw CloudError("服务返回了无效的 JSON")
+            throw CloudError("服务返回了无效的 JSON", detail: DiagnosticText.response(http, data))
         }
         if object["errors"]?.isTruthy == true || object["error"]?.isTruthy == true {
-            throw CloudError("服务返回了错误或意外的响应")
+            throw CloudError("服务返回了错误或意外的响应", detail: DiagnosticText.response(http, data))
         }
         return object
     }

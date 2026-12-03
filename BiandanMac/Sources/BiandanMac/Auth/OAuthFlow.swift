@@ -217,6 +217,7 @@ final class LoopbackReceiver: @unchecked Sendable {
                 guard let self else { return }
                 switch state {
                 case .ready:
+                    self.progress.log("本机回调地址 \(OAuthConfig.relayHost):\(OAuthConfig.relayPort) 已就绪，打开华为授权页")
                     onReady()
                 case .failed(let error), .waiting(let error):
                     self.finish(.failure(AuthError.listenerFailure(error, port: OAuthConfig.relayPort)))
@@ -331,6 +332,7 @@ final class LoopbackReceiver: @unchecked Sendable {
             return
         }
         if query["error"] != nil {
+            progress.log("华为返回授权错误：\(DiagnosticText.clip(query["error"]?.first ?? "", 80))")
             respond(connection, status: "400 Bad Request", page: .denied)
             finish(.failure(AuthError.denied))
             return
@@ -340,6 +342,7 @@ final class LoopbackReceiver: @unchecked Sendable {
             respond(connection, status: "400 Bad Request", page: .rejected)
             return
         }
+        progress.log("收到授权回调（授权码 \(codes[0].count) 个字符）")
         finish(.success(codes[0]))
         respondProgressPage(connection)
     }
@@ -428,11 +431,24 @@ final class OAuthFlow: @unchecked Sendable {
             ("code", code),
             ("code_verifier", verifier),
         ])
-        return try await HTTPTransport.requestJSON(
-            method: "POST", url: OAuthConfig.tokenURL,
-            headers: ["Content-Type": "application/x-www-form-urlencoded"],
-            body: Data(form.utf8)
-        )
+        let url = OAuthConfig.tokenURL
+        progress.log("POST \(url.host ?? "")\(url.path)（用授权码换令牌）")
+        let started = Date()
+        func took() -> String { String(format: "%.0f ms", Date().timeIntervalSince(started) * 1000) }
+        do {
+            let reply = try await HTTPTransport.requestJSON(
+                method: "POST", url: url,
+                headers: ["Content-Type": "application/x-www-form-urlencoded"],
+                body: Data(form.utf8)
+            )
+            // 只记字段名，不记令牌的值。
+            progress.log("→ OK（\(took())），返回字段：\(reply.keys.sorted().joined(separator: ","))")
+            return reply
+        } catch {
+            // 响应头和响应体由登录流程的出错处理一起记下。
+            progress.log("→ 失败（\(took())）")
+            throw error
+        }
     }
 
     /// 从回调链接（或直接粘贴的授权码）里取出 code；链接带 state 时必须与本次一致。

@@ -67,6 +67,8 @@ struct SyncAPIClient: Sendable {
         }
         let trace = headers["x-hw-trace-id"] ?? ""
         let label = "\(method) \(path)" + (params.contains { $0.0 == "cursor" } ? " (cursor)" : "")
+        let started = Date()
+        func took() -> String { String(format: "%.0f ms", Date().timeIntervalSince(started) * 1000) }
         do {
             let token = try await tokens.accessToken()
             headers["Authorization"] = "Bearer \(token)"
@@ -80,10 +82,16 @@ struct SyncAPIClient: Sendable {
                 headers["Authorization"] = "Bearer \(fresh)"
                 result = try await sendWithBackoff(method: method, url: url, headers: headers, body: body, label: label)
             }
-            SyncDiagnostics.log("\(label) trace=\(trace) → OK  " + SyncDiagnostics.summarize(result))
+            SyncDiagnostics.log("\(label) trace=\(trace) → OK（\(took())）  " + SyncDiagnostics.summarize(result))
             return result
         } catch {
-            SyncDiagnostics.log("\(label) trace=\(trace) → 失败：\(error.localizedDescription)")
+            var line = "\(label) trace=\(trace) → 失败（\(took())）：\(error.localizedDescription)"
+            if let cloud = error as? CloudError {
+                if let detail = cloud.detail { line += "\n" + detail }
+            } else {
+                line += "\n  \(String(reflecting: error))"
+            }
+            SyncDiagnostics.log(line)
             throw error
         }
     }
@@ -99,7 +107,8 @@ struct SyncAPIClient: Sendable {
             } catch let error as CloudError where RetryPolicy.shouldRetry(status: error.status, method: method)
                         && attempt < RetryPolicy.maxAttempts {
                 let wait = RetryPolicy.delay(attempt: attempt, retryAfter: error.retryAfter)
-                SyncDiagnostics.log("\(label) → HTTP \(error.status ?? 0)，\(String(format: "%.1f", wait)) 秒后重试")
+                SyncDiagnostics.log("\(label) → HTTP \(error.status ?? 0)，\(String(format: "%.1f", wait)) 秒后重试"
+                                    + (error.detail.map { "\n" + $0 } ?? ""))
                 try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
                 attempt += 1
             }

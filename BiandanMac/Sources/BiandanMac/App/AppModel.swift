@@ -644,6 +644,9 @@ final class AppModel {
         guard authState != .signingIn else { return }
         servingFlow?.finishServing(after: 0)
         let flow = OAuthFlow()
+        // 回调页「详细过程」的开头：用户环境和这次登录的固定参数（都不是凭据）。
+        flow.progress.log(LoginProgress.environment())
+        flow.progress.log("开始登录：client_id \(OAuthConfig.clientID)，回调 \(OAuthConfig.redirectURI)")
         signInFlow = flow
         servingFlow = flow
         pendingAuthorizationURL = flow.authorizationURL
@@ -657,14 +660,20 @@ final class AppModel {
                 }
                 flow.progress.update(.exchanging, detail: "正在保存到钥匙串…")
                 profile = try await tokens.completeSignIn(with: reply)
+                flow.progress.log("令牌已保存到钥匙串")
                 finishSignInAttempt()
                 authState = .signedIn
                 startAutoSync()
                 // id_token 里没有昵称时，向华为帐号补查一次。
                 Task { await self.refreshProfileIfNeeded() }
-                // 回调页轮询这里的进度，实时显示首次同步。
-                loginProgress = flow.progress
+                // 回调页轮询这里的进度，实时显示首次同步；每个同步请求也记进「详细过程」。
+                let progress = flow.progress
+                progress.log("首次同步前本机：\(snapshot.lists.count) 个分类、\(snapshot.tasks.count) 个任务、"
+                             + "\(snapshot.occurrences.count) 个执行实例、\(snapshot.focus.count) 条专注记录，待上传 \(outboxPending) 条")
+                SyncDiagnostics.setMirror { line in progress.log(line) }
+                loginProgress = progress
                 let synced = await syncNow()
+                SyncDiagnostics.setMirror(nil)
                 loginProgress = nil
                 if synced {
                     flow.progress.update(.done, detail: "同步完成", counts: LoginProgress.Counts(
@@ -683,6 +692,13 @@ final class AppModel {
                 authorizationDismisser?()
                 authState = .signedOut
                 let cancelled = (error as? AuthError) == .cancelled
+                var line = "登录出错（\(String(reflecting: type(of: error)))）：\(error.localizedDescription)"
+                if let cloud = error as? CloudError {
+                    if let detail = cloud.detail { line += "\n" + detail }
+                } else {
+                    line += "\n  \(String(reflecting: error))"
+                }
+                flow.progress.log(line)
                 flow.progress.update(.failed, detail: "登录没有完成", error: error.localizedDescription)
                 flow.finishServing(after: cancelled ? 0 : 60)
                 if !cancelled {
@@ -786,8 +802,14 @@ final class AppModel {
     @discardableResult
     func syncNow(_ reason: SyncReason = .manual) async -> Bool {
         // 排查用离线模式没有令牌：不同步，否则会因 notSignedIn 退回登录页。
-        if DebugFlags.offline { return false }
-        guard authState == .signedIn else { return false }
+        if DebugFlags.offline {
+            loginProgress?.log("排查用离线模式，不同步")
+            return false
+        }
+        guard authState == .signedIn else {
+            loginProgress?.log("未处于登录状态，不同步")
+            return false
+        }
         // 本机数据库文件被删了：先重新建库，不管节流，马上从云端完整拉一次。
         let recovered = recoverStoreIfDeleted()
         if !recovered {
@@ -795,8 +817,10 @@ final class AppModel {
             case .allow:
                 break
             case .skip:
+                loginProgress?.log("距上次同步太近，跳过这次同步")
                 return false
             case .wait(let seconds):
+                loginProgress?.log("之前被云端限流，还要等 \(Int(seconds.rounded(.up))) 秒才能同步")
                 syncStatus = .failed("云端繁忙，请 \(Int(seconds.rounded(.up))) 秒后再同步。")
                 return false
             }
@@ -826,6 +850,7 @@ final class AppModel {
             lastError = nil
             return true
         } catch AuthError.reauthorizationRequired, AuthError.notSignedIn {
+            loginProgress?.log("同步时华为授权失效或未登录，需要重新登录")
             autoSyncTask?.cancel()
             autoSyncTask = nil
             stopImportAutoSync()
@@ -837,6 +862,9 @@ final class AppModel {
             syncStatus = .idle
             return false
         } catch {
+            // 云端请求的响应头和响应体已经按请求记过了；其他错误（本地数据库、解析）记下完整类型。
+            loginProgress?.log("同步失败（\(String(reflecting: type(of: error)))）：\(error.localizedDescription)"
+                               + (error is CloudError ? "" : "\n  \(String(reflecting: error))"))
             syncThrottle.recordFailure(at: Date(), retryAfter: (error as? CloudError)?.retryAfter)
             syncStatus = .failed(error.localizedDescription)
             return false

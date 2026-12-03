@@ -1,19 +1,29 @@
 import Foundation
 
-/// 同步诊断日志：只记录请求、状态、响应结构和条数，不记录令牌和业务内容。
+/// 同步诊断日志：只记录请求、状态、耗时、响应结构和条数；失败时附响应头和响应体开头（令牌一类的长串已隐藏），
+/// 不记录令牌和业务内容。
 /// 位置：~/Library/Application Support/BiandanMac/sync-diagnostics.log，每次同步开始时清空。
+/// 登录时 App 会把同样的内容同时转给回调页的「详细过程」（setMirror）。
 enum SyncDiagnostics {
     static let fileURL: URL? = (try? LocalStore.defaultURL())?
         .deletingLastPathComponent()
         .appendingPathComponent("sync-diagnostics.log")
 
     private static let lock = NSLock()
+    private static var mirror: (@Sendable (String) -> Void)?
 
     private static let stampFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss.SSS"
         return formatter
     }()
+
+    /// 把之后的每条日志同时交给 handler（传 nil 停止）。登录首次同步期间用来填回调页的详细过程。
+    static func setMirror(_ handler: (@Sendable (String) -> Void)?) {
+        lock.lock()
+        mirror = handler
+        lock.unlock()
+    }
 
     static func reset() {
         guard let fileURL else { return }
@@ -23,6 +33,10 @@ enum SyncDiagnostics {
     }
 
     static func log(_ line: String) {
+        lock.lock()
+        let forward = mirror
+        lock.unlock()
+        forward?(line)
         guard let fileURL else { return }
         lock.lock()
         defer { lock.unlock() }

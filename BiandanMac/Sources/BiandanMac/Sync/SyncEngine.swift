@@ -46,7 +46,7 @@ actor SyncEngine {
     private func pull(progress: @escaping @Sendable (String) -> Void) async throws -> SyncReport {
         var pulled: [RecordKind: [RawRecord]] = [:]
         SyncDiagnostics.reset()
-        SyncDiagnostics.log("开始同步")
+        SyncDiagnostics.log("开始同步：\(SyncAPIClient.baseURL)")
         progress("正在检查云端容器…")
         try await client.check()
         for kind in RecordKind.pullOrder {
