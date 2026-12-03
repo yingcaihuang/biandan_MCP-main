@@ -195,6 +195,109 @@ struct SyncAPIClient: Sendable {
         return record
     }
 
+    // MARK: - 增量读取（对应 Python sync_start_cursor / sync_changes，见 docs/developers/cloud-access.md「增量读取」）
+
+    static let changeFields = "newStartCursor,nextCursor,changes(id,time,changeType,deleted,record(\(recordFields)))"
+    /// 游标失效、需要重建快照时的错误码，与 Python `sync_snapshot_required` 一致。
+    static let snapshotRequired = "sync_snapshot_required"
+
+    struct ChangeEvent: Sendable, Equatable {
+        var kind: RecordKind
+        var cloudID: String
+        var deleted: Bool
+        /// 事件自带的完整记录；没有、不完整或 version 不是整数时为 nil，要按 ID 再取详情。
+        var record: RawRecord?
+    }
+
+    struct ChangePage: Sendable {
+        var changes: [ChangeEvent]
+        var nextCursor: String?
+        var newStartCursor: String?
+    }
+
+    /// 读取完整快照之前先取增量起点，之后从这里读变更。
+    func startCursor() async throws -> String {
+        let result = try await request("GET", "/getStartCursor")
+        guard case .string(let cursor)? = result["startCursor"], !cursor.isEmpty else {
+            throw CloudError("云端没有返回可用的同步起点")
+        }
+        return cursor
+    }
+
+    /// 读取变更的一页。游标失效（400 / 410 / 422）或响应无法完整解析时，错误码为 snapshotRequired。
+    func changes(cursor: String) async throws -> ChangePage {
+        guard !cursor.isEmpty else { throw CloudError("需要非空的变更游标") }
+        let result: JSONObject
+        do {
+            result = try await request("GET", "/changes", params: [("cursor", cursor), ("fields", Self.changeFields)])
+        } catch var error as CloudError where [400, 410, 422].contains(error.status ?? 0) {
+            error.code = Self.snapshotRequired
+            throw error
+        }
+        return try Self.parseChanges(result, cursor: cursor)
+    }
+
+    private static func idText(_ value: JSONValue?) -> String? {
+        switch value {
+        case .string(let text)?: return text
+        case .int(let number)?: return String(number)
+        default: return nil
+        }
+    }
+
+    /// 解析变更页，规则与 Python `sync_changes` 一致：表名前后矛盾、ID 或删除标记无效、
+    /// 分页游标没前进、末页没有新起点时都要求重建快照；不认识的表跳过。
+    static func parseChanges(_ result: JSONObject, cursor: String) throws -> ChangePage {
+        func invalid(_ message: String) -> CloudError { CloudError(message, code: snapshotRequired) }
+        func optionalCursor(_ key: String) throws -> String? {
+            switch result[key] {
+            case nil, .null?: return nil
+            case .string(let text)?: return text.isEmpty ? nil : text
+            default: throw invalid("变更响应的 \(key) 不是字符串")
+            }
+        }
+        guard case .array(let rows)? = result["changes"] else { throw invalid("变更响应里没有 changes") }
+        let next = try optionalCursor("nextCursor")
+        let checkpoint = try optionalCursor("newStartCursor")
+        if next == cursor { throw invalid("变更分页游标没有前进") }
+        let known = Set(RecordKind.allCases.map(\.rawValue))
+        var events: [ChangeEvent] = []
+        for row in rows {
+            guard case .object(let event) = row else { throw invalid("变更事件格式不对") }
+            guard case .string(let table)? = event["changeType"], !table.isEmpty else {
+                throw invalid("变更事件缺少表名")
+            }
+            var raw: JSONObject?
+            if case .object(let object)? = event["record"] { raw = object }
+            if case .string(let nested)? = raw?["kind"], nested != table,
+               known.contains(table) || known.contains(nested) {
+                throw invalid("变更事件的表名前后不一致")
+            }
+            guard let kind = RecordKind(rawValue: table) else { continue }
+            let rawID = event["recordID"].flatMap { $0 == .null ? nil : $0 } ?? event["id"]
+            guard let identifier = idText(rawID), !identifier.isEmpty, identifier != ".", identifier != ".." else {
+                throw invalid("变更事件的记录 ID 无效")
+            }
+            guard case .bool(let deleted)? = event["deleted"] else { throw invalid("变更事件缺少删除标记") }
+            var record: RawRecord?
+            if let raw {
+                // 记录外层 ID 可以省略，给了就必须和事件一致。
+                let innerID = raw["recordID"].flatMap { $0 == .null ? nil : $0 } ?? raw["id"]
+                if let innerID, innerID != .null, idText(innerID) != identifier {
+                    throw invalid("变更事件和记录的 ID 不一致")
+                }
+                if case .int? = raw["version"],
+                   let parsed = try? RawRecord.normalize(.object(raw), kind: kind),
+                   parsed.cloudID == identifier, parsed.attributes != nil {
+                    record = parsed
+                }
+            }
+            events.append(ChangeEvent(kind: kind, cloudID: identifier, deleted: deleted, record: record))
+        }
+        if next == nil && checkpoint == nil { throw invalid("变更响应的最后一页没有新的同步起点") }
+        return ChangePage(changes: events, nextCursor: next, newStartCursor: checkpoint)
+    }
+
     // MARK: - 写入（P4 起使用）
 
     func create(_ kind: RecordKind, attributes: JSONObject) async throws -> JSONObject {

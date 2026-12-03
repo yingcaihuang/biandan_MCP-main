@@ -670,6 +670,9 @@ final class AppModel {
                 flow.progress.update(.exchanging, detail: "正在保存到钥匙串…")
                 profile = try await tokens.completeSignIn(with: reply)
                 flow.progress.log("令牌已保存到钥匙串")
+                // 可能换了账号：首次同步做完整同步，重新取同步起点。
+                try? store.clearSyncCursor()
+                await engine.resetIncremental()
                 finishSignInAttempt()
                 authState = .signedIn
                 startAutoSync()
@@ -734,6 +737,8 @@ final class AppModel {
             let code = try flow.code(fromCallback: callback)
             let reply = try await flow.exchange(code: code)
             profile = try await tokens.completeSignIn(with: reply)
+            try? store.clearSyncCursor()
+            await engine.resetIncremental()
             finishSignInAttempt()
             authState = .signedIn
             startAutoSync()
@@ -782,6 +787,9 @@ final class AppModel {
         } catch {
             lastError = error.localizedDescription
         }
+        // 同步起点只属于这个账号：保留缓存也要清掉，换账号后不能接着读它的变更。
+        try? store.clearSyncCursor()
+        await engine.resetIncremental()
         if !keepCache {
             try? store.wipe()
             reloadSnapshot()

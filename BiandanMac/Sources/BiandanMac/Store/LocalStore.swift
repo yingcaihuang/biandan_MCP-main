@@ -126,8 +126,16 @@ struct StoreChange: Sendable, Equatable {
 struct SyncReport: Sendable {
     var changes: [RecordKind: StoreChange]
     var finishedAt: Date
+    /// true：这次只读了云端变更（/changes）；false：四张表完整拉取。
+    var incremental = false
 
     var hasChanges: Bool { changes.values.contains { $0.hasChanges } }
+}
+
+/// 增量同步的起点：从这里读 /changes。snapshotAt 是保存这个起点的那次完整同步的时间。
+struct SyncCursor: Sendable, Equatable {
+    var cursor: String
+    var snapshotAt: Date
 }
 
 private func dbOptional<T: DatabaseValueConvertible>(_ value: T?) -> DatabaseValueConvertible? {
@@ -242,27 +250,130 @@ final class LocalStore: @unchecked Sendable {
         migrator.registerMigration("v4-import-period") { db in
             try LocalStore.createImportPeriodColumns(db)
         }
+        // 增量同步的起点游标和上次完整同步的时间（华为 /getStartCursor、/changes）。
+        migrator.registerMigration("v5-sync-cursor") { db in
+            try db.execute(sql: "CREATE TABLE sync_state (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+        }
         return migrator
     }
 
     // MARK: 写入同步结果
 
     /// 在一个事务里合并四张表的完整拉取结果。只传入完整拉取成功的表。
-    func apply(_ pulled: [RecordKind: [RawRecord]], at date: Date = Date()) throws -> SyncReport {
+    /// `startCursor` 是拉取前取到的增量起点，和数据一起保存；nil 时清掉已存的起点，下次仍完整同步。
+    func apply(_ pulled: [RecordKind: [RawRecord]], startCursor: String? = nil,
+               at date: Date = Date()) throws -> SyncReport {
         let stamp = Self.isoFormatter.string(from: date)
         let changes = try dbQueue.write { db -> [RecordKind: StoreChange] in
             var result: [RecordKind: StoreChange] = [:]
             for (kind, records) in pulled {
                 result[kind] = try Self.merge(db, kind: kind, records: records, stamp: stamp)
-                try db.execute(sql: """
-                    INSERT INTO sync_meta(kind, last_pull_at, record_count) VALUES (?, ?, ?)
-                    ON CONFLICT(kind) DO UPDATE SET last_pull_at = excluded.last_pull_at,
-                                                    record_count = excluded.record_count
-                    """, arguments: [kind.rawValue, stamp, records.count])
+                try Self.markPulled(db, kind: kind, stamp: stamp, count: records.count)
             }
+            try Self.saveCursor(db, startCursor, snapshotStamp: stamp)
             return result
         }
         return SyncReport(changes: changes, finishedAt: date)
+    }
+
+    /// 在一个事务里写入一轮增量同步：读回的记录、已删除的记录和新的起点。不在其中的记录保持不动。
+    func applyIncremental(_ upserted: [RawRecord], removed: [RemovedRecord], startCursor: String,
+                          at date: Date = Date()) throws -> SyncReport {
+        let stamp = Self.isoFormatter.string(from: date)
+        let gone = Set(removed)
+        let kept = upserted.filter {
+            $0.attributes != nil && !gone.contains(RemovedRecord(kind: $0.kind, cloudID: $0.cloudID))
+        }
+        let changes = try dbQueue.write { db -> [RecordKind: StoreChange] in
+            var result: [RecordKind: StoreChange] = [:]
+            for (kind, records) in Dictionary(grouping: kept, by: \.kind) {
+                result[kind] = try Self.merge(db, kind: kind, records: records, stamp: stamp, deleteMissing: false)
+            }
+            for item in gone {
+                try db.execute(sql: "DELETE FROM \(StoreSchema.table(item.kind)) WHERE cloud_id = ?",
+                               arguments: [item.cloudID])
+                if db.changesCount > 0 { result[item.kind, default: StoreChange()].deleted += 1 }
+            }
+            for kind in RecordKind.allCases {
+                let count = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(StoreSchema.table(kind))") ?? 0
+                try Self.markPulled(db, kind: kind, stamp: stamp, count: count)
+            }
+            try Self.saveCursor(db, startCursor, snapshotStamp: nil)
+            return result
+        }
+        return SyncReport(changes: changes, finishedAt: date, incremental: true)
+    }
+
+    private static func markPulled(_ db: Database, kind: RecordKind, stamp: String, count: Int) throws {
+        try db.execute(sql: """
+            INSERT INTO sync_meta(kind, last_pull_at, record_count) VALUES (?, ?, ?)
+            ON CONFLICT(kind) DO UPDATE SET last_pull_at = excluded.last_pull_at,
+                                            record_count = excluded.record_count
+            """, arguments: [kind.rawValue, stamp, count])
+    }
+
+    // MARK: 增量同步的起点
+
+    private static let upsertState = """
+        INSERT INTO sync_state(key, value) VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        """
+
+    /// cursor 为 nil 时删除起点；snapshotStamp 为 nil 时保留原来的完整同步时间。
+    private static func saveCursor(_ db: Database, _ cursor: String?, snapshotStamp: String?) throws {
+        guard let cursor, !cursor.isEmpty else {
+            try db.execute(sql: "DELETE FROM sync_state WHERE key IN ('start_cursor', 'snapshot_at')")
+            return
+        }
+        try db.execute(sql: upsertState, arguments: ["start_cursor", cursor])
+        if let snapshotStamp {
+            try db.execute(sql: upsertState, arguments: ["snapshot_at", snapshotStamp])
+        }
+    }
+
+    func syncCursor() throws -> SyncCursor? {
+        try dbQueue.read { db -> SyncCursor? in
+            var values: [String: String] = [:]
+            for row in try Row.fetchAll(db, sql: "SELECT key, value FROM sync_state") {
+                let key: String = row["key"]
+                let value: String = row["value"]
+                values[key] = value
+            }
+            guard let cursor = values["start_cursor"], !cursor.isEmpty,
+                  let stamp = values["snapshot_at"], let at = Self.isoFormatter.date(from: stamp) else { return nil }
+            return SyncCursor(cursor: cursor, snapshotAt: at)
+        }
+    }
+
+    /// 退出登录、换账号时调用：游标只属于原来的账号。
+    func clearSyncCursor() throws {
+        try dbQueue.write { db in try Self.saveCursor(db, nil, snapshotStamp: nil) }
+    }
+
+    /// 按云记录 ID 读本地已有的记录，供增量同步比较版本。
+    func storedRecords(_ keys: [RemovedRecord]) throws -> [RemovedRecord: RawRecord] {
+        try dbQueue.read { db -> [RemovedRecord: RawRecord] in
+            var result: [RemovedRecord: RawRecord] = [:]
+            for (kind, group) in Dictionary(grouping: keys, by: \.kind) {
+                let ids = Array(Set(group.map(\.cloudID)))
+                for start in stride(from: 0, to: ids.count, by: 500) {
+                    let chunk = Array(ids[start..<min(start + 500, ids.count)])
+                    let marks = Array(repeating: "?", count: chunk.count).joined(separator: ", ")
+                    let sql = """
+                        SELECT cloud_id, version, created_time, edited_time, raw_attributes
+                        FROM \(StoreSchema.table(kind)) WHERE cloud_id IN (\(marks))
+                        """
+                    for row in try Row.fetchAll(db, sql: sql, arguments: StatementArguments(chunk)) {
+                        let raw: String = row["raw_attributes"]
+                        let record = RawRecord(kind: kind, cloudID: row["cloud_id"], version: row["version"],
+                                               createdTime: row["created_time"], editedTime: row["edited_time"],
+                                               attributes: JSONValue.parseObject(raw) ?? [:])
+                        result[RemovedRecord(kind: kind, cloudID: record.cloudID)] = record
+                    }
+                }
+            }
+            return result
+        }
     }
 
     private static func merge(_ db: Database, kind: RecordKind, records: [RawRecord], stamp: String,
@@ -437,6 +548,7 @@ final class LocalStore: @unchecked Sendable {
             }
             try db.execute(sql: "DELETE FROM outbox")
             try db.execute(sql: "DELETE FROM sync_meta")
+            try db.execute(sql: "DELETE FROM sync_state")
         }
     }
 }
