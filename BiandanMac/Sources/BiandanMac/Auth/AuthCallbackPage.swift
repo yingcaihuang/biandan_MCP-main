@@ -111,7 +111,7 @@ enum AuthCallbackPage {
         return "<details class=\"log\" id=\"log\"\(open)><summary>详细过程<span id=\"logn\">\(s.log.count) 行</span></summary>"
             + bar
             + "<pre id=\"logtext\">\(escape(s.log.joined(separator: "\n")))</pre>"
-            + "<p class=\"lognote\">不含令牌和日程内容。登录遇到问题时，把这段复制给便单开发者。</p></details>"
+            + "<p class=\"lognote\">不含令牌和日程内容；含本机、出口和服务器的 IP 及归属地。登录遇到问题时，把这段复制给便单开发者。</p></details>"
     }
 
     static func escape(_ text: String) -> String {

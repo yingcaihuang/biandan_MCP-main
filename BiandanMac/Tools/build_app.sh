@@ -106,6 +106,11 @@ rm -rf "${ICON_TMP:?}"
 cp "$BINARY" "$APP/Contents/MacOS/BiandanMac"
 # 依赖包的资源包（例如 GRDB 的隐私清单）一并放入。
 find "$BIN_DIR" -maxdepth 1 -name '*.bundle' -type d -exec cp -R {} "$APP/Contents/Resources/" \;
+# 离线 IP 归属地库（登录和同步诊断日志用），来源和校验见 Tools/fetch_ip2region.sh。
+"$ROOT/Tools/fetch_ip2region.sh"
+mkdir -p "$APP/Contents/Resources/ip2region"
+cp "$ROOT/Vendor/ip2region/ip2region_v4.xdb" "$ROOT/Vendor/ip2region/ip2region_v6.xdb" \
+    "$ROOT/Vendor/ip2region/LICENSE.md" "$APP/Contents/Resources/ip2region/"
 # 自动更新用的 Sparkle.framework 放进 Contents/Frameworks（可执行文件的 rpath 指向这里）；ditto 保留里面的符号链接。
 if [ ! -d "$BIN_DIR/Sparkle.framework" ]; then
     echo "找不到 Sparkle.framework：$BIN_DIR" >&2

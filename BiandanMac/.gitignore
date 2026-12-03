@@ -4,5 +4,7 @@ dist/
 .swiftpm/
 .signing.local
 .env
+# ip2region 离线 IP 库（48 MB），由 Tools/fetch_ip2region.sh 下载
+Vendor/
 Widget/BiandanWidget.xcodeproj/
 Widget/.generated/

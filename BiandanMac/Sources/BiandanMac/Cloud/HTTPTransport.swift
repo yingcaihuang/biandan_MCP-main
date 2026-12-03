@@ -109,6 +109,13 @@ enum HTTPTransport {
     /// 响应里出现非空的 `errors` / `error` 时按失败处理。
     static func requestJSON(method: String, url: URL, headers: [String: String] = [:],
                             body: Data? = nil) async throws -> JSONObject {
+        try await requestJSONTraced(method: method, url: url, headers: headers, body: body).json
+    }
+
+    /// 同 requestJSON，另外返回这次请求的网络细节（DNS / TCP / TLS / 首字节等分段耗时、两端地址和归属地、协议、证书）。
+    /// 失败时网络细节放在 CloudError.detail 里。
+    static func requestJSONTraced(method: String, url: URL, headers: [String: String] = [:],
+                                  body: Data? = nil) async throws -> (json: JSONObject, network: String) {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
@@ -118,16 +125,19 @@ enum HTTPTransport {
         }
         let data: Data
         let response: URLResponse
+        let trace = TransferTrace()
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await session.data(for: request, delegate: trace)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
+            let network = await trace.report()
             throw CloudError("\(method) 无法连接服务或请求超时", network: true,
-                             detail: DiagnosticText.describe(error, url: url))
+                             detail: DiagnosticText.describe(error, url: url) + "\n" + network)
         }
+        let network = await trace.report()
         guard let http = response as? HTTPURLResponse else {
-            throw CloudError("服务返回了无法识别的响应", detail: "响应类型 \(type(of: response))")
+            throw CloudError("服务返回了无法识别的响应", detail: "响应类型 \(type(of: response))\n" + network)
         }
         guard (200..<300).contains(http.statusCode) else {
             var code: String?
@@ -138,16 +148,16 @@ enum HTTPTransport {
             }
             let retry = http.value(forHTTPHeaderField: "Retry-After").flatMap { TimeInterval($0) }
             throw CloudError("\(method) 失败，HTTP \(http.statusCode)", status: http.statusCode,
-                             code: code, retryAfter: retry, detail: DiagnosticText.response(http, data))
+                             code: code, retryAfter: retry, detail: DiagnosticText.response(http, data) + "\n" + network)
         }
-        if data.isEmpty { return [:] }
+        if data.isEmpty { return ([:], network) }
         guard let value = try? JSONValue.parse(data), case .object(let object) = value else {
-            throw CloudError("服务返回了无效的 JSON", detail: DiagnosticText.response(http, data))
+            throw CloudError("服务返回了无效的 JSON", detail: DiagnosticText.response(http, data) + "\n" + network)
         }
         if object["errors"]?.isTruthy == true || object["error"]?.isTruthy == true {
-            throw CloudError("服务返回了错误或意外的响应", detail: DiagnosticText.response(http, data))
+            throw CloudError("服务返回了错误或意外的响应", detail: DiagnosticText.response(http, data) + "\n" + network)
         }
-        return object
+        return (object, network)
     }
 
     // MARK: - 编码工具

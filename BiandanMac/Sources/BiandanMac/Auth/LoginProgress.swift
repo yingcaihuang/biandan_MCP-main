@@ -40,8 +40,8 @@ final class LoginProgress: @unchecked Sendable {
     }
 
     /// 详细过程最多保留的行数：超出时保留开头的环境信息和最近的记录，中间省略。
-    static let maxLogLines = 600
-    private static let keptHead = 40
+    static let maxLogLines = 1500
+    private static let keptHead = 120
 
     private static let stampFormatter: DateFormatter = {
         let formatter = DateFormatter()

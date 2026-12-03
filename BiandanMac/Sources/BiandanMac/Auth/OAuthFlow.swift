@@ -436,13 +436,13 @@ final class OAuthFlow: @unchecked Sendable {
         let started = Date()
         func took() -> String { String(format: "%.0f ms", Date().timeIntervalSince(started) * 1000) }
         do {
-            let reply = try await HTTPTransport.requestJSON(
+            let (reply, network) = try await HTTPTransport.requestJSONTraced(
                 method: "POST", url: url,
                 headers: ["Content-Type": "application/x-www-form-urlencoded"],
                 body: Data(form.utf8)
             )
             // 只记字段名，不记令牌的值。
-            progress.log("→ OK（\(took())），返回字段：\(reply.keys.sorted().joined(separator: ","))")
+            progress.log("→ OK（\(took())），返回字段：\(reply.keys.sorted().joined(separator: ","))\n" + network)
             return reply
         } catch {
             // 响应头和响应体由登录流程的出错处理一起记下。

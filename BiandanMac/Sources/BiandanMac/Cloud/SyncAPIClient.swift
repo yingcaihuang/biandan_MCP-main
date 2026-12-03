@@ -72,18 +72,19 @@ struct SyncAPIClient: Sendable {
         do {
             let token = try await tokens.accessToken()
             headers["Authorization"] = "Bearer \(token)"
-            let result: JSONObject
+            let outcome: (json: JSONObject, network: String)
             do {
-                result = try await sendWithBackoff(method: method, url: url, headers: headers, body: body, label: label)
+                outcome = try await sendWithBackoff(method: method, url: url, headers: headers, body: body, label: label)
             } catch let error as CloudError where error.status == 401 {
                 // 只重试这一次被拒的请求；业务操作的其他写入可能已经生效。
-                SyncDiagnostics.log("\(label) trace=\(trace) → 401，换新令牌后重试")
+                SyncDiagnostics.log("\(label) trace=\(trace) → 401，换新令牌后重试" + (error.detail.map { "\n" + $0 } ?? ""))
                 let fresh = try await tokens.accessToken(rejected: token)
                 headers["Authorization"] = "Bearer \(fresh)"
-                result = try await sendWithBackoff(method: method, url: url, headers: headers, body: body, label: label)
+                outcome = try await sendWithBackoff(method: method, url: url, headers: headers, body: body, label: label)
             }
-            SyncDiagnostics.log("\(label) trace=\(trace) → OK（\(took())）  " + SyncDiagnostics.summarize(result))
-            return result
+            SyncDiagnostics.log("\(label) trace=\(trace) → OK（\(took())）  " + SyncDiagnostics.summarize(outcome.json)
+                                + "\n" + outcome.network)
+            return outcome.json
         } catch {
             var line = "\(label) trace=\(trace) → 失败（\(took())）：\(error.localizedDescription)"
             if let cloud = error as? CloudError {
@@ -98,11 +99,11 @@ struct SyncAPIClient: Sendable {
 
     /// 被限流（429）或读请求遇到 503 时，按 Retry-After 或指数退避重试，最多发 RetryPolicy.maxAttempts 次。
     private func sendWithBackoff(method: String, url: URL, headers: [String: String], body: Data?,
-                                 label: String) async throws -> JSONObject {
+                                 label: String) async throws -> (json: JSONObject, network: String) {
         var attempt = 1
         while true {
             do {
-                return try await HTTPTransport.requestJSON(method: method, url: url,
+                return try await HTTPTransport.requestJSONTraced(method: method, url: url,
                                                            headers: headers, body: body)
             } catch let error as CloudError where RetryPolicy.shouldRetry(status: error.status, method: method)
                         && attempt < RetryPolicy.maxAttempts {

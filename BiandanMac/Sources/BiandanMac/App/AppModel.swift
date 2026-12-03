@@ -647,6 +647,15 @@ final class AppModel {
         // 回调页「详细过程」的开头：用户环境和这次登录的固定参数（都不是凭据）。
         flow.progress.log(LoginProgress.environment())
         flow.progress.log("开始登录：client_id \(OAuthConfig.clientID)，回调 \(OAuthConfig.redirectURI)")
+        // 网络环境、授权服务器的 DNS 和出口 IP：放到后台查，不耽误打开授权页。
+        let loginLog = flow.progress
+        Task.detached {
+            var probes = [OAuthConfig.tokenURL]
+            if let sync = URL(string: SyncAPIClient.baseURL) { probes.append(sync) }
+            loginLog.log(NetworkDiagnostics.environmentReport(probe: probes))
+            loginLog.log(await NetworkDiagnostics.resolve(OAuthConfig.tokenURL.host ?? "oauth-login.cloud.huawei.com"))
+            loginLog.log(await NetworkDiagnostics.egressReport())
+        }
         signInFlow = flow
         servingFlow = flow
         pendingAuthorizationURL = flow.authorizationURL

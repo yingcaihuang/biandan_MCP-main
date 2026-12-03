@@ -47,6 +47,10 @@ actor SyncEngine {
         var pulled: [RecordKind: [RawRecord]] = [:]
         SyncDiagnostics.reset()
         SyncDiagnostics.log("开始同步：\(SyncAPIClient.baseURL)")
+        // 同步服务器的域名现在解析到哪些 IP、在哪里（华为切换网关节点时能看出来）。
+        if let host = URL(string: SyncAPIClient.baseURL)?.host {
+            SyncDiagnostics.log(await NetworkDiagnostics.resolve(host))
+        }
         progress("正在检查云端容器…")
         try await client.check()
         for kind in RecordKind.pullOrder {
