@@ -489,6 +489,9 @@ private struct AccountPane: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
 
+            SectionTitle("最近登录")
+            LoginAuditSection()
+
             if signedIn {
                 SectionTitle("操作")
                 VStack(spacing: 0) {

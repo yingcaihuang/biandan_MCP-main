@@ -209,13 +209,23 @@ enum NetworkDiagnostics {
 
     /// 公网出口 IPv4 / IPv6 和归属地：请求公网回显服务（只发一个 GET，不带任何账号信息）。
     static func egressReport() async -> String {
-        async let v4 = egress(label: "IPv4", urls: ["https://4.ipw.cn", "https://api.ipify.org"])
-        async let v6 = egress(label: "IPv6", urls: ["https://6.ipw.cn", "https://api6.ipify.org"])
-        let lines = await [v4, v6]
-        return "出口 IP：\n  " + lines.joined(separator: "\n  ")
+        await egressDetails().report
+    }
+
+    /// 同 egressReport，另外给出拿到的 IPv4 / IPv6（登录记录用）。
+    static func egressDetails() async -> (v4: String?, v6: String?, report: String) {
+        async let v4 = egressLookup(label: "IPv4", urls: ["https://4.ipw.cn", "https://api.ipify.org"])
+        async let v6 = egressLookup(label: "IPv6", urls: ["https://6.ipw.cn", "https://api6.ipify.org"])
+        let (four, six) = await (v4, v6)
+        return (four.ip, six.ip, "出口 IP：\n  " + [four.line, six.line].joined(separator: "\n  "))
     }
 
     static func egress(label: String, urls: [String]) async -> String {
+        await egressLookup(label: label, urls: urls).line
+    }
+
+    /// 拿到的 IP（没拿到为 nil）和给日志看的一行。
+    static func egressLookup(label: String, urls: [String]) async -> (ip: String?, line: String) {
         var failures: [String] = []
         for string in urls {
             guard let url = URL(string: string) else { continue }
@@ -231,14 +241,14 @@ enum NetworkDiagnostics {
                     failures.append("\(host) 返回的不是 IP（\(took)）")
                     continue
                 }
-                return "\(label) \(withRegion(text)) · 来自 \(host) · \(took)"
+                return (text, "\(label) \(withRegion(text)) · 来自 \(host) · \(took)")
             } catch {
                 let ns = error as NSError
                 failures.append("\(host) \(ns.code)（\(ms(Date().timeIntervalSince(started)))）")
             }
         }
-        return "\(label) 没有拿到（" + failures.joined(separator: "；") + "）"
-            + (label == "IPv6" ? "，可能本网络没有 IPv6" : "")
+        return (nil, "\(label) 没有拿到（" + failures.joined(separator: "；") + "）"
+            + (label == "IPv6" ? "，可能本网络没有 IPv6" : ""))
     }
 
     // MARK: - 单个请求
@@ -399,6 +409,12 @@ final class TransferTrace: NSObject, URLSessionTaskDelegate, @unchecked Sendable
         for _ in 0..<40 where metrics == nil {
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
-        return NetworkDiagnostics.describe(metrics, certificates: certificates)
+        let collected = metrics
+        // 登录记录要用：这个域名这次实际连到的服务器 IP。
+        if let t = collected?.transactionMetrics.last(where: { $0.remoteAddress != nil }),
+           let host = t.request.url?.host, let ip = t.remoteAddress {
+            ServerAddressBook.shared.note(host: host, ip: ip)
+        }
+        return NetworkDiagnostics.describe(collected, certificates: certificates)
     }
 }

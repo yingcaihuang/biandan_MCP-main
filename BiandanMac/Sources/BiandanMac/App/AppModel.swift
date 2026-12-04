@@ -253,6 +253,10 @@ final class AppModel {
     /// 同一份数据下 `snapshot.items(query)` 的结果，见 AppModel+QueryCache.swift。不参与界面刷新。
     @ObservationIgnored var queryCache: [OccurrenceQuery: [OccurrenceItem]] = [:]
     var today: LocalDate = .today()
+    /// 最近 20 次登录（设置 → 账户 → 最近登录），新的在前。
+    var loginAudit: [LoginAuditEntry] = LoginAuditStore.shared.load()
+    /// 正在进行的这次登录的记录 ID（界面上只有它显示「进行中」）。
+    var activeLoginAuditID: UUID?
 
     // 浏览状态
     var sidebarSelection: SidebarItem? = .quadrant
@@ -644,6 +648,12 @@ final class AppModel {
         guard authState != .signingIn else { return }
         servingFlow?.finishServing(after: 0)
         let flow = OAuthFlow()
+        // 登录记录：这次连到的服务器从头记起。
+        ServerAddressBook.shared.reset()
+        let audit = LoginAuditRecorder { [weak self] in
+            Task { @MainActor in self?.reloadLoginAudit() }
+        }
+        activeLoginAuditID = audit.current.id
         // 回调页「详细过程」的开头：用户环境和这次登录的固定参数（都不是凭据）。
         flow.progress.log(LoginProgress.environment())
         flow.progress.log("开始登录：client_id \(OAuthConfig.clientID)，回调 \(OAuthConfig.redirectURI)")
@@ -653,8 +663,16 @@ final class AppModel {
             var probes = [OAuthConfig.tokenURL]
             if let sync = URL(string: SyncAPIClient.baseURL) { probes.append(sync) }
             loginLog.log(NetworkDiagnostics.environmentReport(probe: probes))
+            let network = LoginAuditEntry.currentNetwork()
+            let proxy = NetworkDiagnostics.proxy(for: OAuthConfig.tokenURL)
+            audit.update { $0.network = network; $0.proxy = proxy }
             loginLog.log(await NetworkDiagnostics.resolve(OAuthConfig.tokenURL.host ?? "oauth-login.cloud.huawei.com"))
-            loginLog.log(await NetworkDiagnostics.egressReport())
+            let egress = await NetworkDiagnostics.egressDetails()
+            loginLog.log(egress.report)
+            audit.update {
+                $0.egressV4 = egress.v4.map(AuditAddress.lookup)
+                $0.egressV6 = egress.v6.map(AuditAddress.lookup)
+            }
         }
         signInFlow = flow
         servingFlow = flow
@@ -670,6 +688,9 @@ final class AppModel {
                 flow.progress.update(.exchanging, detail: "正在保存到钥匙串…")
                 profile = try await tokens.completeSignIn(with: reply)
                 flow.progress.log("令牌已保存到钥匙串")
+                let accountName = profile.displayName
+                let oauthServer = ServerAddressBook.shared.address(for: OAuthConfig.tokenURL.host)
+                audit.update { $0.account = accountName; $0.oauthServer = oauthServer }
                 // 可能换了账号：首次同步做完整同步，重新取同步起点。
                 try? store.clearSyncCursor()
                 await engine.resetIncremental()
@@ -687,6 +708,13 @@ final class AppModel {
                 let synced = await syncNow()
                 SyncDiagnostics.setMirror(nil)
                 loginProgress = nil
+                let syncServer = ServerAddressBook.shared.address(for: URL(string: SyncAPIClient.baseURL)?.host)
+                let syncError: String? = synced ? nil : syncFailureText
+                audit.update {
+                    $0.syncServer = syncServer
+                    $0.finish(synced ? .success : .syncFailed, error: syncError, step: synced ? nil : 4)
+                }
+                activeLoginAuditID = nil
                 if synced {
                     flow.progress.update(.done, detail: "同步完成", counts: LoginProgress.Counts(
                         lists: snapshot.lists.count, tasks: snapshot.tasks.count,
@@ -712,6 +740,15 @@ final class AppModel {
                 }
                 flow.progress.log(line)
                 flow.progress.update(.failed, detail: "登录没有完成", error: error.localizedDescription)
+                let failedStep = flow.progress.snapshot.failedStep
+                let oauthServer = ServerAddressBook.shared.address(for: OAuthConfig.tokenURL.host)
+                let message = error.localizedDescription
+                audit.update {
+                    if $0.oauthServer == nil { $0.oauthServer = oauthServer }
+                    $0.finish(cancelled ? .cancelled : .failed, error: cancelled ? nil : message,
+                              step: cancelled ? nil : failedStep)
+                }
+                activeLoginAuditID = nil
                 flow.finishServing(after: cancelled ? 0 : 60)
                 if !cancelled {
                     lastError = error.localizedDescription
@@ -852,7 +889,8 @@ final class AppModel {
         syncStatus = .syncing("正在同步…")
         loginProgress?.update(.syncing, detail: "正在同步…")
         do {
-            let report = try await engine.syncNow { message in
+            // 只有自动同步读变更；手动、启动、登录后都做完整同步（跟进便单 MCP v0.5.1）。
+            let report = try await engine.syncNow(full: reason != .automatic) { message in
                 Task { @MainActor in self.updateProgress(message) }
             }
             lastSyncedAt = report.finishedAt

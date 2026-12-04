@@ -14,14 +14,15 @@ extension RecordKind {
     static let pullOrder: [RecordKind] = [.favorites, .task, .showTask, .tomato]
 }
 
-/// 同步，顺序与 Python MCP v0.5.0 和 docs/developers/cloud-access.md「增量读取」一致：
+/// 同步，顺序与 Python MCP v0.5.1 和 docs/developers/cloud-access.md「增量读取」一致：
 /// - 完整同步：先取增量起点（/getStartCursor），再把四张表完整拉下来，和起点一起在一个事务里写入本地库。
 /// - 增量同步：从上次保存的起点读变更（/changes），全部页读完后，把变更和新起点在一个事务里写入。
-/// 任何一步失败都不改动本地数据。游标失效、变更解析不了、要核对的记录太多时改做完整同步；
-/// 距上次完整同步超过 24 小时也做一次完整同步。
+/// 任何一步失败都不改动本地数据。游标失效、变更解析不了、要核对的记录太多时改做完整同步。
+/// v0.5.1：变更流可能暂时是空的，而别的设备刚上传的记录已经能在完整列表里读到。所以手动同步、启动、
+/// 登录后首次同步都做完整同步；只有自动同步读变更，距上次完整同步超过 1 小时也做一次完整核对。
 actor SyncEngine {
-    /// 距上次完整同步超过这个时间就重做完整同步（与 Python 快照的 86400 秒一致）。
-    static let snapshotLifetime: TimeInterval = 86_400
+    /// 自动同步距上次完整同步超过这个时间就做一次完整核对。
+    static let fullCheckInterval: TimeInterval = 3_600
     /// 云端不支持增量接口（403 / 404 / 405 / 501）后，多久内不再尝试（与 Python 的 900 秒一致）。
     static let unsupportedBackoff: TimeInterval = 900
     /// 一轮增量里最多按 ID 补读多少条详情，超过就改做完整同步。
@@ -29,7 +30,7 @@ actor SyncEngine {
 
     private let client: SyncAPIClient
     private let store: LocalStore
-    private var current: Task<SyncReport, Error>?
+    private var current: (id: UUID, full: Bool, task: Task<SyncReport, Error>)?
     private var incrementalRetryAt = Date.distantPast
 
     init(client: SyncAPIClient, store: LocalStore) {
@@ -39,19 +40,25 @@ actor SyncEngine {
 
     var isSyncing: Bool { current != nil }
 
-    /// 同时触发多次时合并为一次。
-    func syncNow(progress: @escaping @Sendable (String) -> Void = { _ in }) async throws -> SyncReport {
-        if let current {
-            return try await current.value
+    /// `full` 为 true 时做完整同步（手动、启动、登录后）；false 时允许只读变更（自动同步）。
+    /// 同时触发多次时合并为一次；但正在跑的是增量、这次要完整同步时，等它结束再做一次完整同步。
+    func syncNow(full: Bool = true,
+                 progress: @escaping @Sendable (String) -> Void = { _ in }) async throws -> SyncReport {
+        var waited: UUID?
+        while let running = current, running.id != waited {
+            if !full || running.full { return try await running.task.value }
+            waited = running.id
+            _ = try? await running.task.value
         }
-        let task = Task { try await self.pull(progress: progress) }
-        current = task
-        defer { current = nil }
+        let id = UUID()
+        let task = Task { try await self.pull(full: full, progress: progress) }
+        current = (id, full, task)
+        defer { if current?.id == id { current = nil } }
         return try await task.value
     }
 
     func cancel() {
-        current?.cancel()
+        current?.task.cancel()
     }
 
     /// 换账号或退出登录时调用：忘掉「云端不支持增量」的记录。
@@ -59,7 +66,20 @@ actor SyncEngine {
         incrementalRetryAt = .distantPast
     }
 
-    private func pull(progress: @escaping @Sendable (String) -> Void) async throws -> SyncReport {
+    /// 这次为什么要做完整同步；返回 nil 表示可以只读变更。
+    static func fullSyncReason(requestedFull: Bool, snapshotAt: Date?, now: Date, retryAt: Date) -> String? {
+        if requestedFull { return "手动同步、启动或登录后，做完整同步" }
+        guard let snapshotAt else { return "本机没有同步起点，做完整同步" }
+        if now < retryAt { return "云端暂不支持读取变更，这次做完整同步" }
+        let age = now.timeIntervalSince(snapshotAt)
+        if age < 0 || age >= fullCheckInterval {
+            return String(format: "距上次完整同步 %.1f 小时，这次做完整核对", age / 3600)
+        }
+        return nil
+    }
+
+    private func pull(full requestedFull: Bool,
+                      progress: @escaping @Sendable (String) -> Void) async throws -> SyncReport {
         SyncDiagnostics.reset()
         SyncDiagnostics.log("开始同步：\(SyncAPIClient.baseURL)")
         // 同步服务器的域名现在解析到哪些 IP、在哪里（华为切换网关节点时能看出来）。
@@ -68,23 +88,17 @@ actor SyncEngine {
         }
         progress("正在检查云端容器…")
         try await client.check()
-        let now = Date()
-        if let saved = try store.syncCursor() {
-            let age = now.timeIntervalSince(saved.snapshotAt)
-            if now < incrementalRetryAt {
-                SyncDiagnostics.log("云端暂不支持读取变更，这次做完整同步")
-            } else if age < 0 || age >= Self.snapshotLifetime {
-                SyncDiagnostics.log(String(format: "距上次完整同步 %.1f 小时，这次做完整同步", age / 3600))
-            } else {
-                do {
-                    return try await incremental(from: saved.cursor, progress: progress)
-                } catch let error as CloudError where Self.fallsBackToFull(error) {
-                    noteUnsupported(error)
-                    SyncDiagnostics.log("增量同步没有完成（\(error.localizedDescription)），改做完整同步")
-                }
+        let saved = try store.syncCursor()
+        if let reason = Self.fullSyncReason(requestedFull: requestedFull, snapshotAt: saved?.snapshotAt,
+                                            now: Date(), retryAt: incrementalRetryAt) {
+            SyncDiagnostics.log(reason)
+        } else if let saved {
+            do {
+                return try await incremental(from: saved.cursor, progress: progress)
+            } catch let error as CloudError where Self.fallsBackToFull(error) {
+                noteUnsupported(error)
+                SyncDiagnostics.log("增量同步没有完成（\(error.localizedDescription)），改做完整同步")
             }
-        } else {
-            SyncDiagnostics.log("本机没有同步起点，做完整同步")
         }
         return try await full(progress: progress)
     }

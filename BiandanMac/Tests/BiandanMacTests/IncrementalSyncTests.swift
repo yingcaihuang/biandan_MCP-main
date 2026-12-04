@@ -155,6 +155,22 @@ final class IncrementalSyncTests: XCTestCase {
         XCTAssertNil(try store.syncCursor())
     }
 
+    func testWhenToSyncFully() {
+        let now = Date(timeIntervalSince1970: 100_000)
+        let recent = now.addingTimeInterval(-600)
+        XCTAssertNotNil(SyncEngine.fullSyncReason(requestedFull: true, snapshotAt: recent, now: now, retryAt: .distantPast),
+                        "手动同步总是完整同步")
+        XCTAssertNil(SyncEngine.fullSyncReason(requestedFull: false, snapshotAt: recent, now: now, retryAt: .distantPast),
+                     "自动同步、1 小时内做过完整同步：只读变更")
+        XCTAssertNotNil(SyncEngine.fullSyncReason(requestedFull: false, snapshotAt: nil, now: now, retryAt: .distantPast))
+        XCTAssertNotNil(SyncEngine.fullSyncReason(requestedFull: false, snapshotAt: now.addingTimeInterval(-3_600),
+                                                  now: now, retryAt: .distantPast), "超过 1 小时做完整核对")
+        XCTAssertNotNil(SyncEngine.fullSyncReason(requestedFull: false, snapshotAt: now.addingTimeInterval(60),
+                                                  now: now, retryAt: .distantPast), "时钟回拨")
+        XCTAssertNotNil(SyncEngine.fullSyncReason(requestedFull: false, snapshotAt: recent, now: now,
+                                                  retryAt: now.addingTimeInterval(60)), "云端不支持增量的退避期内")
+    }
+
     func testFallbackRules() {
         XCTAssertTrue(SyncEngine.fallsBackToFull(CloudError("x", status: 410, code: SyncAPIClient.snapshotRequired)))
         XCTAssertTrue(SyncEngine.fallsBackToFull(CloudError("x", status: 404)))
